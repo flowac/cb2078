@@ -1,0 +1,84 @@
+# Cyberpunk 2077 - Edgerunners 2078 (`cb2078`)
+
+Sequel mod repository and multi-agent Windows timeshare tooling for **Cyberpunk 2077 (Patch 2.51)**.
+
+## Target Mod Stack (Patch 2.51)
+
+- **Core Runtime Dependencies:** `RED4ext 1.32.0+`, `REDscript 1.0.5+`, `TweakXL 1.13.0+`, `ArchiveXL 1.29.0+`.
+- **Optional / Gated:** `Codeware 2.51` (deferred/gated until Unreliable HUD or `ScriptableService` features are implemented).
+- **Dev-Only:** `Cyber Engine Tweaks (CET) 1.39` (strictly for automated Game-in-the-Loop testing; never a player runtime requirement).
+
+## Repository Layout
+
+| Path | Purpose |
+| --- | --- |
+| `design.txt` | High-level sequel design specification and reconciled `cb2076 -> cb2078` cross-mod state contract. |
+| `AGENTS.md` | Agent playbook, Patch 2.51 guardrails, multi-agent timeshare workflow, and commit hygiene rules. |
+| `docs/REDENGINE_251_QUIRKS.md` | Reusable Cyberpunk 2077 Patch 2.51 REDscript, ArchiveXL, WolvenKit, rigging, audio, and CET engineering reference. |
+| `docs/TIMESHARE_ARCHITECTURE.md` | OS-kernel multi-agent timeshare & resource-broker architecture (`%LOCALAPPDATA%\cp_broker`). |
+| `tools/cp_lock.ps1` | OS-kernel (`FileShare.None` + Win32 Job Object) FIFO resource lock broker, pre-acquire reconciler, and lease runner. |
+| `tools/deploy_to_gamedir.ps1` | Guarded, content-hashed mod deployment helper for `<GameDir>` with stale-archive cleanup and CET state preservation. |
+| `tools/init_vanilla_cache.ps1` | Populates and verifies the immutable `%LOCALAPPDATA%\cp_broker\vanilla_251_cache` for offline REDscript compilation. |
+| `tools/test_cp_lock.ps1` | Self-contained, sandboxed offline test suite for `cp_lock.ps1`, `deploy_to_gamedir.ps1`, and `init_vanilla_cache.ps1`. |
+
+## Quick Start: `tools/cp_lock.ps1`
+
+`cp_lock.ps1` serializes exclusive Windows host resources (worktree, desktop UI, Blender MCP, Cyberpunk 2077 runtime, GPU VRAM, WolvenKit export, and backup mirror) using OS-kernel file locks, hierarchical deadlock-free acquisition, FIFO queues, and Win32 Job Objects (`KILL_ON_JOB_CLOSE`).
+
+### Common Commands
+
+```powershell
+# Inspect current broker state (holders, queue depth, pause state, managed game, save journal)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 status -Json
+
+# Run an exclusive GPU job with a 120s acquire timeout and 600s hard runtime cap
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
+  -LockProfile tts_gpu_gen -Worktree . -AcquireTimeoutSeconds 120 -MaxRunSeconds 600 `
+  -Command @('powershell.exe', '-NoProfile', '-Command', 'Write-Host "Running GPU job"')
+
+# Hold a lease for an interactive/MCP session (prints LEASE_ACQUIRED when ready; releases on exit/kill)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 hold `
+  -LockProfile blender_mcp_session -Worktree . -AcquireTimeoutSeconds 120
+
+# Pause / resume all automated acquisitions (human-priority P0 gate)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 pause -Reason "Human gameplay session"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 resume
+```
+
+### Exit-Code Contract (`cp_lock.ps1`)
+
+| Exit Code | Meaning |
+| --- | --- |
+| `0` | Success (or wrapped payload exited `0`). |
+| `2` | CLI usage error, invalid parameter, or disallowed nested lock-upgrade attempt. |
+| `20` | Blocked by `HUMAN_PAUSE` sentinel (`%LOCALAPPDATA%\cp_broker\HUMAN_PAUSE`). |
+| `21` | Human-owned / unmanaged game process (`Cyberpunk2077`) is currently running (never killed). |
+| `22` | Lock acquisition timed out (`-AcquireTimeoutSeconds` exceeded). |
+| `23` | Pre-acquire safety gate failed (Desktop/Parsec probe, VRAM threshold, Patch 2.51 version mismatch, Steam conflict/update dialog, or fail-closed save-journal validation error). |
+| `124` | Wrapped payload exceeded `-MaxRunSeconds` and was terminated via Win32 Job Object (`TerminateJobObject`). |
+| *Other* | Exact Win32 exit code passed through from the wrapped payload process (`GetExitCodeProcess`). |
+
+## Deployment, Vanilla Cache & Offline Self-Tests
+
+```powershell
+# 1. Initialize the immutable Patch 2.51 vanilla cache (read-only against <GameDir>)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\init_vanilla_cache.ps1 `
+  -GameDir "<GameDir>"
+
+# Verify an existing cache without modifying it
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\init_vanilla_cache.ps1 -VerifyOnly
+
+# 2. Deploy a worktree into <GameDir> (run inside a cp_lock game_runtime lease, never while game runs)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\deploy_to_gamedir.ps1 `
+  -SourceDir "<Worktree>" -GameDir "<GameDir>" -ModFolderName Edgerunners2078
+
+# 3. Run the isolated offline test suite (uses only %TEMP%\cb2078_test_*; never touches <GameDir> or live broker)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test_cp_lock.ps1
+```
+
+## Documentation
+
+- [design.txt](design.txt) - Edgerunners 2078 sequel specification and 2076->2078 fact reconciliation.
+- [AGENTS.md](AGENTS.md) - Agent workflow rules, guardrails, and producer contracts.
+- [docs/REDENGINE_251_QUIRKS.md](docs/REDENGINE_251_QUIRKS.md) - Reusable Patch 2.51 engine & modding reference.
+- [docs/TIMESHARE_ARCHITECTURE.md](docs/TIMESHARE_ARCHITECTURE.md) - Multi-agent timeshare & resource-broker specification.

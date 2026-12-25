@@ -1,0 +1,59 @@
+# Cyberpunk 2077 - Edgerunners 2078 (Sequel Design Specification)
+
+## 1. Premise & 2076 -> 2078 Timeline Bridge
+
+- **Cured 2078 V:** Picks up two years after 2076/2077 with a cured V whose scarred neural pathways can no longer safely tolerate heavy combat cyberware (bridging either from *The Tower* ending or a 2076-unlocked cure branch when David and Lucy survive).
+- **Design Core:** Rather than hard-locking cyberware slots, 2078 tracks a hidden **`neuro_strain`** meter. Players are always free to push past medical limits - at the cost of spiraling toward the **Cyberpsycho V** ending.
+
+---
+
+## 2. Cross-Mod State Contract Reconciliation (2076 -> 2078)
+
+To stay aligned with 2076's architecture (`QuestsSystem` facts as the single source of truth, zero `persistent` fields on `ScriptableSystem`), 2078 reads 2076 outcomes directly from save-carried `QuestsSystem` facts via its own `ScriptableSystem` (or an optional, gated Codeware `ScriptableService` if `Codeware 2.51` is adopted later).
+
+### Canonical 2078 Save-Reader Key Set (`edgerunners_*`)
+
+The actual implemented `cb2076` fact registry uses the **`edgerunners_*`** prefix (NOT `edgerunners2076_*`). All 2078 save-reader code MUST query these exact implemented keys:
+
+- **Crew Mortality Facts:**
+  - `edgerunners_david_dead`
+  - `edgerunners_lucy_dead`
+  - `edgerunners_rebecca_dead`
+  - `edgerunners_maine_dead`
+  - `edgerunners_kiwi_dead`
+  - `edgerunners_falco_dead`
+- **David Arc State Facts:**
+  - `edgerunners_david_status` (`0..4`)
+  - `edgerunners_david_stabilized`
+
+### Unimplemented 2076 Prerequisites (Not Owned by `cb2078`)
+
+The following two sequel hooks are planned design concepts that **do not exist yet in `cb2076`** and **require a 2076 prerequisite change, not owned by this repo**:
+
+- **Crew Bond Score (`crew_bond`):** A numeric bond fact separating *High-Bond* from *Bad Blood* branches (requires a 2076 prerequisite change, not owned by this repo; 2078 must degrade gracefully from survival facts alone when absent).
+- **The 2076 Prank Relic (`+1% Armor / -1% Speed` 12-Gauge Slug Amulet):** An inventory/equipped gag relic gifted by Rebecca in 2076 (requires a 2076 prerequisite change, not owned by this repo; 2078 must treat its absence as the default branch until 2076 ships the item record).
+
+---
+
+## 3. Three Playstyles for a Cured 2078 V
+
+1. **Analog Merc (Safe):** Pure gunplay, grenades, cover, stealth, and conventional weapons - playing like Morgan Blackhand or a high-end solo without a Sandevistan. Zero `neuro_strain`; standard endings remain open.
+2. **Light Netrunner / Tactician (Safe):** Basic cyberdeck for pings, camera control, and disabling enemy chrome while Maine's surviving crew does the heavy lifting. Low `neuro_strain`; keeps V sane.
+3. **Re-Chromed Cyberpsycho (High Risk):** Players can visit a shady ripperdoc to force-install a Sandevistan, Berserk, or heavy combat implants and feel like a god again - but every piece of combat chrome installed and every activation spikes `neuro_strain` toward the irreversible **Cyberpsycho V** lockout threshold.
+
+### Why This Works Better Than a Hard Restriction
+
+- **It makes the crew matter:** Staying low-chrome to stay sane means V genuinely needs David, Lucy, and Rebecca to clear heavy rooms - turning V into the brains and tactical anchor of the squad, and making low-chrome encounters (such as a planned future ransom/carry extraction side-mission) genuinely tense.
+- **It weaponizes player greed:** When a 2078 boss fight gets brutal, players will be tempted to slot a Sandevistan just to survive that encounter. Crossing that line - only to realize they just locked themselves onto the Cyberpsycho V ending - is core *Edgerunners* storytelling.
+
+---
+
+## 4. The Cyberpsycho V Ending
+
+Triggered when `neuro_strain` crosses the redline threshold during the final gig.
+
+- **The Unreliable HUD (Gameplay-as-Story):** As V's hidden humanity/`neuro_strain` meter redlines, corrupt the player's own UI (using optional/gated Codeware/InkUI hooks alongside vanilla distortion VFX/SFX). Randomly flip friendly markers to hostile red, trigger phantom enemy pings on the minimap, and flash distorted audio cues - so the player genuinely cannot tell if they are shooting MaxTac or civilians.
+- **The Crew Has to Put V Down:** Instead of another solo MaxTac last stand, flip the 2076 script. Surviving members of Maine's crew (David, Lucy, Rebecca) show up to stop V, branching directly off 2076's `QuestsSystem` facts:
+  - **High-Bond / Survivors Intact:** Lucy and/or David attempt a brutal, high-risk intervention (Lucy diving directly into V's neuroport) for a slim chance at a non-lethal takedown.
+  - **Bad Blood / Heavy 2076 Casualties:** No one is left to pull V back - or Rebecca is the one left standing with Guts, forced to finish what she joked about two years earlier.
+  - **The Irony of the Prank (Optional 2076 Prerequisite):** If the 12-Gauge Slug Amulet prerequisite is later added in 2076 and V is still wearing or carrying it, Rebecca recognizes it right before the final clash, turning a throwaway gag into a gut-punch.
