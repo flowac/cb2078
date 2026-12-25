@@ -5,14 +5,13 @@ Sequel mod repository and multi-agent Windows timeshare tooling for **Cyberpunk 
 ## Target Mod Stack (Patch 2.51)
 
 - **Core Runtime Dependencies:** `RED4ext 1.32.0+`, `REDscript 1.0.5+`, `TweakXL 1.13.0+`, `ArchiveXL 1.29.0+`.
-- **Optional / Gated:** `Codeware 2.51` (deferred/gated until Unreliable HUD or `ScriptableService` features are implemented).
+- **Optional / Gated:** `Codeware 2.51` (optional/gated; not a required runtime dependency unless explicitly opted in for `InkUI` / `ScriptableService` features).
 - **Dev-Only:** `Cyber Engine Tweaks (CET) 1.39` (strictly for automated Game-in-the-Loop testing; never a player runtime requirement).
 
 ## Repository Layout
 
 | Path | Purpose |
 | --- | --- |
-| `design.txt` | High-level sequel design specification and reconciled `cb2076 -> cb2078` cross-mod state contract. |
 | `AGENTS.md` | Agent playbook, Patch 2.51 guardrails, multi-agent timeshare workflow, and commit hygiene rules. |
 | `docs/REDENGINE_251_QUIRKS.md` | Reusable Cyberpunk 2077 Patch 2.51 REDscript, ArchiveXL, WolvenKit, rigging, audio, and CET engineering reference. |
 | `docs/TIMESHARE_ARCHITECTURE.md` | OS-kernel multi-agent timeshare & resource-broker architecture (`%LOCALAPPDATA%\cp_broker`). |
@@ -54,7 +53,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 resu
 | `20` | Blocked by `HUMAN_PAUSE` sentinel (`%LOCALAPPDATA%\cp_broker\HUMAN_PAUSE`). |
 | `21` | Human-owned / unmanaged game process (`Cyberpunk2077`) is currently running (never killed). |
 | `22` | Lock acquisition timed out (`-AcquireTimeoutSeconds` exceeded). |
-| `23` | Pre-acquire safety gate failed (Desktop/Parsec probe, VRAM threshold, Patch 2.51 version mismatch, Steam conflict/update dialog, or fail-closed save-journal validation error). |
+| `23` | Pre-acquire safety gate failed (Desktop probe, VRAM threshold, Patch 2.51 version mismatch, Steam conflict/update dialog, or fail-closed save-journal validation error). |
 | `124` | Wrapped payload exceeded `-MaxRunSeconds` and was terminated via Win32 Job Object (`TerminateJobObject`). |
 | *Other* | Exact Win32 exit code passed through from the wrapped payload process (`GetExitCodeProcess`). |
 
@@ -78,7 +77,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test_cp_lock.ps1
 
 ## Documentation
 
-- [design.txt](design.txt) - Edgerunners 2078 sequel specification and 2076->2078 fact reconciliation.
 - [AGENTS.md](AGENTS.md) - Agent workflow rules, guardrails, and producer contracts.
 - [docs/REDENGINE_251_QUIRKS.md](docs/REDENGINE_251_QUIRKS.md) - Reusable Patch 2.51 engine & modding reference.
 - [docs/TIMESHARE_ARCHITECTURE.md](docs/TIMESHARE_ARCHITECTURE.md) - Multi-agent timeshare & resource-broker specification.

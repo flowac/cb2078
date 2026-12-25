@@ -10,7 +10,7 @@ Portable v2 specification for safely running multiple AI coding agents and human
 | --- | --- | --- |
 | **Tier A (Fully Parallel)** | Independent `git worktree` directories, offline REDscript `scc_lib.dll` compiles against `%LOCALAPPDATA%\cp_broker\vanilla_251_cache\`, CPU-only archive/JSON builders, static linters | Parallel across distinct worktrees (`workspace:<hash>` serializes only same-worktree mutations). |
 | **Tier B (Serialized, Headless)** | `gpu_exclusive` (VRAM-heavy local inference / TTS / GPU renders), `wolvenkit_export`, `git_backup_mirror` | Strictly 1 active holder per resource via OS-kernel lock + FIFO queue. |
-| **Tier C (Exclusive Interactive / Singleton)** | `desktop_ui` (foreground window / Parsec / `SendInput` / screen capture), `blender_mcp` (localhost socket + viewport), `game_runtime` (`<GameDir>`, `<SavedGames>`, Steam 1091500, `Cyberpunk2077.exe`) | Strictly 1 active holder; protected by `HUMAN_PAUSE`, unmanaged-process detection, and pre-acquire reconciler. |
+| **Tier C (Exclusive Interactive / Singleton)** | `desktop_ui` (foreground window / `SendInput` / screen capture), `blender_mcp` (localhost socket + viewport), `game_runtime` (`<GameDir>`, `<SavedGames>`, Steam 1091500, `Cyberpunk2077.exe`) | Strictly 1 active holder; protected by `HUMAN_PAUSE`, unmanaged-process detection, and pre-acquire reconciler. |
 
 ---
 
@@ -91,7 +91,7 @@ Executed after acquiring the required locks and before running/holding the workl
    - Cleans stale `gitl_{cmd,result,screenshot_req,screenshot_ack}.json` in `-CetHarnessDir` while preserving `db.sqlite3`, `live_debug.txt`, `config.json`, and `*.log`.
 4. **Steam Conflict / Update Dialog Check (`game_runtime`, Exit `23`)**: `EnumWindows` scans visible top-level windows for Steam Cloud Sync Conflict or Steam Update dialogs (relevant whenever `Steam\userdata\<id>\1091500\remotecache.vdf` is present).
 5. **Patch 2.51 Version Check (`game_runtime`, Exit `23`)**: Compares `<GameDir>\bin\x64\Cyberpunk2077.exe` SHA-256 against `vanilla_251_cache\version.json`.
-6. **Desktop / Parsec Probe (`desktop_ui`, Exit `23`)**: `SetProcessDPIAware()`, `OpenInputDesktop` + `CloseDesktop`, `GetForegroundWindow()`, and an 8x8 pixel `CopyFromScreen` non-black probe (any R/G/B >= 10).
+6. **Desktop Probe (`desktop_ui`, Exit `23`)**: `SetProcessDPIAware()`, `OpenInputDesktop` + `CloseDesktop`, `GetForegroundWindow()`, and an 8x8 pixel `CopyFromScreen` non-black probe (any R/G/B >= 10).
 7. **VRAM Probe (`gpu_exclusive`, Exit `23`)**: Queries `nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits` and verifies free VRAM >= `-MinVramMiB`.
 
 ---

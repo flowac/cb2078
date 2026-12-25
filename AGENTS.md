@@ -3,11 +3,10 @@
 Read only the doc(s) relevant to your task before planning, auditing, or editing:
 - `docs/REDENGINE_251_QUIRKS.md` - Reusable Patch 2.51 REDscript, UI, thread-safety, ArchiveXL, WolvenKit, rigging, audio, and CET guardrails.
 - `docs/TIMESHARE_ARCHITECTURE.md` - Multi-agent host timeshare architecture (`%LOCALAPPDATA%\cp_broker`), global lock order, and pre-acquire reconciler contract.
-- `design.txt` - High-level Edgerunners 2078 design spec and reconciled `cb2076 -> cb2078` cross-mod fact contract.
 
 ## 1. Non-Negotiable Patch 2.51 Guardrails
 
-- **Runtime Dependency Stance**: Core stack is pure zero-extra-dep (`RED4ext 1.32.0+`, `REDscript 1.0.5+`, `TweakXL 1.13.0+`, `ArchiveXL 1.29.0+`). **`Codeware 2.51` is explicitly optional/gated** and must NOT be added as a required dependency until Unreliable HUD (`InkUI`) or `ScriptableService` work explicitly starts. CET `1.39` is strictly dev-only.
+- **Runtime Dependency Stance**: Core stack is pure zero-extra-dep (`RED4ext 1.32.0+`, `REDscript 1.0.5+`, `TweakXL 1.13.0+`, `ArchiveXL 1.29.0+`). **`Codeware 2.51` is explicitly optional/gated** and must NOT be added as a required dependency unless explicitly opted in for `InkUI` / `ScriptableService` features. CET `1.39` is strictly dev-only.
 - **REDscript 1.0.5 Static Rules**:
   - Zero `persistent let` on `ScriptableSystem` (persist state via `QuestsSystem` facts).
   - Zero `new` on RED4 structs (`Vector2/3/4`, `inkMargin`, `HDRColor`, `MappinData`, `WorldTransform`, etc.), zero `new inkBorder()` (abstract), zero non-public enums, and zero mixed `wref<T>`/`ref<T>` ternaries.

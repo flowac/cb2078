@@ -1167,7 +1167,7 @@ function Invoke-PreAcquireReconcile {
 
     if ($hasDesktopUi -and -not (Test-SkipFlag 'Desktop')) {
         if (-not [CpLockNative]::CheckInputDesktop()) {
-            [Console]::Error.WriteLine("Desktop/Parsec probe failed: input desktop or foreground window unavailable.")
+            [Console]::Error.WriteLine("Desktop probe failed: input desktop or foreground window unavailable.")
             return 23
         }
         try {
@@ -1191,14 +1191,14 @@ function Invoke-PreAcquireReconcile {
                     }
                 }
                 if (-not $nonBlack) {
-                    [Console]::Error.WriteLine("Desktop/Parsec probe failed: captured 8x8 screen sample is all black.")
+                    [Console]::Error.WriteLine("Desktop probe failed: captured 8x8 screen sample is all black.")
                     return 23
                 }
             } finally {
                 $bmp.Dispose()
             }
         } catch {
-            [Console]::Error.WriteLine("Desktop/Parsec probe exception: $($_.Exception.Message)")
+            [Console]::Error.WriteLine("Desktop probe exception: $($_.Exception.Message)")
             return 23
         }
     }
