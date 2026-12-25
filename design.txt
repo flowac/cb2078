@@ -1,0 +1,40 @@
+# Cyberpunk 2077 — Edgerunners 2078 (Design Plan)
+
+## 1. Warm-Up Heists & Konpeki Plaza 2.0 Setup
+- V runs a few small warm-up heists with **Weak King** and **Rebecca**, building up to **Konpeki Plaza Heist 2.0**.
+- **Lucy's First Text (Wait Check):** Lucy texts V asking them to wait.
+  - *Wait 30 minutes:* Lucy arrives in person and calls off the heist.
+  - *Disagree:* Lucy hits V with **System Collapse**. V wakes up at Vik's clinic and the heist is still called off.
+- **If V Doesn't Wait (Prep Branch):**
+  - *If King is alive:* Head to All Foods to grab another **Flathead** from Royce.
+  - *Optional — Meredith Stout:* Reach out to Meredith about losing another convoy. She agrees to meet, then immediately opens fire on sight.
+  - *Optional — Judy:* Ask Judy for intel. She immediately tells V to leave; if V refuses, she shoots V a few times, though she won't chase if V runs away.
+
+---
+
+## 2. Konpeki Plaza Heist 2.0
+- **Lucy's Second Text (Pre-Hotel Wait Check):** Right before entering Konpeki Plaza, Lucy sends an angry text demanding V wait.
+  - *Wait 30 minutes:* Lucy shows up, berates V, and calls off the heist.
+- **Hotel Infiltration Branches:**
+  - *If King is dead:* V and Rebecca walk straight into the hotel and immediately trip the metal detector.
+  - *If King is alive (with Flathead):* The Flathead gets stopped by security. V and King stealth into Yorinobu's room, fail to find any loot, hide, and watch Yorinobu kill Hanako—then have to escape the hotel the hard way because their netrunner bailed.
+  - *Without Flathead:* V and Rebecca fight their way to Yorinobu's room. Hanako is already dead, there is no loot, and they have to escape the hotel the hard way because their netrunner bailed.
+
+---
+
+## 3. No-Tell Motel Fallout
+- Back at the **No-Tell Motel** hideout, Rebecca is fuming over zero loot and zero payout.
+  - *Optional tease:* V can tease Rebecca about David's last mission. She loses it and triggers a **mini-boss fight to the death**.
+- **Takemura & Lucy's Third Text:** Takemura knocks on the door while Lucy sends another angry text telling V they're dead meat for never being able to sit still.
+  - *Open the door for Takemura:* V gets **instantly flatlined**.
+  - *Don't open the door:* The door opens anyway and triggers a **Takemura boss fight**.
+- **Post-Fight Wait Gate:** After the fight, V has to wait **30 minutes** inside the room. Stepping out the door early causes Lucy to upload **Synapse Burnout** through a camera and kill V on the spot.
+
+---
+
+## 4. Final Meet & Lucy's Verdict
+- After waiting in the motel, Lucy sends another text calling V ungrateful and unhinged—she didn't come back from the Moon just to babysit idiots.
+- **If Kiwi is alive**, Lucy sends coordinates for a final meet:
+  - Kiwi delivers the verdict: *"This message is from Lucy, though it goes for me as well."*
+  - She calls V the most unprincipled and unrestrained merc she has ever met, **revokes V's Mysterious Stranger perk**, and insults V one more time before leaving.
+  - *Optional fight:* V has the option to start a fight. If Kiwi is attacked or dies, V is instantly quickhacked and killed by **Synapse Burnout**.
