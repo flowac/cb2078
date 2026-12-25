@@ -17,7 +17,7 @@
   - *Wait 30 minutes:* Lucy shows up, berates V, and calls off the heist.
 - **Hotel Infiltration Branches:**
   - *If King is dead:* V and Rebecca walk straight into the hotel and immediately trip the metal detector.
-  - *If King is alive (with Flathead):* The Flathead gets stopped by security. V and King stealth into Yorinobu's room, fail to find any loot, hide, and watch Yorinobu kill Hanako—then have to escape the hotel the hard way because their netrunner bailed.
+  - *If King is alive (with Flathead):* The Flathead gets stopped by security and triggers the alarm, turning the entry into a forced push into the upper floors. V and King make it to Yorinobu's room, fail to find any loot, hide, and watch Yorinobu kill Hanako—then have to escape the hotel the hard way because their netrunner bailed.
   - *Without Flathead:* V and Rebecca fight their way to Yorinobu's room. Hanako is already dead, there is no loot, and they have to escape the hotel the hard way because their netrunner bailed.
 
 ---
