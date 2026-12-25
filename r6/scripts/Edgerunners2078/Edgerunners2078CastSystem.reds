@@ -1,0 +1,617 @@
+module Edgerunners2078
+
+public class Edgerunners2078PendingSpawn {
+  public let requestID: Uint32;
+  public let role: Edgerunners2078CastRole;
+  public let targetPos: Vector4;
+  public let targetRot: EulerAngles;
+  public let isHostile: Bool;
+  public let isIsolatedNeutral: Bool;
+  public let deferredWeaponTdbid: TweakDBID;
+}
+
+public class Edgerunners2078SpawnedMember {
+  public let entityID: EntityID;
+  public let puppet: wref<NPCPuppet>;
+  public let role: Edgerunners2078CastRole;
+  public let isHostile: Bool;
+  public let isIsolatedNeutral: Bool;
+  public let spawnEngineTime: Float;
+}
+
+public class Edgerunners2078DeferredEquipCallback extends DelayCallback {
+  public let castSys: wref<Edgerunners2078CastSystem>;
+  public let puppet: wref<NPCPuppet>;
+  public let weaponTdbid: TweakDBID;
+
+  public static func Create(sys: ref<Edgerunners2078CastSystem>, npc: ref<NPCPuppet>, itemTdbid: TweakDBID) -> ref<Edgerunners2078DeferredEquipCallback> {
+    let cb: ref<Edgerunners2078DeferredEquipCallback> = new Edgerunners2078DeferredEquipCallback();
+    cb.castSys = sys;
+    cb.puppet = npc;
+    cb.weaponTdbid = itemTdbid;
+    return cb;
+  }
+
+  public func Call() -> Void {
+    let sys: ref<Edgerunners2078CastSystem> = this.castSys;
+    let npc: ref<NPCPuppet> = this.puppet;
+    if IsDefined(sys) && IsDefined(npc) {
+      sys.ExecuteDeferredEquip(npc, this.weaponTdbid);
+    }
+  }
+}
+
+public class Edgerunners2078WeakKingGraceCallback extends DelayCallback {
+  public let castSys: wref<Edgerunners2078CastSystem>;
+  public let puppet: wref<NPCPuppet>;
+
+  public static func Create(sys: ref<Edgerunners2078CastSystem>, npc: ref<NPCPuppet>) -> ref<Edgerunners2078WeakKingGraceCallback> {
+    let cb: ref<Edgerunners2078WeakKingGraceCallback> = new Edgerunners2078WeakKingGraceCallback();
+    cb.castSys = sys;
+    cb.puppet = npc;
+    return cb;
+  }
+
+  public func Call() -> Void {
+    let sys: ref<Edgerunners2078CastSystem> = this.castSys;
+    let npc: ref<NPCPuppet> = this.puppet;
+    if IsDefined(sys) && IsDefined(npc) {
+      sys.EndWeakKingSpawnGrace(npc);
+    }
+  }
+}
+
+public class Edgerunners2078IndoorSettleCallback extends DelayCallback {
+  public let castSys: wref<Edgerunners2078CastSystem>;
+  public let gen: Int32;
+  public let x: Float;
+  public let y: Float;
+  public let approxZ: Float;
+  public let yaw: Float;
+  public let attempt: Int32;
+
+  public static func Create(sys: ref<Edgerunners2078CastSystem>, generation: Int32, px: Float, py: Float, pz: Float, pyaw: Float, step: Int32) -> ref<Edgerunners2078IndoorSettleCallback> {
+    let cb: ref<Edgerunners2078IndoorSettleCallback> = new Edgerunners2078IndoorSettleCallback();
+    cb.castSys = sys;
+    cb.gen = generation;
+    cb.x = px;
+    cb.y = py;
+    cb.approxZ = pz;
+    cb.yaw = pyaw;
+    cb.attempt = step;
+    return cb;
+  }
+
+  public func Call() -> Void {
+    let sys: ref<Edgerunners2078CastSystem> = this.castSys;
+    if IsDefined(sys) {
+      sys.StepIndoorTeleportSettle(this.gen, this.x, this.y, this.approxZ, this.yaw, this.attempt);
+    }
+  }
+}
+
+public class Edgerunners2078CastSystem extends ScriptableSystem {
+  private let m_pendingSpawns: array<ref<Edgerunners2078PendingSpawn>>;
+  private let m_spawnedCast: array<ref<Edgerunners2078SpawnedMember>>;
+  private let m_trackedDelays: array<DelayID>;
+  private let m_indoorTeleportGen: Int32;
+  private let m_indoorSettleDelayID: DelayID;
+
+  public static func GetInstance(gi: GameInstance) -> ref<Edgerunners2078CastSystem> {
+    let sc: ref<ScriptableSystemsContainer> = GameInstance.GetScriptableSystemsContainer(gi);
+    if !IsDefined(sc) {
+      return null;
+    }
+    return sc.Get(n"Edgerunners2078.Edgerunners2078CastSystem") as Edgerunners2078CastSystem;
+  }
+
+  public func OnAttach() -> Void {
+    this.m_indoorSettleDelayID = GetInvalidDelayID();
+  }
+
+  public func OnDetach() -> Void {
+    // Patch 2.51 teardown safety: NEVER call PreventionSpawnSystem.RequestDespawn*,
+    // CancelSpawnRequest, TogglePreventionActive, or VehicleSystem.ResetChaseManager here.
+    this.CancelTrackedDelays();
+    this.ClearAllTrackingWithoutDespawn();
+  }
+
+  private func CancelTrackedDelays() -> Void {
+    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(this.GetGameInstance());
+    if !IsDefined(ds) {
+      ArrayClear(this.m_trackedDelays);
+      this.m_indoorSettleDelayID = GetInvalidDelayID();
+      return;
+    }
+    if this.m_indoorSettleDelayID != GetInvalidDelayID() {
+      ds.CancelDelay(this.m_indoorSettleDelayID);
+      this.m_indoorSettleDelayID = GetInvalidDelayID();
+    }
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_trackedDelays) {
+      if this.m_trackedDelays[i] != GetInvalidDelayID() {
+        ds.CancelDelay(this.m_trackedDelays[i]);
+      }
+      i += 1;
+    }
+    ArrayClear(this.m_trackedDelays);
+  }
+
+  public func ClearAllTrackingWithoutDespawn() -> Void {
+    ArrayClear(this.m_pendingSpawns);
+    ArrayClear(this.m_spawnedCast);
+  }
+
+  private func GetLocalPlayer() -> ref<GameObject> {
+    let ps: ref<PlayerSystem> = GameInstance.GetPlayerSystem(this.GetGameInstance());
+    if !IsDefined(ps) {
+      return null;
+    }
+    return ps.GetLocalPlayerControlledGameObject();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Main-Thread Handlers for Global-Namespace ScriptableSystemRequests
+  // ---------------------------------------------------------------------------
+
+  private final func OnEdgerunners2078PuppetAttachedRequest(request: ref<Edgerunners2078PuppetAttachedRequest>) -> Void {
+    if !IsDefined(request) {
+      return;
+    }
+    let npc: ref<NPCPuppet> = request.puppet;
+    if !IsDefined(npc) || !npc.IsAttached() {
+      return;
+    }
+    let recID: TweakDBID = npc.GetRecordID();
+    if recID == Edgerunners2078Config.RecordWeakKing() {
+      let gms: ref<GodModeSystem> = GameInstance.GetGodModeSystem(this.GetGameInstance());
+      if IsDefined(gms) {
+        gms.ClearGodMode(npc.GetEntityID(), n"Edgerunners2078_SpawnGrace");
+      }
+    }
+  }
+
+  private final func OnEdgerunners2078PuppetDeathRequest(request: ref<Edgerunners2078PuppetDeathRequest>) -> Void {
+    if !IsDefined(request) {
+      return;
+    }
+    let entID: EntityID = request.entityID;
+    let idx: Int32 = this.FindSpawnedIndexByEntityID(entID);
+    if idx < 0 {
+      return;
+    }
+    let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[idx];
+    if !IsDefined(member) {
+      return;
+    }
+    let gi: GameInstance = this.GetGameInstance();
+    if Equals(member.role, Edgerunners2078CastRole.WeakKing) {
+      let nowTime: Float = EngineTime.ToFloat(GameInstance.GetSimTime(gi));
+      if (nowTime - member.spawnEngineTime) >= Edgerunners2078Config.WeakKingSpawnGraceSeconds() {
+        let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
+        if IsDefined(stateSys) && !stateSys.IsKingDead() {
+          stateSys.SetKingDead(true);
+          let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(gi);
+          if IsDefined(encSys) {
+            encSys.OnWeakKingCombatDeath();
+          }
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Spawning via PreventionSpawnSystem.RequestUnitSpawn
+  // ---------------------------------------------------------------------------
+
+  public func SpawnMemberAt(role: Edgerunners2078CastRole, recordID: TweakDBID, pos: Vector4, yaw: Float, isHostile: Bool, isIsolatedNeutral: Bool, opt deferredWeapon: TweakDBID) -> Bool {
+    let pss: ref<PreventionSpawnSystem> = GameInstance.GetPreventionSpawnSystem(this.GetGameInstance());
+    if !IsDefined(pss) {
+      return false;
+    }
+    let euler: EulerAngles;
+    euler.Roll = 0.0;
+    euler.Pitch = 0.0;
+    euler.Yaw = yaw;
+
+    let xform: WorldTransform;
+    WorldTransform.SetPosition(xform, pos);
+    WorldTransform.SetOrientationEuler(xform, euler);
+
+    let reqID: Uint32 = pss.RequestUnitSpawn(recordID, xform);
+    if reqID == 0u {
+      return false;
+    }
+
+    let pending: ref<Edgerunners2078PendingSpawn> = new Edgerunners2078PendingSpawn();
+    pending.requestID = reqID;
+    pending.role = role;
+    pending.targetPos = pos;
+    pending.targetRot = euler;
+    pending.isHostile = isHostile;
+    pending.isIsolatedNeutral = isIsolatedNeutral;
+    pending.deferredWeaponTdbid = deferredWeapon;
+    ArrayPush(this.m_pendingSpawns, pending);
+    return true;
+  }
+
+  private func FindPendingSpawnIndex(reqID: Uint32) -> Int32 {
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_pendingSpawns) {
+      if IsDefined(this.m_pendingSpawns[i]) && this.m_pendingSpawns[i].requestID == reqID {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  private func FindSpawnedIndexByEntityID(entID: EntityID) -> Int32 {
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_spawnedCast) {
+      if IsDefined(this.m_spawnedCast[i]) && this.m_spawnedCast[i].entityID == entID {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  public func TryHandleSpawnFinished(requestResult: SpawnRequestResult) -> Bool {
+    let idx: Int32 = this.FindPendingSpawnIndex(requestResult.requestID);
+    if idx < 0 {
+      return false;
+    }
+    let pending: ref<Edgerunners2078PendingSpawn> = this.m_pendingSpawns[idx];
+    ArrayErase(this.m_pendingSpawns, idx);
+    if !IsDefined(pending) || !requestResult.success || ArraySize(requestResult.spawnedObjects) == 0 {
+      return true;
+    }
+
+    let gi: GameInstance = this.GetGameInstance();
+    let player: ref<GameObject> = this.GetLocalPlayer();
+    let tp: ref<TeleportationFacility> = GameInstance.GetTeleportationFacility(gi);
+    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(gi);
+    let gms: ref<GodModeSystem> = GameInstance.GetGodModeSystem(gi);
+    let nowTime: Float = EngineTime.ToFloat(GameInstance.GetSimTime(gi));
+
+    let i: Int32 = 0;
+    while i < ArraySize(requestResult.spawnedObjects) {
+      let npc: ref<NPCPuppet> = requestResult.spawnedObjects[i] as NPCPuppet;
+      if IsDefined(npc) {
+        if IsDefined(tp) {
+          tp.Teleport(npc, pending.targetPos, pending.targetRot);
+        }
+
+        let agent: ref<AttitudeAgent> = npc.GetAttitudeAgent();
+        if IsDefined(agent) && IsDefined(player) {
+          let playerAgent: ref<AttitudeAgent> = player.GetAttitudeAgent();
+          if pending.isIsolatedNeutral {
+            agent.SetAttitudeGroupUnsavable(n"neutral");
+            AISquadHelper.LeaveAllSquads(npc);
+            if IsDefined(playerAgent) {
+              agent.SetAttitudeTowards(playerAgent, EAIAttitude.AIA_Neutral);
+            }
+          } else if pending.isHostile {
+            agent.SetAttitudeGroupUnsavable(n"enemyHostile");
+            AISquadHelper.LeaveAllSquads(npc);
+            if IsDefined(playerAgent) {
+              agent.SetAttitudeTowards(playerAgent, EAIAttitude.AIA_Hostile);
+            }
+          } else {
+            agent.SetAttitudeGroupUnsavable(n"follower");
+            if IsDefined(playerAgent) {
+              agent.SetAttitudeTowards(playerAgent, EAIAttitude.AIA_Friendly);
+              playerAgent.SetAttitudeTowards(agent, EAIAttitude.AIA_Friendly);
+            }
+            SenseComponent.RequestMainPresetChange(npc, "FollowerCombat");
+          }
+        }
+
+        let member: ref<Edgerunners2078SpawnedMember> = new Edgerunners2078SpawnedMember();
+        member.entityID = npc.GetEntityID();
+        member.puppet = npc;
+        member.role = pending.role;
+        member.isHostile = pending.isHostile;
+        member.isIsolatedNeutral = pending.isIsolatedNeutral;
+        member.spawnEngineTime = nowTime;
+        ArrayPush(this.m_spawnedCast, member);
+
+        // WeakKing 1.5s spawn-drop physics guard before enabling combat mortality
+        if Equals(pending.role, Edgerunners2078CastRole.WeakKing) && IsDefined(gms) && IsDefined(ds) {
+          gms.AddGodMode(npc.GetEntityID(), gameGodModeType.Invulnerable, n"Edgerunners2078_SpawnGrace");
+          let graceId: DelayID = ds.DelayCallback(
+            Edgerunners2078WeakKingGraceCallback.Create(this, npc),
+            Edgerunners2078Config.WeakKingSpawnGraceSeconds(),
+            false
+          );
+          ArrayPush(this.m_trackedDelays, graceId);
+        }
+
+        // Defer TransactionSystem weapon grants by 0.35s (avoids gameInventory+0xF0 NULL crash)
+        if TDBID.IsValid(pending.deferredWeaponTdbid) && IsDefined(ds) {
+          let equipId: DelayID = ds.DelayCallback(
+            Edgerunners2078DeferredEquipCallback.Create(this, npc, pending.deferredWeaponTdbid),
+            Edgerunners2078Config.EquipmentGrantDelaySeconds(),
+            false
+          );
+          ArrayPush(this.m_trackedDelays, equipId);
+        }
+      }
+      i += 1;
+    }
+    return true;
+  }
+
+  public func TryHandleDespawnCallback(entityID: EntityID) -> Bool {
+    let idx: Int32 = this.FindSpawnedIndexByEntityID(entityID);
+    if idx < 0 {
+      return false;
+    }
+    ArrayErase(this.m_spawnedCast, idx);
+    return true;
+  }
+
+  public func ExecuteDeferredEquip(npc: ref<NPCPuppet>, weaponTdbid: TweakDBID) -> Void {
+    if !IsDefined(npc) || !npc.IsAttached() || npc.IsDead() || !TDBID.IsValid(weaponTdbid) {
+      return;
+    }
+    let ts: ref<TransactionSystem> = GameInstance.GetTransactionSystem(this.GetGameInstance());
+    if !IsDefined(ts) {
+      return;
+    }
+    let itemID: ItemID = ItemID.FromTDBID(weaponTdbid);
+    if !ts.HasItem(npc, itemID) {
+      ts.GiveItem(npc, itemID, 1);
+    }
+    ts.AddItemToSlot(npc, t"AttachmentSlots.WeaponRight", itemID);
+  }
+
+  public func EndWeakKingSpawnGrace(npc: ref<NPCPuppet>) -> Void {
+    if !IsDefined(npc) || !npc.IsAttached() {
+      return;
+    }
+    let gms: ref<GodModeSystem> = GameInstance.GetGodModeSystem(this.GetGameInstance());
+    if IsDefined(gms) {
+      gms.RemoveGodMode(npc.GetEntityID(), gameGodModeType.Invulnerable, n"Edgerunners2078_SpawnGrace");
+    }
+  }
+
+  public func CountAliveByRole(role: Edgerunners2078CastRole) -> Int32 {
+    let alive: Int32 = 0;
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_spawnedCast) {
+      let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
+      if IsDefined(member) && Equals(member.role, role) {
+        let npc: ref<NPCPuppet> = member.puppet;
+        if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() {
+          alive += 1;
+        }
+      }
+      i += 1;
+    }
+    return alive;
+  }
+
+  public func HasSpawnedRole(role: Edgerunners2078CastRole) -> Bool {
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_spawnedCast) {
+      let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
+      if IsDefined(member) && Equals(member.role, role) {
+        return true;
+      }
+      i += 1;
+    }
+    return false;
+  }
+
+  public func GetFirstAliveByRole(role: Edgerunners2078CastRole) -> ref<NPCPuppet> {
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_spawnedCast) {
+      let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
+      if IsDefined(member) && Equals(member.role, role) {
+        let npc: ref<NPCPuppet> = member.puppet;
+        if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() {
+          return npc;
+        }
+      }
+      i += 1;
+    }
+    return null;
+  }
+
+  public func DespawnAllActiveCast() -> Void {
+    let pss: ref<PreventionSpawnSystem> = GameInstance.GetPreventionSpawnSystem(this.GetGameInstance());
+    if IsDefined(pss) {
+      let i: Int32 = 0;
+      while i < ArraySize(this.m_spawnedCast) {
+        let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
+        if IsDefined(member) && EntityID.IsDefined(member.entityID) {
+          pss.RequestDespawn(member.entityID);
+        }
+        i += 1;
+      }
+    }
+    ArrayClear(this.m_spawnedCast);
+    ArrayClear(this.m_pendingSpawns);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Indoor-Safe Teleport (Vik's Clinic Basement Wakeup: +2.0m..-3.0m ONLY)
+  // ---------------------------------------------------------------------------
+
+  private func RaycastIndoorGround(top: Vector4, bottom: Vector4, out trace: TraceResult) -> Bool {
+    let sqs: ref<SpatialQueriesSystem> = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+    if !IsDefined(sqs) {
+      return false;
+    }
+    let filter: QueryFilter;
+    QueryFilter.AddGroup(filter, n"Static");
+    QueryFilter.AddGroup(filter, n"Terrain");
+    QueryFilter.AddGroup(filter, n"PlayerBlocker");
+    QueryFilter.AddGroup(filter, n"Collider");
+    if sqs.SyncRaycastByQueryFilter(top, bottom, filter, trace, false, false) && TraceResult.IsValid(trace) {
+      return true;
+    }
+    return false;
+  }
+
+  public func TeleportToIndoorSafe(x: Float, y: Float, approxZ: Float, yaw: Float) -> Void {
+    let gi: GameInstance = this.GetGameInstance();
+    let player: ref<GameObject> = this.GetLocalPlayer();
+    let tp: ref<TeleportationFacility> = GameInstance.GetTeleportationFacility(gi);
+    let gms: ref<GodModeSystem> = GameInstance.GetGodModeSystem(gi);
+    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(gi);
+    if !IsDefined(player) || !IsDefined(tp) {
+      return;
+    }
+
+    this.m_indoorTeleportGen += 1;
+    let gen: Int32 = this.m_indoorTeleportGen;
+
+    if IsDefined(gms) {
+      gms.AddGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Edgerunners2078_TeleportGuard");
+    }
+
+    let pos: Vector4;
+    pos.X = x;
+    pos.Y = y;
+    pos.Z = approxZ;
+    pos.W = 1.0;
+
+    let euler: EulerAngles;
+    euler.Roll = 0.0;
+    euler.Pitch = 0.0;
+    euler.Yaw = yaw;
+
+    tp.Teleport(player, pos, euler);
+
+    if IsDefined(ds) {
+      if this.m_indoorSettleDelayID != GetInvalidDelayID() {
+        ds.CancelDelay(this.m_indoorSettleDelayID);
+      }
+      this.m_indoorSettleDelayID = ds.DelayCallback(
+        Edgerunners2078IndoorSettleCallback.Create(this, gen, x, y, approxZ, yaw, 0),
+        1.0,
+        false
+      );
+    }
+  }
+
+  public func StepIndoorTeleportSettle(gen: Int32, x: Float, y: Float, approxZ: Float, yaw: Float, attempt: Int32) -> Void {
+    if gen != this.m_indoorTeleportGen {
+      return;
+    }
+    let gi: GameInstance = this.GetGameInstance();
+    let player: ref<GameObject> = this.GetLocalPlayer();
+    let gms: ref<GodModeSystem> = GameInstance.GetGodModeSystem(gi);
+    let tp: ref<TeleportationFacility> = GameInstance.GetTeleportationFacility(gi);
+    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(gi);
+    if !IsDefined(player) {
+      return;
+    }
+
+    let top: Vector4;
+    top.X = x;
+    top.Y = y;
+    top.Z = approxZ + 2.0;
+    top.W = 1.0;
+
+    let bottom: Vector4;
+    bottom.X = x;
+    bottom.Y = y;
+    bottom.Z = approxZ - 3.0;
+    bottom.W = 1.0;
+
+    let trace: TraceResult;
+    if this.RaycastIndoorGround(top, bottom, trace) {
+      let curPos: Vector4 = player.GetWorldPosition();
+      let hitZ: Float = trace.position.Z;
+      if AbsF(hitZ - curPos.Z) > 1.2 && IsDefined(tp) {
+        let snapPos: Vector4;
+        snapPos.X = x;
+        snapPos.Y = y;
+        snapPos.Z = hitZ + 0.5;
+        snapPos.W = 1.0;
+        let euler: EulerAngles;
+        euler.Yaw = yaw;
+        tp.Teleport(player, snapPos, euler);
+      }
+      if IsDefined(gms) {
+        gms.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Edgerunners2078_TeleportGuard");
+      }
+      this.m_indoorSettleDelayID = GetInvalidDelayID();
+      return;
+    }
+
+    if attempt < 24 && IsDefined(ds) {
+      this.m_indoorSettleDelayID = ds.DelayCallback(
+        Edgerunners2078IndoorSettleCallback.Create(this, gen, x, y, approxZ, yaw, attempt + 1),
+        0.25,
+        false
+      );
+      return;
+    }
+
+    if IsDefined(gms) {
+      gms.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Edgerunners2078_TeleportGuard");
+    }
+    this.m_indoorSettleDelayID = GetInvalidDelayID();
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Worker-Thread-Safe NPCPuppet Hooks & PreventionSpawnSystem Wraps
+// -----------------------------------------------------------------------------
+
+@wrapMethod(NPCPuppet)
+protected cb func OnGameAttached() -> Bool {
+  let res: Bool = wrappedMethod();
+  // Pure read-only fast filter on worker thread; marshal mutations via global request
+  let recID: TweakDBID = this.GetRecordID();
+  if recID == Edgerunners2078Config.RecordWeakKing() {
+    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(this.GetGame());
+    if IsDefined(castSys) {
+      let req: ref<Edgerunners2078PuppetAttachedRequest> = new Edgerunners2078PuppetAttachedRequest();
+      req.puppet = this;
+      castSys.QueueRequest(req);
+    }
+  }
+  return res;
+}
+
+@wrapMethod(NPCPuppet)
+protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
+  let res: Bool = wrappedMethod(evt);
+  let recID: TweakDBID = this.GetRecordID();
+  if recID == Edgerunners2078Config.RecordWeakKing() {
+    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(this.GetGame());
+    if IsDefined(castSys) {
+      let req: ref<Edgerunners2078PuppetDeathRequest> = new Edgerunners2078PuppetDeathRequest();
+      req.puppet = this;
+      req.entityID = this.GetEntityID();
+      castSys.QueueRequest(req);
+    }
+  }
+  return res;
+}
+
+@wrapMethod(PreventionSpawnSystem)
+protected func SpawnRequestFinished(requestResult: SpawnRequestResult) -> Void {
+  let gi: GameInstance = GetGameInstance();
+  let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
+  if IsDefined(castSys) && castSys.TryHandleSpawnFinished(requestResult) {
+    return;
+  }
+  wrappedMethod(requestResult);
+}
+
+@wrapMethod(PreventionSpawnSystem)
+protected func DespawnCallback(entityID: EntityID) -> Void {
+  let gi: GameInstance = GetGameInstance();
+  let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
+  if IsDefined(castSys) && castSys.TryHandleDespawnCallback(entityID) {
+    return;
+  }
+  wrappedMethod(entityID);
+}

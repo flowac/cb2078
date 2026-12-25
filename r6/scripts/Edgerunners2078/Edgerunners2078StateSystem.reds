@@ -1,0 +1,202 @@
+module Edgerunners2078
+
+public abstract class Edgerunners2078Facts {
+  // Progression
+  public static func Stage() -> CName { return n"edgerunners2078_stage"; }
+  public static func WarmupCount() -> CName { return n"edgerunners2078_warmup_count"; }
+  public static func HeistCalledOff() -> CName { return n"edgerunners2078_heist_called_off"; }
+  public static func LucyWait1Ignored() -> CName { return n"edgerunners2078_lucy_wait1_ignored"; }
+  public static func KnockoutPending() -> CName { return n"edgerunners2078_knockout_pending"; }
+
+  // Cast & Branch State
+  public static func KingDead() -> CName { return n"edgerunners2078_king_dead"; }
+  public static func LucyWait1Disagreed() -> CName { return n"edgerunners2078_lucy_wait1_disagreed"; }
+
+  // Overflow-Safe In-Game Clock
+  public static func WaitActive() -> CName { return n"edgerunners2078_wait_active"; }
+  public static func WaitTargetDay() -> CName { return n"edgerunners2078_wait_target_day"; }
+  public static func WaitTargetSec() -> CName { return n"edgerunners2078_wait_target_sec"; }
+
+  // Read-Only cb2076 Fact Bridge (never mutated in Step 1)
+  public static func Bridge2076KiwiDead() -> CName { return n"edgerunners_kiwi_dead"; }
+  public static func Bridge2076KiwiTrackerAccepted() -> CName { return n"edgerunners_kiwi_tracker_accepted"; }
+}
+
+public class Edgerunners2078StateSystem extends ScriptableSystem {
+  public static func GetInstance(gi: GameInstance) -> ref<Edgerunners2078StateSystem> {
+    let sc: ref<ScriptableSystemsContainer> = GameInstance.GetScriptableSystemsContainer(gi);
+    if !IsDefined(sc) {
+      return null;
+    }
+    return sc.Get(n"Edgerunners2078.Edgerunners2078StateSystem") as Edgerunners2078StateSystem;
+  }
+
+  private func GetQS() -> ref<QuestsSystem> {
+    return GameInstance.GetQuestsSystem(this.GetGameInstance());
+  }
+
+  public func GetFactValue(factName: CName) -> Int32 {
+    let qs: ref<QuestsSystem> = this.GetQS();
+    if !IsDefined(qs) {
+      return 0;
+    }
+    return qs.GetFact(factName);
+  }
+
+  public func SetFactValue(factName: CName, value: Int32) -> Void {
+    let qs: ref<QuestsSystem> = this.GetQS();
+    if IsDefined(qs) {
+      qs.SetFact(factName, value);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Progression & Cast Accessors (Int32-typed for clean future CET interop)
+  // ---------------------------------------------------------------------------
+
+  public func GetStageInt() -> Int32 {
+    return this.GetFactValue(Edgerunners2078Facts.Stage());
+  }
+
+  public func SetStageInt(stage: Int32) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.Stage(), stage);
+  }
+
+  public func GetWarmupCount() -> Int32 {
+    return this.GetFactValue(Edgerunners2078Facts.WarmupCount());
+  }
+
+  public func SetWarmupCount(count: Int32) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.WarmupCount(), count);
+  }
+
+  public func IsHeistCalledOff() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.HeistCalledOff()) >= 1;
+  }
+
+  public func SetHeistCalledOff(value: Int32) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.HeistCalledOff(), value);
+  }
+
+  public func IsLucyWait1Ignored() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.LucyWait1Ignored()) >= 1;
+  }
+
+  public func SetLucyWait1Ignored(ignored: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.LucyWait1Ignored(), ignored ? 1 : 0);
+  }
+
+  public func IsKnockoutPending() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.KnockoutPending()) >= 1;
+  }
+
+  public func SetKnockoutPending(pending: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.KnockoutPending(), pending ? 1 : 0);
+  }
+
+  public func IsKingDead() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.KingDead()) >= 1;
+  }
+
+  public func SetKingDead(dead: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.KingDead(), dead ? 1 : 0);
+  }
+
+  public func DidDisagreeLucyWait1() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.LucyWait1Disagreed()) >= 1;
+  }
+
+  public func SetDisagreedLucyWait1(disagreed: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.LucyWait1Disagreed(), disagreed ? 1 : 0);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Overflow-Safe Multi-Day GameTime Wait Clock (Days + SecondsOfDay)
+  // ---------------------------------------------------------------------------
+
+  public func GetWaitActive() -> Int32 {
+    return this.GetFactValue(Edgerunners2078Facts.WaitActive());
+  }
+
+  public func StartWaitClock(waitId: Int32, durationSeconds: Int32) -> Void {
+    let ts: ref<TimeSystem> = GameInstance.GetTimeSystem(this.GetGameInstance());
+    if !IsDefined(ts) {
+      return;
+    }
+    let now: GameTime = ts.GetGameTime();
+    let nowDay: Int32 = GameTime.Days(now);
+    let nowSec: Int32 = GameTime.Hours(now) * 3600 + GameTime.Minutes(now) * 60 + GameTime.Seconds(now);
+    let totalSec: Int32 = nowSec + Max(durationSeconds, 0);
+    let extraDays: Int32 = totalSec / 86400;
+    let targetSec: Int32 = totalSec % 86400;
+    let targetDay: Int32 = nowDay + extraDays;
+
+    this.SetFactValue(Edgerunners2078Facts.WaitTargetDay(), targetDay);
+    this.SetFactValue(Edgerunners2078Facts.WaitTargetSec(), targetSec);
+    this.SetFactValue(Edgerunners2078Facts.WaitActive(), waitId);
+  }
+
+  public func ClearWaitClock() -> Void {
+    this.SetFactValue(Edgerunners2078Facts.WaitActive(), 0);
+    this.SetFactValue(Edgerunners2078Facts.WaitTargetDay(), 0);
+    this.SetFactValue(Edgerunners2078Facts.WaitTargetSec(), 0);
+  }
+
+  public func GetWaitRemainingSeconds() -> Int32 {
+    if this.GetWaitActive() <= 0 {
+      return 0;
+    }
+    let ts: ref<TimeSystem> = GameInstance.GetTimeSystem(this.GetGameInstance());
+    if !IsDefined(ts) {
+      return 0;
+    }
+    let now: GameTime = ts.GetGameTime();
+    let nowDay: Int32 = GameTime.Days(now);
+    let nowSec: Int32 = GameTime.Hours(now) * 3600 + GameTime.Minutes(now) * 60 + GameTime.Seconds(now);
+    let targetDay: Int32 = this.GetFactValue(Edgerunners2078Facts.WaitTargetDay());
+    let targetSec: Int32 = this.GetFactValue(Edgerunners2078Facts.WaitTargetSec());
+
+    if nowDay > targetDay || (nowDay == targetDay && nowSec >= targetSec) {
+      return 0;
+    }
+    let dayDiff: Int32 = targetDay - nowDay;
+    if dayDiff > 30 {
+      return 2592000;
+    }
+    return dayDiff * 86400 + (targetSec - nowSec);
+  }
+
+  public func IsWaitClockExpired() -> Bool {
+    if this.GetWaitActive() <= 0 {
+      return false;
+    }
+    return this.GetWaitRemainingSeconds() <= 0;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Read-Only cb2076 Fact Bridge
+  // ---------------------------------------------------------------------------
+
+  public func IsKiwiDeadFrom2076() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.Bridge2076KiwiDead()) >= 1;
+  }
+
+  public func HasMysteriousStrangerFrom2076() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.Bridge2076KiwiTrackerAccepted()) >= 1;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Full Step 1 Story Reset (never mutates cb2076 bridge facts)
+  // ---------------------------------------------------------------------------
+
+  public func Reset2078StoryFacts() -> Void {
+    this.SetFactValue(Edgerunners2078Facts.Stage(), 0);
+    this.SetFactValue(Edgerunners2078Facts.WarmupCount(), 0);
+    this.SetFactValue(Edgerunners2078Facts.HeistCalledOff(), 0);
+    this.SetFactValue(Edgerunners2078Facts.LucyWait1Ignored(), 0);
+    this.SetFactValue(Edgerunners2078Facts.KnockoutPending(), 0);
+    this.SetFactValue(Edgerunners2078Facts.KingDead(), 0);
+    this.SetFactValue(Edgerunners2078Facts.LucyWait1Disagreed(), 0);
+    this.ClearWaitClock();
+  }
+}

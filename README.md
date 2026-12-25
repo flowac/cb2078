@@ -13,8 +13,15 @@ Sequel mod repository and multi-agent Windows timeshare tooling for **Cyberpunk 
 | Path | Purpose |
 | --- | --- |
 | `AGENTS.md` | Agent playbook, Patch 2.51 guardrails, multi-agent timeshare workflow, and commit hygiene rules. |
+| `docs/ARCHITECTURE.md` | Authoritative `edgerunners2078_*` fact registry, module dependency graph, dialog hub IDs, and `q204_reborn` compatibility contract. |
 | `docs/REDENGINE_251_QUIRKS.md` | Reusable Cyberpunk 2077 Patch 2.51 REDscript, ArchiveXL, WolvenKit, rigging, audio, and CET engineering reference. |
 | `docs/TIMESHARE_ARCHITECTURE.md` | OS-kernel multi-agent timeshare & resource-broker architecture (`%LOCALAPPDATA%\cp_broker`). |
+| `r6/scripts/Edgerunners2078/` | Six Patch 2.51 REDscript 1.0.5 modules (`Config`, global-namespace `Requests`, `StateSystem`, `CastSystem`, `FeedbackSystem`, `EncounterSystem`). |
+| `r6/tweaks/Edgerunners2078/` | Standalone TweakXL NPC records (`edgerunners2078_npcs.yaml`). |
+| `source/archive/edgerunners2078/` | CR2W 0.0.9 localization (`onscreens.json`) and journal (`edgerunners2078.journal.json`) sources. |
+| `archive/pc/mod/` | ArchiveXL manifest (`edgerunners2078.xl`) and built packs (`Edgerunners2078_Loc.archive`, `Edgerunners2078_Journal.archive`). |
+| `tools/build_2078_archives.ps1` | Cooks, packs, atomically installs, and round-trip verifies `Edgerunners2078_Loc.archive` and `Edgerunners2078_Journal.archive`. |
+| `tools/verify_2078.ps1` | Offline 4-gate verifier (Check 0 static/PS5.1/privacy, Check 1 vanilla-cache `scc_lib.dll` compile + negative test, Check 2 parity, Check 3 WolvenKit round-trip). |
 | `tools/cp_lock.ps1` | OS-kernel (`FileShare.None` + Win32 Job Object) FIFO resource lock broker, pre-acquire reconciler, and lease runner. |
 | `tools/deploy_to_gamedir.ps1` | Guarded, content-hashed mod deployment helper for `<GameDir>` with stale-archive cleanup and CET state preservation. |
 | `tools/init_vanilla_cache.ps1` | Populates and verifies the immutable `%LOCALAPPDATA%\cp_broker\vanilla_251_cache` for offline REDscript compilation. |
@@ -71,7 +78,17 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\init_vanilla_cac
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\deploy_to_gamedir.ps1 `
   -SourceDir "<Worktree>" -GameDir "<GameDir>" -ModFolderName Edgerunners2078
 
-# 3. Run the isolated offline test suite (uses only %TEMP%\cb2078_test_*; never touches <GameDir> or live broker)
+# 3. Build ArchiveXL localization & journal packs (offline)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
+  -LockProfile archive_build -Worktree . -AcquireTimeoutSeconds 120 -MaxRunSeconds 300 `
+  -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\build_2078_archives.ps1')
+
+# 4. Run full offline verification (static guards, vanilla-cache compile + negative test, parity, WolvenKit round-trip)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
+  -LockProfile offline_verify -Worktree . -AcquireTimeoutSeconds 120 -MaxRunSeconds 300 `
+  -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\verify_2078.ps1', '-RunNegativeCompileTest', '-WolvenKitCheck')
+
+# 5. Run the isolated offline timeshare test suite (uses only %TEMP%\cb2078_test_*; never touches <GameDir> or live broker)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test_cp_lock.ps1
 ```
 

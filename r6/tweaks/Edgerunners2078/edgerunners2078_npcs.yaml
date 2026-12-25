@@ -1,0 +1,120 @@
+# =============================================================================
+# Edgerunners 2078 - Standalone TweakXL NPC Records (Patch 2.51)
+# All records clone verified vanilla 2.51 base records (zero cb2076 hard-dep).
+# =============================================================================
+
+Character.Edgerunners2078_WeakKing:
+  $base: Character.wraiths_grunt2_ranged2_pulsar_ma
+  displayName: LocKey#Edgerunners2078_NPC_WeakKing_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_WeakKing_Name
+  alternativeDisplayName: LocKey#Edgerunners2078_NPC_WeakKing_Name
+  uiNameplate: UINameplate.QuestSettings
+  rarity: NPCRarity.Weak
+  baseAttitudeGroup: follower
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+  statModifiers:
+    - !append-once
+      $type: gamedataConstantStatModifier_Record
+      modifierType: Multiplier
+      statType: BaseStats.Health
+      value: 0.45
+
+Character.Edgerunners2078_Rebecca:
+  $base: Character.tyger_claws_biker3_shotgun2_tactician_wa
+  displayName: LocKey#Edgerunners2078_NPC_Rebecca_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_Rebecca_Name
+  alternativeDisplayName: LocKey#Edgerunners2078_NPC_Rebecca_Name
+  uiNameplate: UINameplate.QuestSettings
+  baseAttitudeGroup: follower
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+  primaryEquipment:
+    $type: gamedataNPCEquipmentGroup_Record
+    equipmentItems:
+      - $type: gamedataNPCEquipmentItem_Record
+        item: Items.Preset_Carnage_Edgerunners
+        equipSlot: AttachmentSlots.WeaponRight
+        onBodySlot: AttachmentSlots.ItemSlotGenericRanged
+        equipCondition:
+          - WeaponConditions.BaseRangedPrimaryWeaponEquipCondition
+        unequipCondition:
+          - WeaponConditions.BaseRangedPrimaryWeaponUnequipCondition
+  secondaryEquipment:
+    $type: gamedataNPCEquipmentGroup_Record
+    equipmentItems: []
+
+Character.Edgerunners2078_Lucy:
+  $base: Character.songbird
+  displayName: LocKey#Edgerunners2078_NPC_Lucy_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_Lucy_Name
+  alternativeDisplayName: LocKey#Edgerunners2078_NPC_Lucy_Name
+  uiNameplate: UINameplate.QuestSettings
+  baseAttitudeGroup: neutral
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  archetypeData: ArchetypeData.NetrunnerT3
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+  abilities:
+    - !append-once Ability.CanWeaponMalfunctionQuickHack
+    - !append-once Ability.CanBlindQuickHack
+    - !append-once Ability.CanCyberwareMalfunctionQuickHack
+
+Character.Edgerunners2078_Kiwi:
+  $base: Character.q112_arasaka_netrunner
+  displayName: LocKey#Edgerunners2078_NPC_Kiwi_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_Kiwi_Name
+  alternativeDisplayName: LocKey#Edgerunners2078_NPC_Kiwi_Name
+  uiNameplate: UINameplate.QuestSettings
+  baseAttitudeGroup: follower
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_Warmup_Grunt_MA:
+  $base: Character.wraiths_grunt2_ranged2_pulsar_ma
+  displayName: LocKey#Edgerunners2078_NPC_WarmupGrunt_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_WarmupGrunt_Name
+  baseAttitudeGroup: enemyHostile
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_Warmup_Grunt_WA:
+  $base: Character.wraiths_grunt2_ranged2_copperhead_wa
+  displayName: LocKey#Edgerunners2078_NPC_WarmupGrunt_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_WarmupGrunt_Name
+  baseAttitudeGroup: enemyHostile
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention

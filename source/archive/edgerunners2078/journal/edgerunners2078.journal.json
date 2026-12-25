@@ -1,0 +1,584 @@
+{
+  "Header": {
+    "WKitJsonVersion": "0.0.9",
+    "GameVersion": 2500,
+    "DataType": "CR2W"
+  },
+  "Data": {
+    "Version": 195,
+    "BuildVersion": 0,
+    "RootChunk": {
+      "$type": "gameJournalResource",
+      "cookingPlatform": "PLATFORM_PC",
+      "entry": {
+        "HandleId": "0",
+        "Data": {
+          "$type": "gameJournalRootFolderEntry",
+          "descriptor": {
+            "DepotPath": {
+              "$type": "ResourcePath",
+              "$storage": "string",
+              "$value": "base\\journal\\descriptor.journaldesc"
+            },
+            "Flags": "Soft"
+          },
+          "entries": [
+            {
+              "HandleId": "1",
+              "Data": {
+                "$type": "gameJournalPrimaryFolderEntry",
+                "entries": [
+                  {
+                    "HandleId": "2",
+                    "Data": {
+                      "$type": "gameJournalFolderEntry",
+                      "entries": [
+                        {
+                          "HandleId": "3",
+                          "Data": {
+                            "$type": "gameJournalQuest",
+                            "districtID": "",
+                            "entries": [
+                              {
+                                "HandleId": "4",
+                                "Data": {
+                                  "$type": "gameJournalQuestDescription",
+                                  "description": {
+                                    "unk1": "0",
+                                    "value": "Edgerunners2078_Journal_QuestDesc"
+                                  },
+                                  "id": "description",
+                                  "journalEntryOverrideDataList": []
+                                }
+                              },
+                              {
+                                "HandleId": "5",
+                                "Data": {
+                                  "$type": "gameJournalQuestPhase",
+                                  "entries": [
+                                    {
+                                      "HandleId": "6",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_Warmup1"
+                                        },
+                                        "districtID": "Districts.Watson",
+                                        "entries": [
+                                          {
+                                            "HandleId": "7",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_warmup_little_china",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_Warmup1",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_Warmup1"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "ExclamationMarkVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -1542.10,
+                                                "Y": 993.00,
+                                                "Z": 23.80
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "01_warmup_little_china",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "8",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_Warmup2"
+                                        },
+                                        "districtID": "Districts.Northside",
+                                        "entries": [
+                                          {
+                                            "HandleId": "9",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_warmup_crane_dockyard",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_Warmup2",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_Warmup2"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "ExclamationMarkVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -1115.00,
+                                                "Y": 2666.00,
+                                                "Z": 7.16
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "02_warmup_crane_dockyard",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "10",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_LucyWait1"
+                                        },
+                                        "districtID": "Districts.Northside",
+                                        "entries": [
+                                          {
+                                            "HandleId": "11",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_lucy_wait1",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_LucyWait1",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_LucyWait1"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "DefaultQuestVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -754.00,
+                                                "Y": 2168.00,
+                                                "Z": 52.85
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "03_lucy_wait1",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "12",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_Step2Prep"
+                                        },
+                                        "districtID": "Districts.Northside",
+                                        "entries": [
+                                          {
+                                            "HandleId": "13",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_step2_prep_handoff",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_Step2Prep",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_Step2Prep"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "ExclamationMarkVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -754.00,
+                                                "Y": 2168.00,
+                                                "Z": 52.85
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "04_step2_prep_handoff",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "14",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_HeistCalledOff"
+                                        },
+                                        "districtID": "Districts.Watson",
+                                        "entries": [
+                                          {
+                                            "HandleId": "15",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_heist_called_off",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_HeistCalledOff",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_HeistCalledOff"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "DefaultQuestVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -1544.50,
+                                                "Y": 1231.00,
+                                                "Z": 11.65
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "05_heist_called_off",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    }
+                                  ],
+                                  "id": "phase_step1",
+                                  "journalEntryOverrideDataList": [],
+                                  "locationPrefabRef": {
+                                    "$type": "NodeRef",
+                                    "$storage": "uint64",
+                                    "$value": "0"
+                                  }
+                                }
+                              }
+                            ],
+                            "id": "edgerunners_2078",
+                            "journalEntryOverrideDataList": [],
+                            "recommendedLevelID": {
+                              "$type": "TweakDBID",
+                              "$storage": "uint64",
+                              "$value": "0"
+                            },
+                            "title": {
+                              "unk1": "0",
+                              "value": "Edgerunners2078_Journal_QuestTitle"
+                            },
+                            "type": "SideQuest"
+                          }
+                        }
+                      ],
+                      "id": "side_quest",
+                      "journalEntryOverrideDataList": []
+                    }
+                  }
+                ],
+                "id": "quests",
+                "journalEntryOverrideDataList": []
+              }
+            },
+            {
+              "HandleId": "20",
+              "Data": {
+                "$type": "gameJournalPrimaryFolderEntry",
+                "entries": [
+                  {
+                    "HandleId": "21",
+                    "Data": {
+                      "$type": "gameJournalContact",
+                      "avatarID": {
+                        "$type": "TweakDBID",
+                        "$storage": "string",
+                        "$value": "PhoneAvatars.Avatar_Unknown"
+                      },
+                      "entries": [
+                        {
+                          "HandleId": "22",
+                          "Data": {
+                            "$type": "gameJournalPhoneConversation",
+                            "entries": [
+                              {
+                                "HandleId": "23",
+                                "Data": {
+                                  "$type": "gameJournalPhoneMessage",
+                                  "attachment": null,
+                                  "delay": 0,
+                                  "id": "msg_lucy_wait1",
+                                  "imageId": {
+                                    "$type": "TweakDBID",
+                                    "$storage": "uint64",
+                                    "$value": "0"
+                                  },
+                                  "isQuestImportant": 1,
+                                  "journalEntryOverrideDataList": [],
+                                  "sender": "NPC",
+                                  "text": {
+                                    "unk1": "0",
+                                    "value": "Edgerunners2078_Journal_SMS_LucyWait1"
+                                  }
+                                }
+                              },
+                              {
+                                "HandleId": "24",
+                                "Data": {
+                                  "$type": "gameJournalPhoneChoiceGroup",
+                                  "entries": [
+                                    {
+                                      "HandleId": "25",
+                                      "Data": {
+                                        "$type": "gameJournalPhoneChoiceEntry",
+                                        "id": "choice_lucy_wait",
+                                        "isQuestImportant": 1,
+                                        "journalEntryOverrideDataList": [],
+                                        "questCondition": null,
+                                        "text": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Reply_LucyWait"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "26",
+                                      "Data": {
+                                        "$type": "gameJournalPhoneChoiceEntry",
+                                        "id": "choice_lucy_ignore",
+                                        "isQuestImportant": 1,
+                                        "journalEntryOverrideDataList": [],
+                                        "questCondition": null,
+                                        "text": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Reply_LucyIgnore"
+                                        }
+                                      }
+                                    }
+                                  ],
+                                  "id": "ch_lucy_wait1",
+                                  "journalEntryOverrideDataList": []
+                                }
+                              },
+                              {
+                                "HandleId": "27",
+                                "Data": {
+                                  "$type": "gameJournalPhoneMessage",
+                                  "attachment": null,
+                                  "delay": 0,
+                                  "id": "msg_lucy_called_off_accept",
+                                  "imageId": {
+                                    "$type": "TweakDBID",
+                                    "$storage": "uint64",
+                                    "$value": "0"
+                                  },
+                                  "isQuestImportant": 0,
+                                  "journalEntryOverrideDataList": [],
+                                  "sender": "NPC",
+                                  "text": {
+                                    "unk1": "0",
+                                    "value": "Edgerunners2078_Journal_SMS_LucyCalledOffAccept"
+                                  }
+                                }
+                              },
+                              {
+                                "HandleId": "28",
+                                "Data": {
+                                  "$type": "gameJournalPhoneMessage",
+                                  "attachment": null,
+                                  "delay": 0,
+                                  "id": "msg_lucy_called_off_vik",
+                                  "imageId": {
+                                    "$type": "TweakDBID",
+                                    "$storage": "uint64",
+                                    "$value": "0"
+                                  },
+                                  "isQuestImportant": 0,
+                                  "journalEntryOverrideDataList": [],
+                                  "sender": "NPC",
+                                  "text": {
+                                    "unk1": "0",
+                                    "value": "Edgerunners2078_Journal_SMS_LucyCalledOffVik"
+                                  }
+                                }
+                              }
+                            ],
+                            "id": "conv_lucy_step1",
+                            "journalEntryOverrideDataList": [],
+                            "title": {
+                              "unk1": "0",
+                              "value": "Edgerunners2078_Journal_Conv_LucyStep1"
+                            }
+                          }
+                        }
+                      ],
+                      "id": "edgerunners2078_lucy",
+                      "isCallableDefault": 0,
+                      "journalEntryOverrideDataList": [],
+                      "name": {
+                        "unk1": "0",
+                        "value": "Edgerunners2078_Journal_Contact_Lucy"
+                      },
+                      "type": "Texter",
+                      "useFlatMessageLayout": 1
+                    }
+                  }
+                ],
+                "id": "contacts",
+                "journalEntryOverrideDataList": []
+              }
+            }
+          ],
+          "id": "",
+          "journalEntryOverrideDataList": []
+        }
+      }
+    },
+    "EmbeddedFiles": []
+  }
+}
