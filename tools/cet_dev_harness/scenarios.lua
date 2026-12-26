@@ -39,7 +39,7 @@ local function buildS0Q204GateAndBoot(h)
           sys.cast:TeleportPlayerTo(-1542.1, 993.0, 23.8, 0.0, false)
           return "wait", "teleporting_to_watson"
         end
-        if elapsed < 1.5 then return "wait", "waiting_director_tick" end
+        if elapsed < 2.5 then return "wait", "streaming_watson_geometry" end
         local stageNow = sys.state:GetStageInt()
         if stageNow >= 1 then
           h.addCheck(ctx, "freeroam_kickoff_stage_1", true, "stage=" .. tostring(stageNow))
@@ -227,7 +227,7 @@ local function buildStep2PrepAndLucyWait2(h)
         local sys = h.getSystems()
         if not ctx.data.konpekiDone then
           ctx.data.konpekiDone = true
-          sys.cast:TeleportPlayerTo(-2106.88, 1771.07, 22.0, 0.0, false)
+          sys.cast:TeleportPlayerTo(-2278.0, 1696.0, 18.4, -62.0, false)
           sys.encounter:DebugTriggerStep2Beat(4)
           sys.encounter:DebugTriggerStep2Beat(5)
           return "wait", "settling_konpeki_waterfront"

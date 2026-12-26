@@ -133,9 +133,9 @@ To guarantee zero interference with `q204_reborn` or any other epilogue/scene:
 | All Foods Exterior Apron (Step 2 Prep / Ignore-Wait) | `(-754.0, 2168.0, 52.85)` | Approach `(-735.5, 2160.0, 53.05)`, yaw `67.0`; 232.8m from nearest `ma_*`. |
 | Meredith Stout Convoy Meet (Northside Lot) | `(-920.0, 2180.0, 53.0)` | 92.1m from nearest POI, 152.4m from nearest `ma_*`. |
 | Judy's Apartment (Kabuki) | `(-895.13, 1859.91, 43.12)` | Vanilla `points_of_interest/safehouses/judys_apartment`; indoor-safe probes + scoped safe-zone bypass (`< 28m`, retreat `> 18m` de-aggro). |
-| Konpeki Plaza Waterfront Approach | `(-2106.88, 1771.07, 22.0)` | Vanilla `mq033_the_emperor` approach; 258.3m from nearest `ma_*`. |
+| Konpeki Plaza Waterfront Approach | `(-2278.0, 1696.0, 18.4)` | Open Konpeki front courtyard between exit and entrance (zero overpass occlusion). |
 | Konpeki Entrance / Metal Detector / Lobby Lift | `(-2264.84, 1703.43, 18.64)` / `(-2249.72, 1708.18, 18.43)` / `(-2228.35, 1769.23, 20.00)` | Verified `q005` lobby checkpoints; indoor-safe `+2.0m..-3.0m` probes only. |
-| Konpeki Yorinobu Penthouse (`Z=308.0`) | Lift `(-2228.48, 1768.08, 308.00)`, Safe `(-2202.11, 1756.98, 308.00)`, Alcove `(-2212.38, 1756.80, 307.64)`, Murder `(-2214.47, 1757.85, 307.61)` | Distinct from `Z=267` upper shaft; despawn lobby cast BEFORE lift and spawn penthouse cast AFTER arrival. |
+| Konpeki Yorinobu Penthouse (`Z=308.0`) | Lift `(-2228.48, 1768.08, 308.00)`, Safe `(-2202.11, 1756.98, 308.00)`, Alcove `(-2217.50, 1756.50, 307.75)`, Murder `(-2214.47, 1757.85, 307.61)` | Distinct from `Z=267` upper shaft; despawn lobby cast BEFORE lift and spawn penthouse cast AFTER arrival. |
 | Konpeki Escape Lobby / Waterfront Exit | `(-2222.89, 1727.86, 20.00)` -> `(-2287.89, 1690.35, 18.34)` | Hard escape gauntlet back to Waterfront -> `NoTellReady (11)`. |
 | No-Tell Motel Room 204 (East Wing, `Z=28.00`) | Center `(-1129.58, 1327.25, 28.00)`, Door `(-1126.69, 1321.44, 28.00)`, Breach `(-1127.43, 1321.99, 27.99)`, Corridor `(-1127.81, 1320.02, 27.73)` | Verified `q005` Room 204 (`#notell_motel_room_door`); indoor-safe `+2.0m..-3.0m` probes only; scoped safe-zone combat bypass in `NoTellMotel (12)`. |
 | Kiwi Final Meet (`Watson_Waterfront_NorthPier`) | `(-1620.0, 2960.0, 7.5)` | Verified POI-free (`396.9m` from nearest `ma_*`, `114.5m` from nearest POI). |

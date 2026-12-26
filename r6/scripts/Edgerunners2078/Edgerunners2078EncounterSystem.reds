@@ -1088,7 +1088,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 
     if branch == 2 {
       let alcovePos: Vector4 = Edgerunners2078Config.KonpekiPenthouseAlcovePosition();
-      castSys.TeleportToIndoorSafe(alcovePos.X, alcovePos.Y, alcovePos.Z, 270.0);
+      castSys.TeleportToIndoorSafe(alcovePos.X, alcovePos.Y, alcovePos.Z, -66.0);
       fbSys.ShowSubtitle("King", n"Edgerunners2078_Sub_Penthouse_Hide", "Safe's completely empty! Shh -- someone's coming, behind the screen!", 3.5);
 
       this.m_penthouseBeatGen += 1;
@@ -1592,6 +1592,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     this.ClearScrollableDialogHub(0);
     let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(this.GetGameInstance());
     if IsDefined(fbSys) {
+      fbSys.ClearSubtitle();
       fbSys.DebugSetSuppressLethalKillForTest(false);
     }
     let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(this.GetGameInstance());

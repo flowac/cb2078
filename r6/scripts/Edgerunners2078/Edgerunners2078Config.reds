@@ -110,12 +110,12 @@ public abstract class Edgerunners2078Config {
     return v;
   }
 
-  // Konpeki Plaza Waterfront Approach (Watson mq033_the_emperor anchor)
+  // Konpeki Plaza Waterfront Courtyard Approach (open front courtyard, zero overpass occlusion)
   public static func KonpekiWaterfrontPosition() -> Vector4 {
     let v: Vector4;
-    v.X = -2106.88;
-    v.Y = 1771.07;
-    v.Z = 22.0;
+    v.X = -2278.0;
+    v.Y = 1696.0;
+    v.Z = 18.4;
     v.W = 1.0;
     return v;
   }
@@ -168,9 +168,9 @@ public abstract class Edgerunners2078Config {
 
   public static func KonpekiPenthouseAlcovePosition() -> Vector4 {
     let v: Vector4;
-    v.X = -2212.38;
-    v.Y = 1756.80;
-    v.Z = 307.64;
+    v.X = -2217.50;
+    v.Y = 1756.50;
+    v.Z = 307.75;
     v.W = 1.0;
     return v;
   }

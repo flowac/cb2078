@@ -111,7 +111,7 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
       hops += 1;
     }
     let existing: ref<inkCompoundWidget> = this.m_hudRoot;
-    if IsDefined(existing) && this.m_hudRootHops > 0 && hops == 0 {
+    if IsDefined(existing) && this.m_hudRootHops > 0 && hops <= this.m_hudRootHops {
       return;
     }
     this.m_hudRoot = current;
@@ -246,8 +246,18 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
   public func ClearSubtitle() -> Void {
     let sub: ref<inkCompoundWidget> = this.m_subtitleRoot;
     let hud: ref<inkCompoundWidget> = this.m_hudRoot;
-    if IsDefined(sub) && IsDefined(hud) {
-      hud.RemoveChild(sub);
+    if IsDefined(sub) {
+      sub.SetVisible(false);
+      sub.SetOpacity(0.0);
+      let actualParent: ref<inkCompoundWidget> = sub.GetParentWidget() as inkCompoundWidget;
+      if IsDefined(actualParent) {
+        actualParent.RemoveChild(sub);
+      } else if IsDefined(hud) {
+        hud.RemoveChild(sub);
+      }
+    }
+    if IsDefined(hud) {
+      hud.RemoveChildByName(n"Edgerunners2078SubtitleRoot");
     }
     this.m_subtitleRoot = null;
   }

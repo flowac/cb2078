@@ -355,10 +355,24 @@ end
 local function makeScreenshotStep(phase)
   return {
     name = "screenshot_" .. tostring(phase),
-    timeout = 7.0,
+    timeout = 18.0,
     abortOnTimeout = false,
     run = function(ctx, elapsed)
       if not ctx.data._ssSent then
+        local sys = getSystems()
+        local settling = (sys.cast and sys.cast:IsIndoorTeleportSettling() == true) or false
+        local readyNow = isGameplayFullyReady() and (not settling) and (Edgerunners2078Dev.rpc.simAdvancingTicks >= 10)
+        if not readyNow then
+          ctx.data._ssStableSince = nil
+          return "wait", "waiting_stable_render"
+        end
+        if ctx.data._ssStableSince == nil then
+          ctx.data._ssStableSince = elapsed
+          return "wait", "stabilizing_render"
+        end
+        if (elapsed - ctx.data._ssStableSince) < 1.2 then
+          return "wait", "stabilizing_render"
+        end
         ctx.data._ssSent = true
         os.remove(Edgerunners2078Dev.rpc.ssAckFile)
         writeJsonAtomic(Edgerunners2078Dev.rpc.ssReqFile, {
@@ -371,6 +385,7 @@ local function makeScreenshotStep(phase)
       local ack = consumeJsonFile(Edgerunners2078Dev.rpc.ssAckFile)
       if ack and tostring(ack.id) == tostring(ctx.id) then
         ctx.data._ssSent = nil
+        ctx.data._ssStableSince = nil
         addCheck(ctx, "screenshot_" .. tostring(phase), ack.ok == true, tostring(ack.detail or "captured"))
         return "done"
       end
