@@ -49,6 +49,7 @@ param(
     [int]$AcquireTimeoutSeconds = 0,
     [int]$PollMs = 500,
     [int]$MinVramMiB = -1,
+    [int]$KeepBackupZips = 8,
 
     [string[]]$Skip = @(),
 
@@ -738,10 +739,29 @@ $QueueRootDir   = Join-Path $BrokerRootNorm 'queue'
 $HoldersDir     = Join-Path $BrokerRootNorm 'holders'
 $StateDir       = Join-Path $BrokerRootNorm 'state'
 $SavesDir       = Join-Path $BrokerRootNorm 'saves'
+$SaveBackupsDir = Join-Path $SavesDir 'backups'
 $PauseFilePath  = Join-Path $BrokerRootNorm 'HUMAN_PAUSE'
 $ManagedGamePath = Join-Path $StateDir 'managed_game.json'
 $SaveJournalPath = Join-Path $SavesDir 'active_save_journal.json'
 $VanillaVersionPath = Join-Path (Join-Path $BrokerRootNorm 'vanilla_251_cache') 'version.json'
+
+# Safe default resolution when caller leaves -GameDir / -SavedGamesDir blank
+if ([string]::IsNullOrWhiteSpace($GameDir)) {
+    if (-not [string]::IsNullOrWhiteSpace($env:CP2077_DIR) -and [System.IO.Directory]::Exists($env:CP2077_DIR)) {
+        $GameDir = $env:CP2077_DIR
+    } else {
+        $defaultSteamGameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077'
+        if ([System.IO.Directory]::Exists($defaultSteamGameDir)) {
+            $GameDir = $defaultSteamGameDir
+        }
+    }
+}
+if ([string]::IsNullOrWhiteSpace($SavedGamesDir) -and -not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) {
+    $defaultSavedGamesDir = Join-Path (Join-Path (Join-Path $env:USERPROFILE 'Saved Games') 'CD Projekt Red') 'Cyberpunk 2077'
+    if ([System.IO.Directory]::Exists($defaultSavedGamesDir)) {
+        $SavedGamesDir = $defaultSavedGamesDir
+    }
+}
 
 function Ensure-BrokerDirs {
     foreach ($d in @($BrokerRootNorm, $LocksDir, $QueueRootDir, $HoldersDir, $StateDir, $SavesDir)) {
@@ -883,16 +903,70 @@ if ($Verb -eq 'status') {
 # ---------------------------------------------------------------------------
 # Pre-Acquire Reconciler & Safety Gates
 # ---------------------------------------------------------------------------
+function Invoke-PruneSaveBackups {
+    param(
+        [string]$BackupsDir,
+        [string]$JournalPath = '',
+        [int]$KeepCount = 8
+    )
+    if ([string]::IsNullOrWhiteSpace($BackupsDir) -or -not [System.IO.Directory]::Exists($BackupsDir)) {
+        return 0
+    }
+    if ($KeepCount -lt 0) {
+        $KeepCount = 0
+    }
+
+    $protectedZipNorm = ''
+    if (-not [string]::IsNullOrWhiteSpace($JournalPath) -and [System.IO.File]::Exists($JournalPath)) {
+        try {
+            $jObj = Get-Content -LiteralPath $JournalPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $bProp = $jObj.PSObject.Properties['backupZipPath']
+            if ($null -ne $bProp -and -not [string]::IsNullOrWhiteSpace([string]$bProp.Value)) {
+                $protectedZipNorm = [System.IO.Path]::GetFullPath([string]$bProp.Value)
+            }
+        } catch {
+            # Fail safe: unreadable or corrupt active journal -> skip pruning
+            return 0
+        }
+    }
+
+    $zips = @(Get-ChildItem -LiteralPath $BackupsDir -Filter '*.zip' -File -ErrorAction SilentlyContinue | Sort-Object -Property @(
+        @{ Expression = { $_.LastWriteTimeUtc }; Descending = $true },
+        @{ Expression = { $_.Name }; Descending = $true }
+    ))
+    if ($zips.Count -le $KeepCount) {
+        return 0
+    }
+
+    $deleted = 0
+    for ($i = $KeepCount; $i -lt $zips.Count; $i++) {
+        $zf = $zips[$i]
+        $zfNorm = [System.IO.Path]::GetFullPath($zf.FullName)
+        if (-not [string]::IsNullOrEmpty($protectedZipNorm) -and $zfNorm.Equals($protectedZipNorm, [StringComparison]::OrdinalIgnoreCase)) {
+            continue
+        }
+        try {
+            [System.IO.File]::Delete($zf.FullName)
+            $deleted += 1
+        } catch {
+            # Non-fatal on locked/in-use zip
+        }
+    }
+    return $deleted
+}
+
 function Invoke-SaveJournalReplay {
     param(
         [string]$JournalPath,
-        [string]$ExpectedSavedGamesDir
+        [string]$ExpectedSavedGamesDir,
+        [string]$BackupsDir = '',
+        [int]$KeepCount = 8
     )
     if (-not [System.IO.File]::Exists($JournalPath)) {
         return 0
     }
     if ([string]::IsNullOrWhiteSpace($ExpectedSavedGamesDir)) {
-        [Console]::Error.WriteLine("Save journal present but -SavedGamesDir was not provided (fail-closed).")
+        [Console]::Error.WriteLine("Save journal present but -SavedGamesDir was not provided or default Saved Games dir was not found (fail-closed).")
         return 23
     }
 
@@ -1019,7 +1093,7 @@ function Invoke-SaveJournalReplay {
         if ([System.IO.Directory]::Exists($normExpected)) {
             $saveDirs = Get-ChildItem -LiteralPath $normExpected -Directory -ErrorAction SilentlyContinue
             foreach ($sd in $saveDirs) {
-                if ($sd.Name -match '^(AutoSave|QuickSave|EndGameSave)-') {
+                if ($sd.Name -match '^(AutoSave|QuickSave|PointOfNoReturnSave|EndGameSave)-\d+$') {
                     if (-not $preExistingSet.Contains($sd.Name)) {
                         if ($runStartTicks -le 0 -or $sd.LastWriteTimeUtc.Ticks -ge $runStartTicks) {
                             Remove-Item -LiteralPath $sd.FullName -Recurse -Force
@@ -1043,9 +1117,12 @@ function Invoke-SaveJournalReplay {
             }
         }
 
-        # Step 4: Remove journal once replay is complete
+        # Step 4: Remove journal once replay is complete, then rotate old backup zips
         if ([System.IO.File]::Exists($JournalPath)) {
             [System.IO.File]::Delete($JournalPath)
+        }
+        if (-not [string]::IsNullOrWhiteSpace($BackupsDir)) {
+            $null = Invoke-PruneSaveBackups -BackupsDir $BackupsDir -JournalPath $JournalPath -KeepCount $KeepCount
         }
         return 0
     } finally {
@@ -1122,14 +1199,14 @@ function Invoke-PreAcquireReconcile {
             return 21
         }
 
-        $replayRc = Invoke-SaveJournalReplay -JournalPath $SaveJournalPath -ExpectedSavedGamesDir $SavedGamesDir
+        $replayRc = Invoke-SaveJournalReplay -JournalPath $SaveJournalPath -ExpectedSavedGamesDir $SavedGamesDir -BackupsDir $SaveBackupsDir -KeepCount $KeepBackupZips
         if ($replayRc -ne 0) {
             return $replayRc
         }
 
         # Clean stale CET RPC files only (preserve db.sqlite3, live_debug.txt, config.json, *.log)
         if (-not [string]::IsNullOrWhiteSpace($CetHarnessDir) -and [System.IO.Directory]::Exists($CetHarnessDir)) {
-            foreach ($rpcFile in @('gitl_cmd.json', 'gitl_result.json', 'gitl_screenshot_req.json', 'gitl_screenshot_ack.json')) {
+            foreach ($rpcFile in @('gitl_cmd.json', 'gitl_result.json', 'gitl_screenshot_req.json', 'gitl_screenshot_ack.json', 'gitl_input_req.json', 'gitl_input_ack.json')) {
                 $fp = Join-Path $CetHarnessDir $rpcFile
                 if ([System.IO.File]::Exists($fp)) {
                     [System.IO.File]::Delete($fp)
@@ -1148,7 +1225,7 @@ function Invoke-PreAcquireReconcile {
 
     if ($hasGameRuntime -and -not (Test-SkipFlag 'Version')) {
         if ([string]::IsNullOrWhiteSpace($GameDir) -or -not [System.IO.File]::Exists($VanillaVersionPath)) {
-            [Console]::Error.WriteLine("Patch 2.51 version check failed: missing -GameDir or $VanillaVersionPath")
+            [Console]::Error.WriteLine("Patch 2.51 version check failed: missing -GameDir (or `$env:CP2077_DIR) or $VanillaVersionPath")
             return 23
         }
         $verObj = Get-Content -Path $VanillaVersionPath -Raw | ConvertFrom-Json

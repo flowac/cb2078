@@ -21,7 +21,8 @@ param(
     [string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077',
     [int]$TimeoutSec = 120,
     [int]$HangThresholdSec = 45,
-    [int]$MaxRunSeconds = 540
+    [int]$MaxRunSeconds = 540,
+    [int]$KeepBackupZips = 8
 )
 
 Set-StrictMode -Version Latest
@@ -364,11 +365,65 @@ function Test-ZipSlipSafe {
     }
 }
 
+function Invoke-PruneSaveBackups {
+    param(
+        [string]$BackupsDir,
+        [string]$JournalPath = '',
+        [int]$KeepCount = 8
+    )
+    if ([string]::IsNullOrWhiteSpace($BackupsDir) -or -not [System.IO.Directory]::Exists($BackupsDir)) {
+        return 0
+    }
+    if ($KeepCount -lt 0) {
+        $KeepCount = 0
+    }
+
+    $protectedZipNorm = ''
+    if (-not [string]::IsNullOrWhiteSpace($JournalPath) -and [System.IO.File]::Exists($JournalPath)) {
+        try {
+            $jObj = Get-Content -LiteralPath $JournalPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $bProp = $jObj.PSObject.Properties['backupZipPath']
+            if ($null -ne $bProp -and -not [string]::IsNullOrWhiteSpace([string]$bProp.Value)) {
+                $protectedZipNorm = [System.IO.Path]::GetFullPath([string]$bProp.Value)
+            }
+        } catch {
+            # Fail safe: unreadable or corrupt active journal -> skip pruning
+            return 0
+        }
+    }
+
+    $zips = @(Get-ChildItem -LiteralPath $BackupsDir -Filter '*.zip' -File -ErrorAction SilentlyContinue | Sort-Object -Property @(
+        @{ Expression = { $_.LastWriteTimeUtc }; Descending = $true },
+        @{ Expression = { $_.Name }; Descending = $true }
+    ))
+    if ($zips.Count -le $KeepCount) {
+        return 0
+    }
+
+    $deleted = 0
+    for ($i = $KeepCount; $i -lt $zips.Count; $i++) {
+        $zf = $zips[$i]
+        $zfNorm = [System.IO.Path]::GetFullPath($zf.FullName)
+        if (-not [string]::IsNullOrEmpty($protectedZipNorm) -and $zfNorm.Equals($protectedZipNorm, [StringComparison]::OrdinalIgnoreCase)) {
+            continue
+        }
+        try {
+            [System.IO.File]::Delete($zf.FullName)
+            $deleted += 1
+        } catch {
+            # Non-fatal on locked/in-use zip
+        }
+    }
+    return $deleted
+}
+
 function Invoke-SaveJournalRecovery {
     param(
         [string]$JournalPath,
         [string]$ExpectedSavedGamesDir,
-        [bool]$GameIsRunning = $false
+        [bool]$GameIsRunning = $false,
+        [string]$BackupsDir = '',
+        [int]$KeepCount = -1
     )
     if (-not [System.IO.File]::Exists($JournalPath)) {
         return $false
@@ -433,6 +488,10 @@ function Invoke-SaveJournalRecovery {
         }
 
         Remove-Item -LiteralPath $JournalPath -Force
+        $effectiveKeep = if ($KeepCount -ge 0) { $KeepCount } else { $KeepBackupZips }
+        if (-not [string]::IsNullOrWhiteSpace($BackupsDir)) {
+            $null = Invoke-PruneSaveBackups -BackupsDir $BackupsDir -JournalPath $JournalPath -KeepCount $effectiveKeep
+        }
         return $true
     } finally {
         if (Test-Path -LiteralPath $tmpRestore) {
@@ -801,12 +860,74 @@ if ($SelfTest) {
             $fakeAuto1 = Join-Path $fakeSaves 'AutoSave-1'; New-Item -ItemType Directory -Path $fakeAuto1 | Out-Null
             Write-TextAtomic -Path (Join-Path $fakeAuto1 'sav.dat') -Content 'new_auto'
 
-            $okRec = Invoke-SaveJournalRecovery -JournalPath $fakeJournal -ExpectedSavedGamesDir $fakeSaves -GameIsRunning $false
+            $okRec = Invoke-SaveJournalRecovery -JournalPath $fakeJournal -ExpectedSavedGamesDir $fakeSaves -GameIsRunning $false -BackupsDir $fakeBak
             if (-not $okRec) { throw 'Recovery returned false' }
             if (Test-Path -LiteralPath (Join-Path $fakeSaves 'ManualSave-900')) { throw 'Staged slot not removed' }
             if (Test-Path -LiteralPath $fakeAuto1) { throw 'New AutoSave-1 not removed' }
             $restoredText = Get-Content -LiteralPath (Join-Path $fakeAuto 'sav.dat') -Raw
             if ($restoredText -ne 'orig_auto') { throw "AutoSave-0 not restored: $restoredText" }
+        }
+
+        Run-UnitTest 'Invoke-PruneSaveBackups rotation, active-journal protection & recovery hook' {
+            # 1. Missing or blank dir is a non-fatal no-op
+            $delMissing = Invoke-PruneSaveBackups -BackupsDir (Join-Path $stRoot 'does_not_exist') -KeepCount 3
+            if ($delMissing -ne 0) { throw "Expected 0 deleted for missing dir, got $delMissing" }
+            $delBlank = Invoke-PruneSaveBackups -BackupsDir '' -KeepCount 3
+            if ($delBlank -ne 0) { throw "Expected 0 deleted for blank dir, got $delBlank" }
+
+            # 2. Deterministic newest-N retention + non-recursive scope
+            $bakDir = Join-Path $stRoot 'prune_baks'
+            $nestedDir = Join-Path $bakDir 'nested'
+            New-Item -ItemType Directory -Path $nestedDir -Force | Out-Null
+            $nestedZip = Join-Path $nestedDir 'nested_keep.zip'
+            Write-TextAtomic -Path $nestedZip -Content 'nested'
+
+            $baseTime = [DateTime]::UtcNow.AddMinutes(-20)
+            for ($idx = 1; $idx -le 6; $idx++) {
+                $zp = Join-Path $bakDir ("bak_{0:D2}.zip" -f $idx)
+                Write-TextAtomic -Path $zp -Content ("zip_$idx")
+                [System.IO.File]::SetLastWriteTimeUtc($zp, $baseTime.AddMinutes($idx))
+            }
+
+            # 3. Active journal protects oldest zip even when older than KeepCount
+            $protJournal = Join-Path $stRoot 'prune_active_journal.json'
+            $oldestZip = Join-Path $bakDir 'bak_01.zip'
+            Write-TextAtomic -Path $protJournal -Content (([ordered]@{ schemaVersion = 1; backupZipPath = $oldestZip }) | ConvertTo-Json)
+
+            $delProt = Invoke-PruneSaveBackups -BackupsDir $bakDir -JournalPath $protJournal -KeepCount 2
+            if ($delProt -ne 3) { throw "Expected 3 deleted (6 - 2 newest - 1 protected), got $delProt" }
+            if (-not (Test-Path -LiteralPath $oldestZip)) { throw 'Protected active-journal zip was deleted' }
+            if (-not (Test-Path -LiteralPath (Join-Path $bakDir 'bak_05.zip'))) { throw 'Newest-2 zip bak_05.zip missing' }
+            if (-not (Test-Path -LiteralPath (Join-Path $bakDir 'bak_06.zip'))) { throw 'Newest-1 zip bak_06.zip missing' }
+            if (Test-Path -LiteralPath (Join-Path $bakDir 'bak_02.zip')) { throw 'Stale zip bak_02.zip should have been pruned' }
+            if (-not (Test-Path -LiteralPath $nestedZip)) { throw 'Non-recursive guard failed: nested zip was deleted' }
+
+            # 4. Corrupt active journal fails safe (skips pruning)
+            Write-TextAtomic -Path $protJournal -Content '{corrupt_json'
+            $delCorrupt = Invoke-PruneSaveBackups -BackupsDir $bakDir -JournalPath $protJournal -KeepCount 1
+            if ($delCorrupt -ne 0) { throw "Corrupt active journal must skip pruning, got $delCorrupt" }
+            Remove-Item -LiteralPath $protJournal -Force
+
+            # 5. Clean Invoke-SaveJournalRecovery automatically rotates backups dir
+            $recSaves = Join-Path $stRoot 'rec_prune_saves'
+            $recAuto = Join-Path $recSaves 'AutoSave-0'
+            $recFixture = Join-Path $stRoot 'rec_prune_fixture'
+            $recBak = Join-Path $stRoot 'rec_prune_baks'
+            $recJournal = Join-Path $stRoot 'rec_prune_journal.json'
+            New-Item -ItemType Directory -Path $recAuto, $recFixture, $recBak -Force | Out-Null
+            Write-TextAtomic -Path (Join-Path $recAuto 'sav.dat') -Content 'orig'
+            Write-TextAtomic -Path (Join-Path $recFixture 'metadata.9.json') -Content '{"v":1}'
+            Write-TextAtomic -Path (Join-Path $recFixture 'sav.dat') -Content 'fix'
+            for ($j = 1; $j -le 4; $j++) {
+                $oldZ = Join-Path $recBak ("old_{0:D2}.zip" -f $j)
+                Write-TextAtomic -Path $oldZ -Content 'old'
+                [System.IO.File]::SetLastWriteTimeUtc($oldZ, $baseTime.AddMinutes($j))
+            }
+            $null = Stage-DisposableSaveFixture -FixtureDir $recFixture -TargetSavedGamesDir $recSaves -JournalPath $recJournal -BackupsDir $recBak -CurrentRunId 'st_rec_prune'
+            $okRecPrune = Invoke-SaveJournalRecovery -JournalPath $recJournal -ExpectedSavedGamesDir $recSaves -GameIsRunning $false -BackupsDir $recBak -KeepCount 2
+            if (-not $okRecPrune) { throw 'Recovery with prune returned false' }
+            $remZips = @(Get-ChildItem -LiteralPath $recBak -Filter '*.zip' -File)
+            if ($remZips.Count -ne 2) { throw "Expected 2 remaining backup zips after recovery rotation, got $($remZips.Count)" }
         }
 
         Run-UnitTest 'Zip-slip rejection in backup archive' {
@@ -976,7 +1097,7 @@ try {
     }
     if ($existingGame.Count -eq 0 -and [System.IO.File]::Exists($SaveJournalPath)) {
         Write-Host 'Recovering stale active_save_journal.json before run...'
-        $null = Invoke-SaveJournalRecovery -JournalPath $SaveJournalPath -ExpectedSavedGamesDir $SavedGamesDir -GameIsRunning $false
+        $null = Invoke-SaveJournalRecovery -JournalPath $SaveJournalPath -ExpectedSavedGamesDir $SavedGamesDir -GameIsRunning $false -BackupsDir $SaveBackupsDir -KeepCount $KeepBackupZips
     }
 
     # 2. Optional -DeployMod (only while game is stopped)
@@ -1247,7 +1368,7 @@ try {
     if (-not [string]::IsNullOrEmpty($stagedSlotName) -and [System.IO.File]::Exists($SaveJournalPath)) {
         $stillRunning = (@(Get-Process -Name 'Cyberpunk2077' -ErrorAction SilentlyContinue).Count -gt 0)
         if (-not $stillRunning) {
-            try { $null = Invoke-SaveJournalRecovery -JournalPath $SaveJournalPath -ExpectedSavedGamesDir $SavedGamesDir -GameIsRunning $false } catch {
+            try { $null = Invoke-SaveJournalRecovery -JournalPath $SaveJournalPath -ExpectedSavedGamesDir $SavedGamesDir -GameIsRunning $false -BackupsDir $SaveBackupsDir -KeepCount $KeepBackupZips } catch {
                 Write-Warning "Save-journal teardown failed: $($_.Exception.Message)"
             }
         }

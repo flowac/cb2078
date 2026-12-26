@@ -597,11 +597,16 @@ try {
         }
     }
 
-    # YAML LocKey parity
+    # YAML LocKey parity & TweakXL property guards
     $yamlFiles = @(Get-ChildItem -LiteralPath $TweaksDir -Filter '*.yaml' -File -ErrorAction Stop)
     $missingYamlKeys = 0
+    $invalidYamlProps = 0
     foreach ($yf in $yamlFiles) {
         $yRaw = Get-Content -LiteralPath $yf.FullName -Raw -Encoding UTF8
+        if ($yRaw -match '(?m)^\s*isPrevention\s*:') {
+            Add-Failure "YAML ($($yf.Name)) uses invalid TweakXL property 'isPrevention'; use '- !append-once DoNotTriggerPrevention' in tags instead."
+            $invalidYamlProps += 1
+        }
         foreach ($m in [regex]::Matches($yRaw, 'LocKey#(Edgerunners2078_[A-Za-z0-9_]+)')) {
             $k = $m.Groups[1].Value
             if (-not $locKeys.ContainsKey($k)) {
@@ -610,8 +615,8 @@ try {
             }
         }
     }
-    if ($missingYamlKeys -eq 0) {
-        Write-Pass "YAML LocKey# parity verified across $($yamlFiles.Count) tweak file(s)."
+    if ($missingYamlKeys -eq 0 -and $invalidYamlProps -eq 0) {
+        Write-Pass "YAML LocKey# parity and TweakXL property guards verified across $($yamlFiles.Count) tweak file(s)."
     }
 
     # REDscript localization key parity + Edgerunners2078_VO_* inventory

@@ -12,7 +12,6 @@ Character.Edgerunners2078_WeakKing:
   rarity: NPCRarity.Weak
   baseAttitudeGroup: follower
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -34,7 +33,6 @@ Character.Edgerunners2078_Rebecca:
   uiNameplate: UINameplate.QuestSettings
   baseAttitudeGroup: follower
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -65,7 +63,6 @@ Character.Edgerunners2078_Lucy:
   baseAttitudeGroup: neutral
   reactionPreset: ReactionPresets.Ganger_Aggressive
   archetypeData: ArchetypeData.NetrunnerT3
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -85,7 +82,6 @@ Character.Edgerunners2078_Kiwi:
   uiNameplate: UINameplate.QuestSettings
   baseAttitudeGroup: follower
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -99,7 +95,6 @@ Character.Edgerunners2078_Warmup_Grunt_MA:
   fullDisplayName: LocKey#Edgerunners2078_NPC_WarmupGrunt_Name
   baseAttitudeGroup: enemyHostile
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   tags:
     - !remove Invulnerable
@@ -112,7 +107,6 @@ Character.Edgerunners2078_Warmup_Grunt_WA:
   fullDisplayName: LocKey#Edgerunners2078_NPC_WarmupGrunt_Name
   baseAttitudeGroup: enemyHostile
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   tags:
     - !remove Invulnerable
@@ -131,7 +125,6 @@ Character.Edgerunners2078_Royce:
   uiNameplate: UINameplate.QuestSettings
   baseAttitudeGroup: neutral
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -145,7 +138,6 @@ Character.Edgerunners2078_Maelstrom_Grunt_MA:
   fullDisplayName: LocKey#Edgerunners2078_NPC_MaelstromGuard_Name
   baseAttitudeGroup: neutral
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -159,7 +151,6 @@ Character.Edgerunners2078_Maelstrom_Grunt_WA:
   fullDisplayName: LocKey#Edgerunners2078_NPC_MaelstromGuard_Name
   baseAttitudeGroup: neutral
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -175,7 +166,6 @@ Character.Edgerunners2078_Meredith:
   uiNameplate: UINameplate.QuestSettings
   baseAttitudeGroup: neutral
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -189,7 +179,6 @@ Character.Edgerunners2078_Militech_Escort:
   fullDisplayName: LocKey#Edgerunners2078_NPC_MilitechEscort_Name
   baseAttitudeGroup: neutral
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -205,7 +194,6 @@ Character.Edgerunners2078_Judy:
   uiNameplate: UINameplate.QuestSettings
   baseAttitudeGroup: neutral
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -225,7 +213,6 @@ Character.Edgerunners2078_Yorinobu:
   uiNameplate: UINameplate.QuestSettings
   baseAttitudeGroup: neutral
   reactionPreset: ReactionPresets.NoReaction
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -241,7 +228,6 @@ Character.Edgerunners2078_Hanako:
   uiNameplate: UINameplate.QuestSettings
   baseAttitudeGroup: neutral
   reactionPreset: ReactionPresets.NoReaction
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -255,7 +241,6 @@ Character.Edgerunners2078_FlatheadProxy:
   fullDisplayName: LocKey#Edgerunners2078_NPC_FlatheadProxy_Name
   baseAttitudeGroup: follower
   reactionPreset: ReactionPresets.NoReaction
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -269,7 +254,6 @@ Character.Edgerunners2078_Arasaka_Guard:
   fullDisplayName: LocKey#Edgerunners2078_NPC_ArasakaGuard_Name
   baseAttitudeGroup: enemyHostile
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -283,7 +267,6 @@ Character.Edgerunners2078_Arasaka_Elite:
   fullDisplayName: LocKey#Edgerunners2078_NPC_ArasakaElite_Name
   baseAttitudeGroup: enemyHostile
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:
@@ -304,7 +287,6 @@ Character.Edgerunners2078_Takemura:
   rarity: NPCRarity.Boss
   baseAttitudeGroup: enemyHostile
   reactionPreset: ReactionPresets.Ganger_Aggressive
-  isPrevention: false
   lootDrop: LootTables.Empty
   dropsWeaponOnDeath: false
   tags:

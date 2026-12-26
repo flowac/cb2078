@@ -500,16 +500,22 @@ Start-Sleep -Seconds 60
         foreach ($d in @($wt1, $gDir, $sDir, $otherSaves, $cetDir, $jDir)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
 
         $jPath = Assert-InSandbox (Join-Path $jDir 'active_save_journal.json')
+        $bakDir = Assert-InSandbox (Join-Path $jDir 'backups')
+        [System.IO.Directory]::CreateDirectory($bakDir) | Out-Null
         $auto0Dir = Assert-InSandbox (Join-Path $sDir 'AutoSave-0')
         $auto1Dir = Assert-InSandbox (Join-Path $sDir 'AutoSave-1')
+        $ponr0Dir = Assert-InSandbox (Join-Path $sDir 'PointOfNoReturnSave-0')
         $man901Dir = Assert-InSandbox (Join-Path $sDir 'ManualSave-901')
-        foreach ($d in @($auto0Dir, $auto1Dir, $man901Dir)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
+        foreach ($d in @($auto0Dir, $auto1Dir, $ponr0Dir, $man901Dir)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
 
         $origBytes = 'GOOD_AUTOSAVE_0_PAYLOAD_BYTES'
         [System.IO.File]::WriteAllText((Join-Path $auto0Dir 'sav.dat'), 'CORRUPTED_BYTES')
         [System.IO.File]::WriteAllText((Join-Path $auto1Dir 'sav.dat'), 'NEW_VOLATILE_SAVE')
+        [System.IO.File]::WriteAllText((Join-Path $ponr0Dir 'sav.dat'), 'NEW_PONR_SAVE')
         [System.IO.File]::WriteAllText((Join-Path $man901Dir 'sav.dat'), 'STAGED_DISPOSABLE')
         [System.IO.File]::WriteAllText((Join-Path $cetDir 'gitl_cmd.json'), '{"stale":true}')
+        [System.IO.File]::WriteAllText((Join-Path $cetDir 'gitl_input_req.json'), '{"stale":true}')
+        [System.IO.File]::WriteAllText((Join-Path $cetDir 'gitl_input_ack.json'), '{"stale":true}')
         [System.IO.File]::WriteAllText((Join-Path $cetDir 'db.sqlite3'), 'KEEP_DB')
         [System.IO.File]::WriteAllText((Join-Path $cetDir 'live_debug.txt'), 'KEEP_LOG')
 
@@ -528,6 +534,11 @@ Start-Sleep -Seconds 60
         $rBadDir = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-CetHarnessDir', $cetDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
         Assert-Equal $rBadDir.ExitCode 23 'Mismatched savedGamesDir must exit 23'
         Assert-True ([System.IO.Directory]::Exists($man901Dir)) 'Nothing should be deleted on mismatch'
+
+        # 8a2. Omitting -SavedGamesDir against a sandboxed journal fails closed exit 23 without deleting saves
+        $rOmitSaves = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-CetHarnessDir', $cetDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        Assert-Equal $rOmitSaves.ExitCode 23 'Omitting -SavedGamesDir against sandboxed journal must fail closed exit 23'
+        Assert-True ([System.IO.Directory]::Exists($man901Dir)) 'Nothing should be deleted when -SavedGamesDir omitted'
 
         # 8b. Zip-slip entry -> exit 23 without deleting anything
         $slipZip = Assert-InSandbox (Join-Path $jDir 'slip.zip')
@@ -554,8 +565,14 @@ Start-Sleep -Seconds 60
         Assert-Equal $rSlip.ExitCode 23 'Zip-slip must exit 23'
         Assert-True ([System.IO.Directory]::Exists($man901Dir)) 'Nothing should be deleted on zip-slip'
 
-        # 8c. Valid journal + backup zip -> restores AutoSave-0, deletes AutoSave-1/ManualSave-901/gitl_cmd.json/journal, preserves db.sqlite3 & live_debug.txt
-        $goodZip = Assert-InSandbox (Join-Path $jDir 'good.zip')
+        # 8c. Valid journal + backup zip + rotation in sandbox backups dir
+        $baseBakTime = [DateTime]::UtcNow.AddMinutes(-20)
+        for ($bi = 1; $bi -le 4; $bi++) {
+            $oldZip = Assert-InSandbox (Join-Path $bakDir ("old_{0:D2}.zip" -f $bi))
+            [System.IO.File]::WriteAllText($oldZip, "OLD_ZIP_$bi")
+            [System.IO.File]::SetLastWriteTimeUtc($oldZip, $baseBakTime.AddMinutes($bi))
+        }
+        $goodZip = Assert-InSandbox (Join-Path $bakDir 'good.zip')
         $za2 = [System.IO.Compression.ZipFile]::Open($goodZip, [System.IO.Compression.ZipArchiveMode]::Create)
         try {
             $ent2 = $za2.CreateEntry('AutoSave-0/sav.dat')
@@ -563,6 +580,7 @@ Start-Sleep -Seconds 60
             $sw2.Write($origBytes)
             $sw2.Dispose()
         } finally { $za2.Dispose() }
+        [System.IO.File]::SetLastWriteTimeUtc($goodZip, $baseBakTime.AddMinutes(10))
 
         $goodJournal = ([ordered]@{
             schemaVersion = 1
@@ -575,15 +593,24 @@ Start-Sleep -Seconds 60
             runStartUtcTicks = 1
         } | ConvertTo-Json)
         [System.IO.File]::WriteAllText($jPath, $goodJournal)
-        $rGood = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-CetHarnessDir', $cetDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'REPLAY_OK')
+        $rGood = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-CetHarnessDir', $cetDir, '-KeepBackupZips', '2', '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'REPLAY_OK')
         Assert-Equal $rGood.ExitCode 0 "Valid replay failed: $($rGood.Stderr)"
         Assert-Equal (Get-Content -LiteralPath (Join-Path $auto0Dir 'sav.dat') -Raw) $origBytes 'AutoSave-0 exact bytes restored'
         Assert-True (-not [System.IO.Directory]::Exists($auto1Dir)) 'AutoSave-1 deleted'
+        Assert-True (-not [System.IO.Directory]::Exists($ponr0Dir)) 'PointOfNoReturnSave-0 deleted'
         Assert-True (-not [System.IO.Directory]::Exists($man901Dir)) 'ManualSave-901 deleted'
         Assert-True (-not [System.IO.File]::Exists($jPath)) 'Journal deleted'
         Assert-True (-not [System.IO.File]::Exists((Join-Path $cetDir 'gitl_cmd.json'))) 'Stale gitl_cmd.json deleted'
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $cetDir 'gitl_input_req.json'))) 'Stale gitl_input_req.json deleted'
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $cetDir 'gitl_input_ack.json'))) 'Stale gitl_input_ack.json deleted'
         Assert-True ([System.IO.File]::Exists((Join-Path $cetDir 'db.sqlite3'))) 'CET db.sqlite3 preserved'
         Assert-True ([System.IO.File]::Exists((Join-Path $cetDir 'live_debug.txt'))) 'CET live_debug.txt preserved'
+
+        $remBakZips = @(Get-ChildItem -LiteralPath $bakDir -Filter '*.zip' -File | Sort-Object Name)
+        Assert-Equal $remBakZips.Count 2 'Backup zip rotation should retain newest 2 zips'
+        Assert-True ([System.IO.File]::Exists($goodZip)) 'Newest good.zip retained'
+        Assert-True ([System.IO.File]::Exists((Join-Path $bakDir 'old_04.zip'))) 'Second newest old_04.zip retained'
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $bakDir 'old_01.zip'))) 'Oldest old_01.zip pruned'
     }
 
     # -----------------------------------------------------------------------
@@ -607,12 +634,15 @@ Start-Sleep -Seconds 60
         [System.IO.File]::WriteAllText((Join-Path $srcTweaks 'Main.yaml'), 'key: 1')
         [System.IO.File]::WriteAllText((Join-Path $srcArch 'Edgerunners2078.archive'), 'ARCHIVE_V1')
         [System.IO.File]::WriteAllText((Join-Path $srcArch 'Edgerunners2078.xl'), 'xl: 1')
+        [System.IO.File]::WriteAllText((Join-Path $srcArch 'Edgerunners2078_Extra.xl'), 'xl: 2')
         [System.IO.File]::WriteAllText((Join-Path $srcCet 'init.lua'), '-- init')
         [System.IO.File]::WriteAllText((Join-Path $srcCet 'scenarios.lua'), '-- scen')
 
         [System.IO.File]::WriteAllText((Join-Path $dstOtherScripts 'Keep.reds'), '// other')
         [System.IO.File]::WriteAllText((Join-Path $dstArch 'OtherMod.archive'), 'OTHER_ARCHIVE')
+        [System.IO.File]::WriteAllText((Join-Path $dstArch 'OtherMod.xl'), 'other: 1')
         [System.IO.File]::WriteAllText((Join-Path $dstArch 'Edgerunners2078_Old.archive'), 'STALE_ARCHIVE')
+        [System.IO.File]::WriteAllText((Join-Path $dstArch 'Edgerunners2078_Stale.xl'), 'STALE_XL')
         [System.IO.File]::WriteAllText((Join-Path $dstCet 'db.sqlite3'), 'CET_DB')
         [System.IO.File]::WriteAllText((Join-Path $dstCet 'live_debug.txt'), 'CET_LOG')
 
@@ -641,17 +671,52 @@ Start-Sleep -Seconds 60
         Assert-Equal $rDep1.ExitCode 0 "Deploy 1 failed: $($rDep1.Stderr)"
         Assert-True ($rDep1.Stdout -match 'DEPLOY_OK') "Expected DEPLOY_OK, got: $($rDep1.Stdout)"
         Assert-True (-not [System.IO.File]::Exists((Join-Path $dstArch 'Edgerunners2078_Old.archive'))) 'Stale archive removed'
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $dstArch 'Edgerunners2078_Stale.xl'))) 'Stale .xl removed'
+        Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'Edgerunners2078_Extra.xl'))) 'Wildcard .xl deployed'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.archive'))) 'OtherMod.archive preserved'
+        Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.xl'))) 'OtherMod.xl preserved'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstOtherScripts 'Keep.reds'))) 'OtherMod script preserved'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstCet 'db.sqlite3'))) 'CET db.sqlite3 preserved'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstCet 'live_debug.txt'))) 'CET live_debug.txt preserved'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstCet 'init.lua'))) 'CET init.lua copied'
-        Assert-True ([System.IO.File]::Exists((Join-Path $gd '.cp_deployed_marker.json'))) 'Marker written'
+        Assert-True ([System.IO.File]::Exists((Join-Path $gd '.cp_deployed_marker_Edgerunners2078.json'))) 'Per-mod marker written'
 
         # 9d. Second deploy skips (0 copies)
         $rDep2 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
         Assert-Equal $rDep2.ExitCode 0 'Deploy 2 failed'
         Assert-True ($rDep2.Stdout -match 'DEPLOY_SKIPPED.*copies=0') "Expected DEPLOY_SKIPPED copies=0, got: $($rDep2.Stdout)"
+
+        # 9d2. Independent per-mod marker isolation
+        $srcOther = Assert-InSandbox (Join-Path $SandboxRoot 't9_src_other')
+        $srcOtherScripts = Assert-InSandbox (Join-Path $srcOther 'r6\scripts\OtherMod2078')
+        [System.IO.Directory]::CreateDirectory($srcOtherScripts) | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $srcOtherScripts 'Other.reds'), '// other mod')
+        $rDepOther = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $srcOther, '-GameDir', $gd, '-ModFolderName', 'OtherMod2078', '-CetModName', 'OtherMod2078Dev', '-GameProcessName', 'MockCyberpunk2077')
+        Assert-Equal $rDepOther.ExitCode 0 "OtherMod2078 deploy failed: $($rDepOther.Stderr)"
+        Assert-True ([System.IO.File]::Exists((Join-Path $gd '.cp_deployed_marker_OtherMod2078.json'))) 'Second mod marker written'
+        Assert-True ([System.IO.File]::Exists((Join-Path $gd '.cp_deployed_marker_Edgerunners2078.json'))) 'Original mod marker preserved'
+        $rDepSkipAfterOther = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
+        Assert-True ($rDepSkipAfterOther.Stdout -match 'DEPLOY_SKIPPED.*copies=0') 'Deploying another mod must not invalidate Edgerunners2078 marker'
+
+        # 9d3. Deleting a deployed script, archive, or CET file forces DEPLOY_OK instead of DEPLOY_SKIPPED
+        $dstScriptMain = Join-Path $gd 'r6\scripts\Edgerunners2078\Main.reds'
+        [System.IO.File]::Delete($dstScriptMain)
+        $rDepMiss1 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
+        Assert-Equal $rDepMiss1.ExitCode 0 'Deploy after missing script failed'
+        Assert-True ($rDepMiss1.Stdout -match 'DEPLOY_OK') "Expected DEPLOY_OK after missing script, got: $($rDepMiss1.Stdout)"
+        Assert-True ([System.IO.File]::Exists($dstScriptMain)) 'Missing script restored'
+
+        [System.IO.File]::Delete((Join-Path $dstArch 'Edgerunners2078_Extra.xl'))
+        $rDepMiss2 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
+        Assert-Equal $rDepMiss2.ExitCode 0 'Deploy after missing .xl failed'
+        Assert-True ($rDepMiss2.Stdout -match 'DEPLOY_OK') "Expected DEPLOY_OK after missing .xl, got: $($rDepMiss2.Stdout)"
+        Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'Edgerunners2078_Extra.xl'))) 'Missing .xl restored'
+
+        [System.IO.File]::Delete((Join-Path $dstCet 'scenarios.lua'))
+        $rDepMiss3 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
+        Assert-Equal $rDepMiss3.ExitCode 0 'Deploy after missing CET file failed'
+        Assert-True ($rDepMiss3.Stdout -match 'DEPLOY_OK') "Expected DEPLOY_OK after missing CET file, got: $($rDepMiss3.Stdout)"
+        Assert-True ([System.IO.File]::Exists((Join-Path $dstCet 'scenarios.lua'))) 'Missing CET file restored'
 
         # 9e. Script-only edit skips unchanged archive copy (mtime unchanged)
         $dstMainArch = Join-Path $dstArch 'Edgerunners2078.archive'
@@ -662,6 +727,45 @@ Start-Sleep -Seconds 60
         Assert-Equal $rDep3.ExitCode 0 'Deploy 3 failed'
         $mtimeAfter = (New-Object System.IO.FileInfo($dstMainArch)).LastWriteTimeUtc.Ticks
         Assert-Equal $mtimeAfter $mtimeBefore 'Unchanged archive mtime must remain identical on script-only edit'
+
+        # 9f. Incompatible Edgerunners2079 guard (warn on skip, no delete without switch or under -DryRun, remove with -RemoveIncompatibleMods)
+        $incScripts = Assert-InSandbox (Join-Path $gd 'r6\scripts\Edgerunners2079')
+        $incTweaks  = Assert-InSandbox (Join-Path $gd 'r6\tweaks\Edgerunners2079')
+        $incCet     = Assert-InSandbox (Join-Path $gd 'bin\x64\plugins\cyber_engine_tweaks\mods\Edgerunners2079Dev')
+        foreach ($d in @($incScripts, $incTweaks, $incCet)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
+        [System.IO.File]::WriteAllText((Join-Path $incScripts 'Main2079.reds'), '// 2079')
+        [System.IO.File]::WriteAllText((Join-Path $incTweaks 'Main2079.yaml'), 'k: 1')
+        [System.IO.File]::WriteAllText((Join-Path $incCet 'init.lua'), '-- 2079')
+        $incArch = Join-Path $dstArch 'Edgerunners2079_Core.archive'
+        $incXl   = Join-Path $dstArch 'Edgerunners2079.xl'
+        [System.IO.File]::WriteAllText($incArch, 'ARCH_2079')
+        [System.IO.File]::WriteAllText($incXl, 'XL_2079')
+
+        $rIncWarn = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
+        Assert-Equal $rIncWarn.ExitCode 0 'Warn-only deploy should succeed'
+        Assert-True ($rIncWarn.Stdout -match 'DEPLOY_SKIPPED') 'Should still emit DEPLOY_SKIPPED on stdout'
+        Assert-True ($rIncWarn.Stderr -match 'INCOMPATIBLE_MOD_WARNING') 'Should emit INCOMPATIBLE_MOD_WARNING on stderr even when DEPLOY_SKIPPED'
+        Assert-True ([System.IO.Directory]::Exists($incScripts) -and [System.IO.File]::Exists($incArch)) 'Incompatible files must remain untouched without -RemoveIncompatibleMods'
+
+        $rIncDry = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-Force', '-DryRun', '-RemoveIncompatibleMods', '-GameProcessName', 'MockCyberpunk2077')
+        Assert-Equal $rIncDry.ExitCode 0 'DryRun with -RemoveIncompatibleMods should succeed'
+        Assert-True ($rIncDry.Stdout -match 'DEPLOY_DRYRUN') 'Should emit DEPLOY_DRYRUN on stdout'
+        Assert-True ($rIncDry.Stderr -match 'INCOMPATIBLE_MOD_WARNING') 'Should warn under -DryRun'
+        Assert-True ([System.IO.Directory]::Exists($incScripts) -and [System.IO.File]::Exists($incXl)) '-DryRun must not delete incompatible files'
+
+        $rIncRem = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-RemoveIncompatibleMods', '-GameProcessName', 'MockCyberpunk2077')
+        Assert-Equal $rIncRem.ExitCode 0 "RemoveIncompatibleMods deploy failed: $($rIncRem.Stderr)"
+        Assert-True ($rIncRem.Stderr -match 'INCOMPATIBLE_MOD_WARNING') 'Should warn before removal'
+        Assert-True ($rIncRem.Stderr -match 'INCOMPATIBLE_MOD_REMOVED') 'Should log INCOMPATIBLE_MOD_REMOVED'
+        Assert-True (-not [System.IO.Directory]::Exists($incScripts)) 'Edgerunners2079 scripts dir removed'
+        Assert-True (-not [System.IO.Directory]::Exists($incTweaks)) 'Edgerunners2079 tweaks dir removed'
+        Assert-True (-not [System.IO.Directory]::Exists($incCet)) 'Edgerunners2079Dev CET dir removed'
+        Assert-True (-not [System.IO.File]::Exists($incArch)) 'Edgerunners2079 archive removed'
+        Assert-True (-not [System.IO.File]::Exists($incXl)) 'Edgerunners2079 .xl removed'
+        Assert-True ([System.IO.File]::Exists($dstScriptMain)) 'Edgerunners2078 scripts untouched'
+        Assert-True ([System.IO.File]::Exists($dstMainArch)) 'Edgerunners2078 archive untouched'
+        Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.archive'))) 'OtherMod.archive untouched'
+        Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.xl'))) 'OtherMod.xl untouched'
     }
 
     # -----------------------------------------------------------------------

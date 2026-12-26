@@ -108,7 +108,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test_cp_lock.ps1
 #    -Suite gameplay executes voice_pack_parity + the 5 real-player gameplay-faithful scenarios (6 total; default 900s)
 #    -Suite full executes all 15 scenarios (all + gameplay; default 1500s)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
-  -LockProfile gitl_live_test -Worktree . -GameDir "<GameDir>" -AcquireTimeoutSeconds 600 -MaxRunSeconds 960 `
+  -LockProfile gitl_live_test -Worktree . -GameDir "<GameDir>" -SavedGamesDir "<SavedGames>" -AcquireTimeoutSeconds 600 -MaxRunSeconds 960 `
   -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\run_live_tests_2078.ps1', '-LaunchGame', '-DeployMod', '-SaveFixture', 'S0_PostEnding_Base', '-Suite', 'gameplay', '-ExitAfterRun')
 ```
 
