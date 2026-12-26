@@ -128,6 +128,20 @@ public static class CpLockNative
     public const int STD_INPUT_HANDLE = -10;
     public const int STD_OUTPUT_HANDLE = -11;
     public const int STD_ERROR_HANDLE = -12;
+    public const uint GENERIC_READ = 0x80000000;
+    public const uint FILE_SHARE_READ = 0x00000001;
+    public const uint FILE_SHARE_WRITE = 0x00000002;
+    public const uint OPEN_EXISTING = 3;
+    public const uint FILE_ATTRIBUTE_NORMAL = 0x00000080;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SECURITY_ATTRIBUTES
+    {
+        public int nLength;
+        public IntPtr lpSecurityDescriptor;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool bInheritHandle;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct FILETIME
@@ -251,6 +265,16 @@ public static class CpLockNative
 
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool SetHandleInformation(IntPtr hObject, uint dwMask, uint dwFlags);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr CreateFileW(
+        string lpFileName,
+        uint dwDesiredAccess,
+        uint dwShareMode,
+        ref SECURITY_ATTRIBUTES lpSecurityAttributes,
+        uint dwCreationDisposition,
+        uint dwFlagsAndAttributes,
+        IntPtr hTemplateFile);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern bool CreateProcessW(
@@ -470,6 +494,8 @@ public static class CpLockNative
         }
 
         PROCESS_INFORMATION pi = new PROCESS_INFORMATION();
+        IntPtr invalid = new IntPtr(-1);
+        IntPtr hNul = invalid;
         try
         {
             JOBOBJECT_EXTENDED_LIMIT_INFORMATION jeli = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
@@ -483,15 +509,28 @@ public static class CpLockNative
             IntPtr hIn = GetStdHandle(STD_INPUT_HANDLE);
             IntPtr hOut = GetStdHandle(STD_OUTPUT_HANDLE);
             IntPtr hErr = GetStdHandle(STD_ERROR_HANDLE);
-            IntPtr invalid = new IntPtr(-1);
-            if (hIn != IntPtr.Zero && hIn != invalid) SetHandleInformation(hIn, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
             if (hOut != IntPtr.Zero && hOut != invalid) SetHandleInformation(hOut, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
             if (hErr != IntPtr.Zero && hErr != invalid) SetHandleInformation(hErr, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+
+            SECURITY_ATTRIBUTES sa = new SECURITY_ATTRIBUTES();
+            sa.nLength = Marshal.SizeOf(typeof(SECURITY_ATTRIBUTES));
+            sa.lpSecurityDescriptor = IntPtr.Zero;
+            sa.bInheritHandle = true;
+            hNul = CreateFileW("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, ref sa, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, IntPtr.Zero);
+            IntPtr hStdInToUse = hIn;
+            if (hNul != IntPtr.Zero && hNul != invalid)
+            {
+                hStdInToUse = hNul;
+            }
+            else if (hIn != IntPtr.Zero && hIn != invalid)
+            {
+                SetHandleInformation(hIn, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+            }
 
             STARTUPINFO si = new STARTUPINFO();
             si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
             si.dwFlags = STARTF_USESTDHANDLES;
-            si.hStdInput = hIn;
+            si.hStdInput = hStdInToUse;
             si.hStdOutput = hOut;
             si.hStdError = hErr;
 
@@ -542,6 +581,7 @@ public static class CpLockNative
         }
         finally
         {
+            if (hNul != IntPtr.Zero && hNul != invalid) CloseHandle(hNul);
             if (pi.hThread != IntPtr.Zero) CloseHandle(pi.hThread);
             if (pi.hProcess != IntPtr.Zero) CloseHandle(pi.hProcess);
             if (hJob != IntPtr.Zero) CloseHandle(hJob);

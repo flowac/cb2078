@@ -14,8 +14,7 @@
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$SourceDir,
+    [string]$SourceDir = '',
 
     [Parameter(Mandatory = $true)]
     [string]$GameDir,
@@ -31,6 +30,10 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+if ([string]::IsNullOrWhiteSpace($SourceDir)) {
+    $SourceDir = Split-Path -Parent $PSScriptRoot
+}
 
 if ([string]::IsNullOrWhiteSpace($ArchivePrefix)) {
     $ArchivePrefix = $ModFolderName

@@ -409,6 +409,16 @@ Start-Sleep -Seconds 60
             Start-Sleep -Milliseconds 100
         }
         Assert-True $bothDead "Child ($cPid) and grandchild ($gPid) must both be dead within 5s"
+
+        # 6b. Stdin bound to NUL: interactive stdin read returns EOF immediately (< 8s) instead of stalling until MaxRunSeconds
+        $stdinScript = Assert-InSandbox (Join-Path $SandboxRoot 't6_stdin_eof.ps1')
+        [System.IO.File]::WriteAllText($stdinScript, '$ln = [Console]::In.ReadLine(); if ($null -eq $ln) { Write-Output "STDIN_EOF_OK" } else { Write-Output ("STDIN_GOT_" + $ln) }')
+        $stdinSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $resStdin = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '10', '-MaxRunSeconds', '15', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $stdinScript)
+        $stdinSw.Stop()
+        Assert-Equal $resStdin.ExitCode 0 "Stdin EOF test failed (exit=$($resStdin.ExitCode), stderr=$($resStdin.Stderr))"
+        Assert-True ($resStdin.Stdout -match 'STDIN_EOF_OK') "Expected STDIN_EOF_OK on NUL stdin, got: $($resStdin.Stdout)"
+        Assert-True ($stdinSw.Elapsed.TotalSeconds -lt 8.0) "Stdin EOF test took too long ($($stdinSw.Elapsed.TotalSeconds)s); NUL stdin binding may not be active"
     }
 
     # -----------------------------------------------------------------------
@@ -766,6 +776,14 @@ Start-Sleep -Seconds 60
         Assert-True ([System.IO.File]::Exists($dstMainArch)) 'Edgerunners2078 archive untouched'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.archive'))) 'OtherMod.archive untouched'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.xl'))) 'OtherMod.xl untouched'
+
+        # 9g. Omitting -SourceDir defaults to repo root without interactive prompt
+        $omitSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $rOmitSrc = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-GameDir', $gd, '-Force', '-DryRun', '-GameProcessName', 'MockCyberpunk2077')
+        $omitSw.Stop()
+        Assert-Equal $rOmitSrc.ExitCode 0 "Omitted -SourceDir DryRun failed: $($rOmitSrc.Stderr)"
+        Assert-True ($rOmitSrc.Stdout -match 'DEPLOY_DRYRUN') "Expected DEPLOY_DRYRUN with omitted -SourceDir, got: $($rOmitSrc.Stdout)"
+        Assert-True ($omitSw.Elapsed.TotalSeconds -lt 15.0) "Omitted -SourceDir took too long ($($omitSw.Elapsed.TotalSeconds)s)"
     }
 
     # -----------------------------------------------------------------------
