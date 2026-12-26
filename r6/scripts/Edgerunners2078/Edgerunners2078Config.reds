@@ -63,15 +63,6 @@ public abstract class Edgerunners2078Config {
     return v;
   }
 
-  public static func Warmup2ApproachPosition() -> Vector4 {
-    let v: Vector4;
-    v.X = -1134.0;
-    v.Y = 2662.0;
-    v.Z = 7.16;
-    v.W = 1.0;
-    return v;
-  }
-
   public static func Warmup2ApproachYaw() -> Float {
     return -78.0;
   }
@@ -212,15 +203,6 @@ public abstract class Edgerunners2078Config {
     return v;
   }
 
-  public static func NoTellRoom204DoorPosition() -> Vector4 {
-    let v: Vector4;
-    v.X = -1126.69;
-    v.Y = 1321.44;
-    v.Z = 28.00;
-    v.W = 1.0;
-    return v;
-  }
-
   public static func NoTellTakemuraBreachPosition() -> Vector4 {
     let v: Vector4;
     v.X = -1127.43;
@@ -235,15 +217,6 @@ public abstract class Edgerunners2078Config {
     v.X = -1126.59;
     v.Y = 1328.81;
     v.Z = 28.00;
-    v.W = 1.0;
-    return v;
-  }
-
-  public static func NoTellCorridorExitPosition() -> Vector4 {
-    let v: Vector4;
-    v.X = -1127.81;
-    v.Y = 1320.02;
-    v.Z = 27.73;
     v.W = 1.0;
     return v;
   }
@@ -383,10 +356,6 @@ public abstract class Edgerunners2078Config {
 
   public static func DialogHubIgnoreWait2() -> Int32 {
     return 207807;
-  }
-
-  public static func DialogHubStep2Routing() -> Int32 {
-    return 207808;
   }
 
   public static func DialogHubKonpekiEnter() -> Int32 {

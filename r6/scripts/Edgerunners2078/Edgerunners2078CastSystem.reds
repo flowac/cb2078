@@ -396,16 +396,7 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
 
         // Deferred silent-corpse kill (e.g. EMP'd FlatheadProxy or pre-dead Hanako)
         if pending.silentKillOnAttach && !npc.IsDead() {
-          npc.DisableKillReward(true);
-          npc.SetIsDefeatMechanicActive(false);
-          npc.Kill(null, true, false);
-          if pending.hideOnSilentKill {
-            let vis: ref<VisibleObjectComponent> = npc.GetVisibleObjectComponent();
-            if IsDefined(vis) {
-              vis.Toggle(false);
-            }
-          }
-          ArrayPush(this.m_silentKilledRoles, EnumInt(pending.role));
+          this.ApplySilentKill(npc, pending.role, pending.hideOnSilentKill);
         }
 
         // Defer TransactionSystem weapon grants by 0.35s (avoids gameInventory+0xF0 NULL crash)
@@ -469,19 +460,6 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     return false;
   }
 
-  public func GetPendingSpawnCountByRole(roleInt: Int32) -> Int32 {
-    let count: Int32 = 0;
-    let i: Int32 = 0;
-    while i < ArraySize(this.m_pendingSpawns) {
-      let p: ref<Edgerunners2078PendingSpawn> = this.m_pendingSpawns[i];
-      if IsDefined(p) && EnumInt(p.role) == roleInt {
-        count += 1;
-      }
-      i += 1;
-    }
-    return count;
-  }
-
   public func MarkPendingSilentKill(role: Edgerunners2078CastRole, hideVisible: Bool) -> Int32 {
     let marked: Int32 = 0;
     let i: Int32 = 0;
@@ -528,31 +506,8 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     return alive;
   }
 
-  public func HasSpawnedRole(role: Edgerunners2078CastRole) -> Bool {
-    let i: Int32 = 0;
-    while i < ArraySize(this.m_spawnedCast) {
-      let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
-      if IsDefined(member) && Equals(member.role, role) {
-        return true;
-      }
-      i += 1;
-    }
-    return false;
-  }
-
-  public func GetFirstAliveByRole(role: Edgerunners2078CastRole) -> ref<NPCPuppet> {
-    let i: Int32 = 0;
-    while i < ArraySize(this.m_spawnedCast) {
-      let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
-      if IsDefined(member) && Equals(member.role, role) {
-        let npc: ref<NPCPuppet> = member.puppet;
-        if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() {
-          return npc;
-        }
-      }
-      i += 1;
-    }
-    return null;
+  public func IsRoleCleared(role: Edgerunners2078CastRole) -> Bool {
+    return this.CountAliveByRole(role) == 0 && !this.HasPendingSpawnsForRole(role);
   }
 
   public func DespawnAllActiveCast() -> Void {
@@ -796,6 +751,12 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     return true;
   }
 
+  private func QueueDoorPSAction(psSys: ref<GamePersistencySystem>, doorPS: ref<DoorControllerPS>, evt: ref<ScriptableDeviceAction>) -> Void {
+    evt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
+    evt.SetUp(doorPS);
+    psSys.QueuePSDeviceEvent(evt);
+  }
+
   public func ForceOpenDoorHard(gi: GameInstance, door: ref<Door>, label: String) -> Void {
     let doorPS: ref<DoorControllerPS> = door.GetDevicePS();
     if !IsDefined(doorPS) {
@@ -820,41 +781,29 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
 
     if doorPS.IsDisabled() || doorPS.IsUnpowered() {
       let forceOnEvt: ref<QuestForceON> = new QuestForceON();
-      forceOnEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
-      forceOnEvt.SetUp(doorPS);
       forceOnEvt.SetProperties();
-      psSys.QueuePSDeviceEvent(forceOnEvt);
+      this.QueueDoorPSAction(psSys, doorPS, forceOnEvt);
 
       let setOnEvt: ref<SetDeviceON> = new SetDeviceON();
-      setOnEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
-      setOnEvt.SetUp(doorPS);
       setOnEvt.SetProperties();
-      psSys.QueuePSDeviceEvent(setOnEvt);
+      this.QueueDoorPSAction(psSys, doorPS, setOnEvt);
     }
 
     let unsealEvt: ref<QuestForceUnseal> = new QuestForceUnseal();
-    unsealEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
-    unsealEvt.SetUp(doorPS);
     unsealEvt.SetProperties();
-    psSys.QueuePSDeviceEvent(unsealEvt);
+    this.QueueDoorPSAction(psSys, doorPS, unsealEvt);
 
     let unlockEvt: ref<QuestForceUnlock> = new QuestForceUnlock();
-    unlockEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
-    unlockEvt.SetUp(doorPS);
     unlockEvt.SetProperties();
-    psSys.QueuePSDeviceEvent(unlockEvt);
+    this.QueueDoorPSAction(psSys, doorPS, unlockEvt);
 
     let questOpenEvt: ref<QuestForceOpen> = new QuestForceOpen();
-    questOpenEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
-    questOpenEvt.SetUp(doorPS);
     questOpenEvt.SetProperties();
-    psSys.QueuePSDeviceEvent(questOpenEvt);
+    this.QueueDoorPSAction(psSys, doorPS, questOpenEvt);
 
     let forceOpenEvt: ref<ForceOpen> = new ForceOpen();
-    forceOpenEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
-    forceOpenEvt.SetUp(doorPS);
     forceOpenEvt.SetProperties();
-    psSys.QueuePSDeviceEvent(forceOpenEvt);
+    this.QueueDoorPSAction(psSys, doorPS, forceOpenEvt);
   }
 
   // CET Lua interop instance methods (primitive types only)
@@ -1017,10 +966,6 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     }
   }
 
-  public func TryForceOpenDoorByRef(nodeRefStr: String) -> Bool {
-    return this.TryForceOpenDoorByNodeRef(this.GetGameInstance(), nodeRefStr);
-  }
-
   // Tight indoor-only (+2.0m..-3.0m) floor probe returning AbsF(hitZ - approxZ), or -1.0 if no hit
   public func ProbeIndoorFloorDelta(x: Float, y: Float, approxZ: Float) -> Float {
     let top: Vector4;
@@ -1042,6 +987,19 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     return -1.0;
   }
 
+  private func ApplySilentKill(npc: ref<NPCPuppet>, role: Edgerunners2078CastRole, hideVisible: Bool) -> Void {
+    npc.DisableKillReward(true);
+    npc.SetIsDefeatMechanicActive(false);
+    npc.Kill(null, true, false);
+    if hideVisible {
+      let vis: ref<VisibleObjectComponent> = npc.GetVisibleObjectComponent();
+      if IsDefined(vis) {
+        vis.Toggle(false);
+      }
+    }
+    ArrayPush(this.m_silentKilledRoles, EnumInt(role));
+  }
+
   // Patch 2.51 Silent Corpse transition (zero XP, zero wanted stars, zero civilian panic)
   public func SilentKillRole(role: Edgerunners2078CastRole, hideVisible: Bool) -> Int32 {
     let killed: Int32 = 0;
@@ -1051,17 +1009,8 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
       if IsDefined(member) && Equals(member.role, role) {
         let npc: ref<NPCPuppet> = member.puppet;
         if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() {
-          npc.DisableKillReward(true);
-          npc.SetIsDefeatMechanicActive(false);
-          npc.Kill(null, true, false);
-          if hideVisible {
-            let vis: ref<VisibleObjectComponent> = npc.GetVisibleObjectComponent();
-            if IsDefined(vis) {
-              vis.Toggle(false);
-            }
-          }
+          this.ApplySilentKill(npc, role, hideVisible);
           killed += 1;
-          ArrayPush(this.m_silentKilledRoles, EnumInt(role));
         }
       }
       i += 1;

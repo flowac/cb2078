@@ -38,6 +38,13 @@ public class Edgerunners2078KnockoutWakeCallback extends DelayCallback {
   }
 }
 
+public struct Edgerunners2078VoiceMeta {
+  public let locKey: CName;
+  public let soundEvent: CName;
+  public let rawDuration: Float;
+  public let speaker: String;
+}
+
 public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
   private let m_hudRoot: wref<inkCompoundWidget>;
   private let m_hudRootHops: Int32;
@@ -147,11 +154,6 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
   // ---------------------------------------------------------------------------
   // Generation-Guarded Bottom-Center Subtitle Renderer
   // ---------------------------------------------------------------------------
-
-  public func ShowSubtitle(speaker: String, locKey: CName, fallbackLine: String, opt duration: Float) -> Void {
-    let line: String = this.ResolveLoc(locKey, fallbackLine);
-    this.ShowSubtitleText(speaker, line, duration);
-  }
 
   private func ShowSubtitleText(speaker: String, line: String, opt duration: Float) -> Void {
     this.ClearSubtitle();
@@ -297,175 +299,72 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
     }
   }
 
-  private func ResolveVoiceLocKey(clipId: String) -> CName {
-    if Equals(clipId, "rebecca_001") { return n"Edgerunners2078_VO_rebecca_001"; }
-    if Equals(clipId, "rebecca_002") { return n"Edgerunners2078_VO_rebecca_002"; }
-    if Equals(clipId, "rebecca_003") { return n"Edgerunners2078_VO_rebecca_003"; }
-    if Equals(clipId, "rebecca_004") { return n"Edgerunners2078_VO_rebecca_004"; }
-    if Equals(clipId, "rebecca_005") { return n"Edgerunners2078_VO_rebecca_005"; }
-    if Equals(clipId, "rebecca_006") { return n"Edgerunners2078_VO_rebecca_006"; }
-    if Equals(clipId, "rebecca_007") { return n"Edgerunners2078_VO_rebecca_007"; }
-    if Equals(clipId, "rebecca_008") { return n"Edgerunners2078_VO_rebecca_008"; }
-    if Equals(clipId, "rebecca_009") { return n"Edgerunners2078_VO_rebecca_009"; }
-    if Equals(clipId, "rebecca_010") { return n"Edgerunners2078_VO_rebecca_010"; }
-    if Equals(clipId, "rebecca_011") { return n"Edgerunners2078_VO_rebecca_011"; }
-    if Equals(clipId, "rebecca_012") { return n"Edgerunners2078_VO_rebecca_012"; }
-    if Equals(clipId, "rebecca_013") { return n"Edgerunners2078_VO_rebecca_013"; }
-    if Equals(clipId, "rebecca_014") { return n"Edgerunners2078_VO_rebecca_014"; }
-    if Equals(clipId, "rebecca_015") { return n"Edgerunners2078_VO_rebecca_015"; }
-    if Equals(clipId, "lucy_001") { return n"Edgerunners2078_VO_lucy_001"; }
-    if Equals(clipId, "lucy_002") { return n"Edgerunners2078_VO_lucy_002"; }
-    if Equals(clipId, "lucy_003") { return n"Edgerunners2078_VO_lucy_003"; }
-    if Equals(clipId, "lucy_004") { return n"Edgerunners2078_VO_lucy_004"; }
-    if Equals(clipId, "lucy_005") { return n"Edgerunners2078_VO_lucy_005"; }
-    if Equals(clipId, "lucy_006") { return n"Edgerunners2078_VO_lucy_006"; }
-    if Equals(clipId, "kiwi_001") { return n"Edgerunners2078_VO_kiwi_001"; }
-    if Equals(clipId, "kiwi_002") { return n"Edgerunners2078_VO_kiwi_002"; }
-    if Equals(clipId, "king_001") { return n"Edgerunners2078_VO_king_001"; }
-    if Equals(clipId, "king_002") { return n"Edgerunners2078_VO_king_002"; }
-    if Equals(clipId, "netrunner_001") { return n"Edgerunners2078_VO_netrunner_001"; }
-    if Equals(clipId, "viktor_001") { return n"Edgerunners2078_VO_viktor_001"; }
-    if Equals(clipId, "royce_001") { return n"Edgerunners2078_VO_royce_001"; }
-    if Equals(clipId, "meredith_001") { return n"Edgerunners2078_VO_meredith_001"; }
-    if Equals(clipId, "judy_001") { return n"Edgerunners2078_VO_judy_001"; }
-    if Equals(clipId, "judy_002") { return n"Edgerunners2078_VO_judy_002"; }
-    if Equals(clipId, "judy_003") { return n"Edgerunners2078_VO_judy_003"; }
-    if Equals(clipId, "judy_004") { return n"Edgerunners2078_VO_judy_004"; }
-    if Equals(clipId, "yorinobu_001") { return n"Edgerunners2078_VO_yorinobu_001"; }
-    if Equals(clipId, "hanako_001") { return n"Edgerunners2078_VO_hanako_001"; }
-    if Equals(clipId, "takemura_001") { return n"Edgerunners2078_VO_takemura_001"; }
-    if Equals(clipId, "takemura_002") { return n"Edgerunners2078_VO_takemura_002"; }
-    if Equals(clipId, "v_f_001") { return n"Edgerunners2078_VO_v_f_001"; }
-    if Equals(clipId, "v_m_001") { return n"Edgerunners2078_VO_v_m_001"; }
-    if Equals(clipId, "v_f_002") { return n"Edgerunners2078_VO_v_f_002"; }
-    if Equals(clipId, "v_m_002") { return n"Edgerunners2078_VO_v_m_002"; }
-    if Equals(clipId, "v_f_003") { return n"Edgerunners2078_VO_v_f_003"; }
-    if Equals(clipId, "v_m_003") { return n"Edgerunners2078_VO_v_m_003"; }
-    return n"None";
+  private static func MakeVoiceMeta(locKey: CName, soundEvent: CName, rawDuration: Float, speaker: String) -> Edgerunners2078VoiceMeta {
+    let m: Edgerunners2078VoiceMeta;
+    m.locKey = locKey;
+    m.soundEvent = soundEvent;
+    m.rawDuration = rawDuration;
+    m.speaker = speaker;
+    return m;
   }
 
-  private func ResolveVoiceSoundEvent(clipId: String) -> CName {
-    if Equals(clipId, "rebecca_001") { return n"vo_test_ui_01"; }
-    if Equals(clipId, "rebecca_002") { return n"vo_test_ui_02"; }
-    if Equals(clipId, "rebecca_003") { return n"vo_test_ui_03"; }
-    if Equals(clipId, "rebecca_004") { return n"vo_test_ui_04"; }
-    if Equals(clipId, "rebecca_005") { return n"vo_test_ui_05"; }
-    if Equals(clipId, "rebecca_006") { return n"vo_test_ui_06"; }
-    if Equals(clipId, "rebecca_007") { return n"vo_test_ui_07"; }
-    if Equals(clipId, "rebecca_008") { return n"vo_test_ui_08"; }
-    if Equals(clipId, "rebecca_009") { return n"vo_test_ui_09"; }
-    if Equals(clipId, "rebecca_010") { return n"vo_test_ui_10"; }
-    if Equals(clipId, "rebecca_011") { return n"vo_test_ui_11"; }
-    if Equals(clipId, "rebecca_012") { return n"vo_test_ui_12"; }
-    if Equals(clipId, "rebecca_013") { return n"vo_test_ui_13"; }
-    if Equals(clipId, "rebecca_014") { return n"vo_test_ui_14"; }
-    if Equals(clipId, "rebecca_015") { return n"w_test_aim_enter"; }
-    if Equals(clipId, "lucy_001") { return n"w_test_aim_exit"; }
-    if Equals(clipId, "lucy_002") { return n"w_test_auto_fire_start"; }
-    if Equals(clipId, "lucy_003") { return n"w_test_auto_fire_stop"; }
-    if Equals(clipId, "lucy_004") { return n"w_test_charge_ready"; }
-    if Equals(clipId, "lucy_005") { return n"w_test_charge_start"; }
-    if Equals(clipId, "lucy_006") { return n"w_test_discharge"; }
-    if Equals(clipId, "kiwi_001") { return n"w_test_dry_fire"; }
-    if Equals(clipId, "kiwi_002") { return n"w_test_equip"; }
-    if Equals(clipId, "king_001") { return n"w_test_fire"; }
-    if Equals(clipId, "king_002") { return n"w_test_first_equip"; }
-    if Equals(clipId, "netrunner_001") { return n"w_test_hit"; }
-    if Equals(clipId, "viktor_001") { return n"w_test_init_event"; }
-    if Equals(clipId, "royce_001") { return n"w_test_overcharge"; }
-    if Equals(clipId, "meredith_001") { return n"w_test_pre_fire"; }
-    if Equals(clipId, "judy_001") { return n"w_test_shutdown"; }
-    if Equals(clipId, "judy_002") { return n"w_test_unequip_start"; }
-    if Equals(clipId, "judy_003") { return n"w_test_unequipped"; }
-    if Equals(clipId, "judy_004") { return n"test_beep_01"; }
-    if Equals(clipId, "yorinobu_001") { return n"test_beep_02"; }
-    if Equals(clipId, "hanako_001") { return n"test_beep_03"; }
-    if Equals(clipId, "takemura_001") { return n"test_env_sheep"; }
-    if Equals(clipId, "takemura_002") { return n"test_env_vo"; }
-    if Equals(clipId, "v_f_001") { return n"test_foliage_loop"; }
-    if Equals(clipId, "v_m_001") { return n"test_grouping_loop_01"; }
-    if Equals(clipId, "v_f_002") { return n"test_occlusion_debug_loop_Play"; }
-    if Equals(clipId, "v_m_002") { return n"test_palmtree"; }
-    if Equals(clipId, "v_f_003") { return n"test_sound_3d_loop_start"; }
-    if Equals(clipId, "v_m_003") { return n"test_sound_3d_quad_1_loop_start"; }
-    return n"None";
-  }
-
-  private func ResolveVoiceDuration(clipId: String, fallbackDuration: Float) -> Float {
-    let rawDur: Float = 0.0;
-    if Equals(clipId, "rebecca_001") { rawDur = 4.90; }
-    else if Equals(clipId, "rebecca_002") { rawDur = 4.68; }
-    else if Equals(clipId, "rebecca_003") { rawDur = 4.94; }
-    else if Equals(clipId, "rebecca_004") { rawDur = 3.90; }
-    else if Equals(clipId, "rebecca_005") { rawDur = 4.00; }
-    else if Equals(clipId, "rebecca_006") { rawDur = 6.16; }
-    else if Equals(clipId, "rebecca_007") { rawDur = 5.34; }
-    else if Equals(clipId, "rebecca_008") { rawDur = 3.40; }
-    else if Equals(clipId, "rebecca_009") { rawDur = 6.17; }
-    else if Equals(clipId, "rebecca_010") { rawDur = 5.37; }
-    else if Equals(clipId, "rebecca_011") { rawDur = 3.92; }
-    else if Equals(clipId, "rebecca_012") { rawDur = 6.78; }
-    else if Equals(clipId, "rebecca_013") { rawDur = 6.21; }
-    else if Equals(clipId, "rebecca_014") { rawDur = 7.16; }
-    else if Equals(clipId, "rebecca_015") { rawDur = 6.97; }
-    else if Equals(clipId, "lucy_001") { rawDur = 4.30; }
-    else if Equals(clipId, "lucy_002") { rawDur = 3.78; }
-    else if Equals(clipId, "lucy_003") { rawDur = 3.10; }
-    else if Equals(clipId, "lucy_004") { rawDur = 6.67; }
-    else if Equals(clipId, "lucy_005") { rawDur = 3.69; }
-    else if Equals(clipId, "lucy_006") { rawDur = 3.67; }
-    else if Equals(clipId, "kiwi_001") { rawDur = 7.90; }
-    else if Equals(clipId, "kiwi_002") { rawDur = 6.00; }
-    else if Equals(clipId, "king_001") { rawDur = 5.60; }
-    else if Equals(clipId, "king_002") { rawDur = 4.42; }
-    else if Equals(clipId, "netrunner_001") { rawDur = 5.03; }
-    else if Equals(clipId, "viktor_001") { rawDur = 5.26; }
-    else if Equals(clipId, "royce_001") { rawDur = 5.63; }
-    else if Equals(clipId, "meredith_001") { rawDur = 4.44; }
-    else if Equals(clipId, "judy_001") { rawDur = 4.59; }
-    else if Equals(clipId, "judy_002") { rawDur = 2.24; }
-    else if Equals(clipId, "judy_003") { rawDur = 2.90; }
-    else if Equals(clipId, "judy_004") { rawDur = 1.88; }
-    else if Equals(clipId, "yorinobu_001") { rawDur = 6.18; }
-    else if Equals(clipId, "hanako_001") { rawDur = 2.89; }
-    else if Equals(clipId, "takemura_001") { rawDur = 4.85; }
-    else if Equals(clipId, "takemura_002") { rawDur = 3.26; }
-    else if Equals(clipId, "v_f_001") { rawDur = 1.88; }
-    else if Equals(clipId, "v_m_001") { rawDur = 1.90; }
-    else if Equals(clipId, "v_f_002") { rawDur = 2.27; }
-    else if Equals(clipId, "v_m_002") { rawDur = 2.24; }
-    else if Equals(clipId, "v_f_003") { rawDur = 6.61; }
-    else if Equals(clipId, "v_m_003") { rawDur = 6.58; }
-
-    if rawDur > 0.0 {
-      let padded: Float = rawDur + 0.5;
-      return padded >= 2.5 ? padded : 2.5;
-    }
-    return fallbackDuration > 0.0 ? fallbackDuration : 4.5;
-  }
-
-  private func ResolveVoiceSpeaker(clipId: String) -> String {
-    if StrBeginsWith(clipId, "rebecca_") { return "Rebecca"; }
-    if StrBeginsWith(clipId, "lucy_") { return "Lucy"; }
-    if StrBeginsWith(clipId, "kiwi_") { return "Kiwi"; }
-    if StrBeginsWith(clipId, "king_") { return "King"; }
-    if StrBeginsWith(clipId, "netrunner_") { return "Netrunner"; }
-    if StrBeginsWith(clipId, "viktor_") { return "Viktor"; }
-    if StrBeginsWith(clipId, "royce_") { return "Royce"; }
-    if StrBeginsWith(clipId, "meredith_") { return "Meredith Stout"; }
-    if StrBeginsWith(clipId, "judy_") { return "Judy"; }
-    if StrBeginsWith(clipId, "yorinobu_") { return "Yorinobu"; }
-    if StrBeginsWith(clipId, "hanako_") { return "Hanako"; }
-    if StrBeginsWith(clipId, "takemura_") { return "Takemura"; }
-    if StrBeginsWith(clipId, "v_") { return "V"; }
-    return "";
+  private func ResolveVoiceMeta(clipId: String) -> Edgerunners2078VoiceMeta {
+    if Equals(clipId, "rebecca_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_001", n"vo_test_ui_01", 4.90, "Rebecca"); }
+    if Equals(clipId, "rebecca_002") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_002", n"vo_test_ui_02", 4.68, "Rebecca"); }
+    if Equals(clipId, "rebecca_003") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_003", n"vo_test_ui_03", 4.94, "Rebecca"); }
+    if Equals(clipId, "rebecca_004") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_004", n"vo_test_ui_04", 3.90, "Rebecca"); }
+    if Equals(clipId, "rebecca_005") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_005", n"vo_test_ui_05", 4.00, "Rebecca"); }
+    if Equals(clipId, "rebecca_006") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_006", n"vo_test_ui_06", 6.16, "Rebecca"); }
+    if Equals(clipId, "rebecca_007") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_007", n"vo_test_ui_07", 5.34, "Rebecca"); }
+    if Equals(clipId, "rebecca_008") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_008", n"vo_test_ui_08", 3.40, "Rebecca"); }
+    if Equals(clipId, "rebecca_009") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_009", n"vo_test_ui_09", 6.17, "Rebecca"); }
+    if Equals(clipId, "rebecca_010") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_010", n"vo_test_ui_10", 5.37, "Rebecca"); }
+    if Equals(clipId, "rebecca_011") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_011", n"vo_test_ui_11", 3.92, "Rebecca"); }
+    if Equals(clipId, "rebecca_012") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_012", n"vo_test_ui_12", 6.78, "Rebecca"); }
+    if Equals(clipId, "rebecca_013") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_013", n"vo_test_ui_13", 6.21, "Rebecca"); }
+    if Equals(clipId, "rebecca_014") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_014", n"vo_test_ui_14", 7.16, "Rebecca"); }
+    if Equals(clipId, "rebecca_015") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_rebecca_015", n"w_test_aim_enter", 6.97, "Rebecca"); }
+    if Equals(clipId, "lucy_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_lucy_001", n"w_test_aim_exit", 4.30, "Lucy"); }
+    if Equals(clipId, "lucy_002") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_lucy_002", n"w_test_auto_fire_start", 3.78, "Lucy"); }
+    if Equals(clipId, "lucy_003") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_lucy_003", n"w_test_auto_fire_stop", 3.10, "Lucy"); }
+    if Equals(clipId, "lucy_004") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_lucy_004", n"w_test_charge_ready", 6.67, "Lucy"); }
+    if Equals(clipId, "lucy_005") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_lucy_005", n"w_test_charge_start", 3.69, "Lucy"); }
+    if Equals(clipId, "lucy_006") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_lucy_006", n"w_test_discharge", 3.67, "Lucy"); }
+    if Equals(clipId, "kiwi_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_kiwi_001", n"w_test_dry_fire", 7.90, "Kiwi"); }
+    if Equals(clipId, "kiwi_002") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_kiwi_002", n"w_test_equip", 6.00, "Kiwi"); }
+    if Equals(clipId, "king_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_king_001", n"w_test_fire", 5.60, "King"); }
+    if Equals(clipId, "king_002") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_king_002", n"w_test_first_equip", 4.42, "King"); }
+    if Equals(clipId, "netrunner_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_netrunner_001", n"w_test_hit", 5.03, "Netrunner"); }
+    if Equals(clipId, "viktor_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_viktor_001", n"w_test_init_event", 5.26, "Viktor"); }
+    if Equals(clipId, "royce_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_royce_001", n"w_test_overcharge", 5.63, "Royce"); }
+    if Equals(clipId, "meredith_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_meredith_001", n"w_test_pre_fire", 4.44, "Meredith Stout"); }
+    if Equals(clipId, "judy_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_judy_001", n"w_test_shutdown", 4.59, "Judy"); }
+    if Equals(clipId, "judy_002") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_judy_002", n"w_test_unequip_start", 2.24, "Judy"); }
+    if Equals(clipId, "judy_003") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_judy_003", n"w_test_unequipped", 2.90, "Judy"); }
+    if Equals(clipId, "judy_004") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_judy_004", n"test_beep_01", 1.88, "Judy"); }
+    if Equals(clipId, "yorinobu_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_yorinobu_001", n"test_beep_02", 6.18, "Yorinobu"); }
+    if Equals(clipId, "hanako_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_hanako_001", n"test_beep_03", 2.89, "Hanako"); }
+    if Equals(clipId, "takemura_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_takemura_001", n"test_env_sheep", 4.85, "Takemura"); }
+    if Equals(clipId, "takemura_002") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_takemura_002", n"test_env_vo", 3.26, "Takemura"); }
+    if Equals(clipId, "v_f_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_v_f_001", n"test_foliage_loop", 1.88, "V"); }
+    if Equals(clipId, "v_m_001") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_v_m_001", n"test_grouping_loop_01", 1.90, "V"); }
+    if Equals(clipId, "v_f_002") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_v_f_002", n"test_occlusion_debug_loop_Play", 2.27, "V"); }
+    if Equals(clipId, "v_m_002") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_v_m_002", n"test_palmtree", 2.24, "V"); }
+    if Equals(clipId, "v_f_003") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_v_f_003", n"test_sound_3d_loop_start", 6.61, "V"); }
+    if Equals(clipId, "v_m_003") { return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"Edgerunners2078_VO_v_m_003", n"test_sound_3d_quad_1_loop_start", 6.58, "V"); }
+    return Edgerunners2078FeedbackSystem.MakeVoiceMeta(n"None", n"None", 0.0, "");
   }
 
   public func PlayVoiceLine(speaker: String, clipId: String, fallbackLocKey: CName, fallbackLine: String, opt fallbackDuration: Float) -> Void {
     this.StopActiveVoiceLine();
-    let voKey: CName = this.ResolveVoiceLocKey(clipId);
-    let soundEvent: CName = this.ResolveVoiceSoundEvent(clipId);
-    let dur: Float = this.ResolveVoiceDuration(clipId, fallbackDuration);
+    let meta: Edgerunners2078VoiceMeta = this.ResolveVoiceMeta(clipId);
+    let voKey: CName = meta.locKey;
+    let soundEvent: CName = meta.soundEvent;
+    let dur: Float = fallbackDuration > 0.0 ? fallbackDuration : 4.5;
+    if meta.rawDuration > 0.0 {
+      let padded: Float = meta.rawDuration + 0.5;
+      dur = padded >= 2.5 ? padded : 2.5;
+    }
 
     let line: String = "";
     if IsNameValid(voKey) && NotEquals(voKey, n"None") {
@@ -546,12 +445,11 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
       this.PlayVVoiceLine("v_003", n"Edgerunners2078_Sub_Motel_WaitStart", "Takemura's down. Lay low in Room 204 for 30 minutes -- Lucy's watching the corridor cameras.", 5.0);
       return true;
     }
-    let ev: CName = this.ResolveVoiceSoundEvent(clipId);
-    if !IsNameValid(ev) || Equals(ev, n"None") {
+    let meta: Edgerunners2078VoiceMeta = this.ResolveVoiceMeta(clipId);
+    if !IsNameValid(meta.soundEvent) || Equals(meta.soundEvent, n"None") {
       return false;
     }
-    let spk: String = this.ResolveVoiceSpeaker(clipId);
-    this.PlayVoiceLine(spk, clipId, n"None", "", 4.5);
+    this.PlayVoiceLine(meta.speaker, clipId, n"None", "", 4.5);
     return true;
   }
 
@@ -626,51 +524,24 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
     jm.ChangeEntryState("quests/side_quest/edgerunners_2078", "gameJournalQuest", gameJournalEntryState.Succeeded, JournalNotifyOption.Notify);
   }
 
-  public func SendLucySms(messageId: String, enableChoices: Bool) -> Void {
-    let jm: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
-    if !IsDefined(jm) {
-      return;
-    }
-    let contactPath: String = "contacts/edgerunners2078_lucy";
-    let convPath: String = "contacts/edgerunners2078_lucy/conv_lucy_step1";
-    let msgPath: String = s"\(convPath)/\(messageId)";
-
-    jm.ChangeEntryState(contactPath, "gameJournalContact", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-    jm.ChangeEntryState(convPath, "gameJournalPhoneConversation", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-    jm.ChangeEntryState(msgPath, "gameJournalPhoneMessage", gameJournalEntryState.Active, JournalNotifyOption.Notify);
-
-    if enableChoices {
-      let groupPath: String = s"\(convPath)/ch_lucy_wait1";
-      jm.ChangeEntryState(groupPath, "gameJournalPhoneChoiceGroup", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-      jm.ChangeEntryState(s"\(groupPath)/choice_lucy_wait", "gameJournalPhoneChoiceEntry", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-      jm.ChangeEntryState(s"\(groupPath)/choice_lucy_ignore", "gameJournalPhoneChoiceEntry", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-    }
-
-    let player: ref<GameObject> = this.GetLocalPlayer();
-    if IsDefined(player) {
-      GameObject.PlaySoundEvent(player, n"ui_phone_sms");
+  public func SendLucySmsWithChoiceGroup(messageId: String, choiceGroupId: String, choice0Id: String, choice1Id: String) -> Void {
+    this.SendContactSms("edgerunners2078_lucy", "conv_lucy_step1", messageId);
+    if !Equals(choiceGroupId, "") {
+      let jm: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
+      if IsDefined(jm) {
+        let groupPath: String = s"contacts/edgerunners2078_lucy/conv_lucy_step1/\(choiceGroupId)";
+        jm.ChangeEntryState(groupPath, "gameJournalPhoneChoiceGroup", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+        jm.ChangeEntryState(s"\(groupPath)/\(choice0Id)", "gameJournalPhoneChoiceEntry", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+        jm.ChangeEntryState(s"\(groupPath)/\(choice1Id)", "gameJournalPhoneChoiceEntry", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+      }
     }
   }
 
-  public func SendLucyWait2Sms(enableChoices: Bool) -> Void {
-    let jm: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
-    if !IsDefined(jm) {
-      return;
-    }
-    let contactPath: String = "contacts/edgerunners2078_lucy";
-    let convPath: String = "contacts/edgerunners2078_lucy/conv_lucy_step1";
-    jm.ChangeEntryState(contactPath, "gameJournalContact", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-    jm.ChangeEntryState(convPath, "gameJournalPhoneConversation", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-    jm.ChangeEntryState(s"\(convPath)/msg_lucy_wait2", "gameJournalPhoneMessage", gameJournalEntryState.Active, JournalNotifyOption.Notify);
+  public func SendLucySms(messageId: String, enableChoices: Bool) -> Void {
     if enableChoices {
-      let groupPath: String = s"\(convPath)/ch_lucy_wait2";
-      jm.ChangeEntryState(groupPath, "gameJournalPhoneChoiceGroup", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-      jm.ChangeEntryState(s"\(groupPath)/choice_lucy_wait2_wait", "gameJournalPhoneChoiceEntry", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-      jm.ChangeEntryState(s"\(groupPath)/choice_lucy_wait2_ignore", "gameJournalPhoneChoiceEntry", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
-    }
-    let player: ref<GameObject> = this.GetLocalPlayer();
-    if IsDefined(player) {
-      GameObject.PlaySoundEvent(player, n"ui_phone_sms");
+      this.SendLucySmsWithChoiceGroup(messageId, "ch_lucy_wait1", "choice_lucy_wait", "choice_lucy_ignore");
+    } else {
+      this.SendLucySmsWithChoiceGroup(messageId, "", "", "");
     }
   }
 

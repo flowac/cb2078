@@ -93,10 +93,6 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     this.SetFactValue(Edgerunners2078Facts.WarmupCount(), count);
   }
 
-  public func IsHeistCalledOff() -> Bool {
-    return this.GetFactValue(Edgerunners2078Facts.HeistCalledOff()) >= 1;
-  }
-
   public func SetHeistCalledOff(value: Int32) -> Void {
     this.SetFactValue(Edgerunners2078Facts.HeistCalledOff(), value);
   }
@@ -123,10 +119,6 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
 
   public func SetKingDead(dead: Bool) -> Void {
     this.SetFactValue(Edgerunners2078Facts.KingDead(), dead ? 1 : 0);
-  }
-
-  public func DidDisagreeLucyWait1() -> Bool {
-    return this.GetFactValue(Edgerunners2078Facts.LucyWait1Disagreed()) >= 1;
   }
 
   public func SetDisagreedLucyWait1(disagreed: Bool) -> Void {
@@ -294,8 +286,10 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
   }
 
   public func StartWaitClock(waitId: Int32, durationSeconds: Int32) -> Void {
-    let ts: ref<TimeSystem> = GameInstance.GetTimeSystem(this.GetGameInstance());
-    if !IsDefined(ts) {
+    let gi: GameInstance = this.GetGameInstance();
+    let ts: ref<TimeSystem> = GameInstance.GetTimeSystem(gi);
+    let qs: ref<QuestsSystem> = this.GetQS();
+    if !IsDefined(ts) || !IsDefined(qs) {
       return;
     }
     let now: GameTime = ts.GetGameTime();
@@ -306,21 +300,22 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     let targetSec: Int32 = totalSec % 86400;
     let targetDay: Int32 = nowDay + extraDays;
 
-    this.SetFactValue(Edgerunners2078Facts.WaitTargetDay(), targetDay);
-    this.SetFactValue(Edgerunners2078Facts.WaitTargetSec(), targetSec);
-    this.SetFactValue(Edgerunners2078Facts.WaitActive(), waitId);
+    qs.SetFact(Edgerunners2078Facts.WaitTargetDay(), targetDay);
+    qs.SetFact(Edgerunners2078Facts.WaitTargetSec(), targetSec);
+    qs.SetFact(Edgerunners2078Facts.WaitActive(), waitId);
   }
 
   public func ClearWaitClock() -> Void {
-    this.SetFactValue(Edgerunners2078Facts.WaitActive(), 0);
-    this.SetFactValue(Edgerunners2078Facts.WaitTargetDay(), 0);
-    this.SetFactValue(Edgerunners2078Facts.WaitTargetSec(), 0);
+    let qs: ref<QuestsSystem> = this.GetQS();
+    if !IsDefined(qs) {
+      return;
+    }
+    qs.SetFact(Edgerunners2078Facts.WaitActive(), 0);
+    qs.SetFact(Edgerunners2078Facts.WaitTargetDay(), 0);
+    qs.SetFact(Edgerunners2078Facts.WaitTargetSec(), 0);
   }
 
-  public func GetWaitRemainingSeconds() -> Int32 {
-    if this.GetWaitActive() <= 0 {
-      return 0;
-    }
+  private func ComputeWaitRemainingSeconds(qs: ref<QuestsSystem>) -> Int32 {
     let ts: ref<TimeSystem> = GameInstance.GetTimeSystem(this.GetGameInstance());
     if !IsDefined(ts) {
       return 1;
@@ -328,8 +323,8 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     let now: GameTime = ts.GetGameTime();
     let nowDay: Int32 = GameTime.Days(now);
     let nowSec: Int32 = GameTime.Hours(now) * 3600 + GameTime.Minutes(now) * 60 + GameTime.Seconds(now);
-    let targetDay: Int32 = this.GetFactValue(Edgerunners2078Facts.WaitTargetDay());
-    let targetSec: Int32 = this.GetFactValue(Edgerunners2078Facts.WaitTargetSec());
+    let targetDay: Int32 = qs.GetFact(Edgerunners2078Facts.WaitTargetDay());
+    let targetSec: Int32 = qs.GetFact(Edgerunners2078Facts.WaitTargetSec());
 
     if nowDay > targetDay || (nowDay == targetDay && nowSec >= targetSec) {
       return 0;
@@ -341,11 +336,20 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     return dayDiff * 86400 + (targetSec - nowSec);
   }
 
+  public func GetWaitRemainingSeconds() -> Int32 {
+    let qs: ref<QuestsSystem> = this.GetQS();
+    if !IsDefined(qs) || qs.GetFact(Edgerunners2078Facts.WaitActive()) <= 0 {
+      return 0;
+    }
+    return this.ComputeWaitRemainingSeconds(qs);
+  }
+
   public func IsWaitClockExpired() -> Bool {
-    if this.GetWaitActive() <= 0 {
+    let qs: ref<QuestsSystem> = this.GetQS();
+    if !IsDefined(qs) || qs.GetFact(Edgerunners2078Facts.WaitActive()) <= 0 {
       return false;
     }
-    return this.GetWaitRemainingSeconds() <= 0;
+    return this.ComputeWaitRemainingSeconds(qs) <= 0;
   }
 
   // ---------------------------------------------------------------------------
@@ -370,32 +374,38 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
   // ---------------------------------------------------------------------------
 
   public func Reset2078StoryFacts() -> Void {
-    this.SetFactValue(Edgerunners2078Facts.Stage(), 0);
-    this.SetFactValue(Edgerunners2078Facts.WarmupCount(), 0);
-    this.SetFactValue(Edgerunners2078Facts.HeistCalledOff(), 0);
-    this.SetFactValue(Edgerunners2078Facts.LucyWait1Ignored(), 0);
-    this.SetFactValue(Edgerunners2078Facts.LucyWait2Ignored(), 0);
-    this.SetFactValue(Edgerunners2078Facts.KnockoutPending(), 0);
-    this.SetFactValue(Edgerunners2078Facts.KingDead(), 0);
-    this.SetFactValue(Edgerunners2078Facts.LucyWait1Disagreed(), 0);
-    this.SetFactValue(Edgerunners2078Facts.HasFlathead(), 0);
-    this.SetFactValue(Edgerunners2078Facts.AllFoodsResolved(), 0);
-    this.SetFactValue(Edgerunners2078Facts.MeredithAmbushed(), 0);
-    this.SetFactValue(Edgerunners2078Facts.JudyWarned(), 0);
-    this.SetFactValue(Edgerunners2078Facts.KonpekiBranch(), 0);
-    this.SetFactValue(Edgerunners2078Facts.KonpekiAlarm(), 0);
-    this.SetFactValue(Edgerunners2078Facts.FlatheadFried(), 0);
-    this.SetFactValue(Edgerunners2078Facts.HanakoMurderSeen(), 0);
-    this.SetFactValue(Edgerunners2078Facts.NetrunnerBailed(), 0);
-    this.SetFactValue(Edgerunners2078Facts.KonpekiEscaped(), 0);
-    this.SetFactValue(Edgerunners2078Facts.RebeccaTeased(), 0);
-    this.SetFactValue(Edgerunners2078Facts.RebeccaKilled(), 0);
-    this.SetFactValue(Edgerunners2078Facts.TakemuraKnocked(), 0);
-    this.SetFactValue(Edgerunners2078Facts.TakemuraDefeated(), 0);
-    this.SetFactValue(Edgerunners2078Facts.MotelWaitDone(), 0);
-    this.SetFactValue(Edgerunners2078Facts.MysteriousStrangerRevoked(), 0);
-    this.SetFactValue(Edgerunners2078Facts.KiwiVerdictDone(), 0);
-    this.SetFactValue(Edgerunners2078Facts.FlatlineReason(), 0);
-    this.ClearWaitClock();
+    let qs: ref<QuestsSystem> = this.GetQS();
+    if !IsDefined(qs) {
+      return;
+    }
+    qs.SetFact(Edgerunners2078Facts.Stage(), 0);
+    qs.SetFact(Edgerunners2078Facts.WarmupCount(), 0);
+    qs.SetFact(Edgerunners2078Facts.HeistCalledOff(), 0);
+    qs.SetFact(Edgerunners2078Facts.LucyWait1Ignored(), 0);
+    qs.SetFact(Edgerunners2078Facts.LucyWait2Ignored(), 0);
+    qs.SetFact(Edgerunners2078Facts.KnockoutPending(), 0);
+    qs.SetFact(Edgerunners2078Facts.KingDead(), 0);
+    qs.SetFact(Edgerunners2078Facts.LucyWait1Disagreed(), 0);
+    qs.SetFact(Edgerunners2078Facts.HasFlathead(), 0);
+    qs.SetFact(Edgerunners2078Facts.AllFoodsResolved(), 0);
+    qs.SetFact(Edgerunners2078Facts.MeredithAmbushed(), 0);
+    qs.SetFact(Edgerunners2078Facts.JudyWarned(), 0);
+    qs.SetFact(Edgerunners2078Facts.KonpekiBranch(), 0);
+    qs.SetFact(Edgerunners2078Facts.KonpekiAlarm(), 0);
+    qs.SetFact(Edgerunners2078Facts.FlatheadFried(), 0);
+    qs.SetFact(Edgerunners2078Facts.HanakoMurderSeen(), 0);
+    qs.SetFact(Edgerunners2078Facts.NetrunnerBailed(), 0);
+    qs.SetFact(Edgerunners2078Facts.KonpekiEscaped(), 0);
+    qs.SetFact(Edgerunners2078Facts.RebeccaTeased(), 0);
+    qs.SetFact(Edgerunners2078Facts.RebeccaKilled(), 0);
+    qs.SetFact(Edgerunners2078Facts.TakemuraKnocked(), 0);
+    qs.SetFact(Edgerunners2078Facts.TakemuraDefeated(), 0);
+    qs.SetFact(Edgerunners2078Facts.MotelWaitDone(), 0);
+    qs.SetFact(Edgerunners2078Facts.MysteriousStrangerRevoked(), 0);
+    qs.SetFact(Edgerunners2078Facts.KiwiVerdictDone(), 0);
+    qs.SetFact(Edgerunners2078Facts.FlatlineReason(), 0);
+    qs.SetFact(Edgerunners2078Facts.WaitActive(), 0);
+    qs.SetFact(Edgerunners2078Facts.WaitTargetDay(), 0);
+    qs.SetFact(Edgerunners2078Facts.WaitTargetSec(), 0);
   }
 }

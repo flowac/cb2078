@@ -15,8 +15,10 @@ flowchart TD
     Requests["Edgerunners2078Requests.reds\n(GLOBAL namespace ScriptableSystemRequests)"]
     State["Edgerunners2078StateSystem.reds\n(QuestsSystem facts, overflow-safe clock, cb2076 bridge)"]
     Cast["Edgerunners2078CastSystem.reds\n(PSS spawn/despawn, attitude isolation, indoor-safe TP)"]
-    Feedback["Edgerunners2078FeedbackSystem.reds\n(HUD root, subtitles, banners, Journal/SMS, System Collapse)"]
-    Encounter["Edgerunners2078EncounterSystem.reds\n(Step 1 tick director, Warm-Ups 1-2, Lucy Wait #1, DialogChoiceHubs)"]
+    Feedback["Edgerunners2078FeedbackSystem.reds\n(HUD root, subtitles, voices, banners, Journal/SMS, System Collapse)"]
+    DialogHub["Edgerunners2078DialogHub.reds\n(ListChoiceData builders, anti-wipe UI & SMS wraps)"]
+    SafeZone["Edgerunners2078SafeZone.reds\n(scoped safe-zone firearm unlock helpers & wraps)"]
+    Encounter["Edgerunners2078EncounterSystem.reds\n(Steps 1-4 tick director, encounters, DialogChoiceHubs state)"]
 
     Requests --> Cast
     Requests --> Encounter
@@ -30,6 +32,8 @@ flowchart TD
     Cast --> Feedback
     Cast --> Encounter
     Feedback --> Encounter
+    DialogHub --> Encounter
+    SafeZone --> Encounter
 ```
 
 ## 3. Authoritative `edgerunners2078_*` QuestsSystem Fact Registry

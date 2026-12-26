@@ -52,9 +52,6 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   private let m_judySpawned: Bool;
   private let m_judySafeZoneBypassActive: Bool;
   private let m_lucyWait2ConfrontationSpawned: Bool;
-  private let m_konpekiLobbySpawned: Bool;
-  private let m_konpekiPenthouseSpawned: Bool;
-  private let m_konpekiEscapeSpawned: Bool;
   private let m_motelRoomSpawned: Bool;
   private let m_rebeccaFighting: Bool;
   private let m_takemuraFighting: Bool;
@@ -105,9 +102,6 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     this.m_judySpawned = false;
     this.m_judySafeZoneBypassActive = false;
     this.m_lucyWait2ConfrontationSpawned = false;
-    this.m_konpekiLobbySpawned = false;
-    this.m_konpekiPenthouseSpawned = false;
-    this.m_konpekiEscapeSpawned = false;
     this.m_motelRoomSpawned = false;
     this.m_rebeccaFighting = false;
     this.m_takemuraFighting = false;
@@ -288,13 +282,13 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       let gi: GameInstance = this.GetGameInstance();
       if StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.NoCombat")
         || StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.NoWeapons") {
-        Edgerunners2078EncounterSystem.ClearSafeZoneRestrictions(gi, player);
+        Edgerunners2078SafeZone.ClearSafeZoneRestrictions(gi, player);
       }
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Master Step 1 Tick Director
+  // Master Tick Director & Stage Dispatch Helpers
   // ---------------------------------------------------------------------------
 
   public func OnDirectorTick(gen: Int32) -> Void {
@@ -340,6 +334,18 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       this.ShowScrollableDialogHub(pId, pTitle, pChoices, pIdx);
     }
 
+    if stage <= EnumInt(Edgerunners2078Stage.Warmup2) {
+      this.TickWarmupStage(stage, player, playerPos, stateSys, castSys, fbSys);
+    } else if stage <= EnumInt(Edgerunners2078Stage.LucyWait2) {
+      this.TickLucyWaitStage(stage, player, playerPos, stateSys, castSys, fbSys);
+    } else if stage <= EnumInt(Edgerunners2078Stage.KonpekiEscape) {
+      this.TickKonpekiStage(stage, playerPos, stateSys, castSys, fbSys);
+    } else if stage >= EnumInt(Edgerunners2078Stage.NoTellReady) && stage <= EnumInt(Edgerunners2078Stage.FinalMeetKiwi) {
+      this.TickMotelAndKiwiStage(stage, gi, playerPos, stateSys, castSys, fbSys);
+    }
+  }
+
+  private func TickWarmupStage(stage: Int32, player: ref<PlayerPuppet>, playerPos: Vector4, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     // Stage 0 -> 1: Free-roam kickoff once outside q204_reborn exclusion bubble
     if stage == EnumInt(Edgerunners2078Stage.Idle) {
       if this.IsFreeRoamSafeForKickoff(player) {
@@ -356,7 +362,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
         if Vector4.Distance(playerPos, anchor1) <= Edgerunners2078Config.EncounterTriggerRadius() {
           this.SpawnWarmup1Encounter(castSys, fbSys, stateSys, anchor1);
         }
-      } else if castSys.CountAliveByRole(Edgerunners2078CastRole.WarmupEnemy) == 0 && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.WarmupEnemy) {
+      } else if castSys.IsRoleCleared(Edgerunners2078CastRole.WarmupEnemy) {
         this.m_warmup1Spawned = false;
         stateSys.SetWarmupCount(1);
         stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.Warmup2));
@@ -374,7 +380,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
         if Vector4.Distance(playerPos, anchor2) <= Edgerunners2078Config.EncounterTriggerRadius() {
           this.SpawnWarmup2Encounter(castSys, fbSys, stateSys, anchor2);
         }
-      } else if castSys.CountAliveByRole(Edgerunners2078CastRole.WarmupEnemy) == 0 && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.WarmupEnemy) {
+      } else if castSys.IsRoleCleared(Edgerunners2078CastRole.WarmupEnemy) {
         this.m_warmup2Spawned = false;
         stateSys.SetWarmupCount(2);
         stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.LucyWait1));
@@ -384,9 +390,10 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
         fbSys.SendLucySms("msg_lucy_wait1", true);
         fbSys.PlayVoiceLine("Rebecca", "rebecca_005", n"Edgerunners2078_Sub_Warmup2_Clear", "Two for two! Wait -- Lucy's blowing up your holo.", 5.0);
       }
-      return;
     }
+  }
 
+  private func TickLucyWaitStage(stage: Int32, player: ref<PlayerPuppet>, playerPos: Vector4, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     // Stage 3: Lucy's First Text (30m In-Game Wait vs Ignore-Wait -> All Foods)
     if stage == EnumInt(Edgerunners2078Stage.LucyWait1) {
       if stateSys.GetWaitActive() == 1 {
@@ -396,7 +403,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
           return;
         }
         if stateSys.IsWaitClockExpired() && !this.m_lucyConfrontationSpawned {
-          this.SpawnLucyWait1Confrontation(player, castSys, fbSys);
+          this.SpawnLucyConfrontation(1, player, castSys, fbSys);
         }
       }
       return;
@@ -422,18 +429,19 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
           return;
         }
         if stateSys.IsWaitClockExpired() && !this.m_lucyWait2ConfrontationSpawned {
-          this.SpawnLucyWait2Confrontation(player, castSys, fbSys);
+          this.SpawnLucyConfrontation(2, player, castSys, fbSys);
         }
       }
-      return;
     }
+  }
 
+  private func TickKonpekiStage(stage: Int32, playerPos: Vector4, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     // Stage 6: KonpekiReady -> open Entrance Launch hub (207809) at Waterfront / Entrance
     if stage == EnumInt(Edgerunners2078Stage.KonpekiReady) {
       let distW: Float = Vector4.Distance(playerPos, Edgerunners2078Config.KonpekiWaterfrontPosition());
       let distE: Float = Vector4.Distance(playerPos, Edgerunners2078Config.KonpekiEntrancePosition());
       if (distW <= Edgerunners2078Config.EncounterTriggerRadius() || distE <= 35.0) && this.m_activeDialogHubID == 0 {
-        this.OpenKonpekiEnterDialogHub(fbSys);
+        this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiEnter(), n"Edgerunners2078_Dlg_KonpekiEnter_Title", "Konpeki Plaza Entrance", n"Edgerunners2078_Dlg_KonpekiEnter_Go", "[Enter Konpeki Plaza] Start the infiltration.");
       }
       return;
     }
@@ -442,7 +450,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     if stage == EnumInt(Edgerunners2078Stage.KonpekiLobby) {
       let liftPos: Vector4 = Edgerunners2078Config.KonpekiLobbyLiftPosition();
       if Vector4.Distance(playerPos, liftPos) <= 18.0 && this.m_activeDialogHubID == 0 {
-        this.OpenKonpekiLobbyLiftDialogHub(fbSys);
+        this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiLobbyLift(), n"Edgerunners2078_Dlg_LobbyLift_Title", "Konpeki Lobby Lift", n"Edgerunners2078_Dlg_LobbyLift_Go", "[Override Lift] Head up to Yorinobu's Penthouse (Z=308).");
       }
       return;
     }
@@ -453,12 +461,16 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
         let safePos: Vector4 = Edgerunners2078Config.KonpekiPenthouseSafePosition();
         let murderPos: Vector4 = Edgerunners2078Config.KonpekiPenthouseMurderPosition();
         if (Vector4.Distance(playerPos, safePos) <= 22.0 || Vector4.Distance(playerPos, murderPos) <= 22.0) && this.m_activeDialogHubID == 0 {
-          this.OpenKonpekiPenthouseDialogHub(stateSys, fbSys);
+          if stateSys.GetKonpekiBranch() == 2 {
+            this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiPenthouse(), n"Edgerunners2078_Dlg_Penthouse_Title", "Yorinobu's Penthouse Safe", n"Edgerunners2078_Dlg_Penthouse_Hide", "[Check Safe & Hide Behind Screen]");
+          } else {
+            this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiPenthouse(), n"Edgerunners2078_Dlg_Penthouse_Title", "Yorinobu's Penthouse Safe", n"Edgerunners2078_Dlg_Penthouse_Inspect", "[Check Safe & Inspect Body]");
+          }
         }
       } else if stateSys.HasNetrunnerBailed() && this.m_activeDialogHubID == 0 {
         let pLift: Vector4 = Edgerunners2078Config.KonpekiPenthouseLiftPosition();
         if Vector4.Distance(playerPos, pLift) <= 24.0 {
-          this.OpenKonpekiEscapeLiftDialogHub(fbSys);
+          this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiEscapeLift(), n"Edgerunners2078_Dlg_EscapeLift_Title", "Penthouse Escape Lift", n"Edgerunners2078_Dlg_EscapeLift_Go", "[Take Lift Down to Lobby] Hard escape!");
         }
       }
       return;
@@ -470,11 +482,12 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       if Vector4.Distance(playerPos, exitPos) <= 22.0 {
         this.CompleteKonpekiEscape(stateSys, castSys, fbSys);
       } else if Vector4.Distance(playerPos, Edgerunners2078Config.KonpekiEntrancePosition()) <= 18.0 && this.m_activeDialogHubID == 0 {
-        this.OpenKonpekiEscapeExitDialogHub(fbSys);
+        this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiEscapeExit(), n"Edgerunners2078_Dlg_EscapeExit_Title", "Konpeki Lobby Exit", n"Edgerunners2078_Dlg_EscapeExit_Go", "[Breach Exit to Waterfront] Escape Konpeki Plaza.");
       }
-      return;
     }
+  }
 
+  private func TickMotelAndKiwiStage(stage: Int32, gi: GameInstance, playerPos: Vector4, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     // Stage 11: NoTellReady -> Approaching Room 204 enters NoTellMotel (12)
     if stage == EnumInt(Edgerunners2078Stage.NoTellReady) {
       let distR204: Float = Vector4.Distance(playerPos, Edgerunners2078Config.NoTellRoom204CenterPosition());
@@ -488,14 +501,13 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     if stage == EnumInt(Edgerunners2078Stage.NoTellMotel) {
       if stateSys.HasTakemuraKnocked() && !stateSys.IsTakemuraDefeated() {
         if this.m_takemuraFighting {
-          if castSys.CountAliveByRole(Edgerunners2078CastRole.Takemura) == 0 && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Takemura) {
+          if castSys.IsRoleCleared(Edgerunners2078CastRole.Takemura) {
             this.OnTakemuraMotelDeath();
           }
-        } else if castSys.CountAliveByRole(Edgerunners2078CastRole.Takemura) == 0
-          && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Takemura)
+        } else if castSys.IsRoleCleared(Edgerunners2078CastRole.Takemura)
           && this.m_activeDialogHubID == 0
           && this.m_pendingDialogHubID == 0 {
-          this.OpenMotelDoorDialogHub(fbSys);
+          this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubMotelDoor(), n"Edgerunners2078_Dlg_MotelDoor_Title", "Room 204 Door (Takemura)", n"Edgerunners2078_Dlg_MotelDoor_Open", "[Open the door for Takemura]", n"Edgerunners2078_Dlg_MotelDoor_Brace", "[Don't open] Brace for breach!");
         }
         return;
       }
@@ -522,14 +534,14 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
             if isTeasedReload {
               this.m_rebeccaFighting = true;
             } else {
-              this.OpenMotelRebeccaDialogHub(fbSys);
+              this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubMotelRebecca(), n"Edgerunners2078_Dlg_MotelRebecca_Title", "Rebecca (Room 204)", n"Edgerunners2078_Dlg_MotelRebecca_Tease", "[Tease Rebecca] At least we didn't end up like David's last mission.", n"Edgerunners2078_Dlg_MotelRebecca_Quiet", "[Let her vent] Stay quiet and catch your breath.");
             }
           }
         }
         return;
       }
 
-      if this.m_rebeccaFighting && castSys.CountAliveByRole(Edgerunners2078CastRole.Rebecca) == 0 && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Rebecca) {
+      if this.m_rebeccaFighting && castSys.IsRoleCleared(Edgerunners2078CastRole.Rebecca) {
         this.OnRebeccaMotelDeath();
       }
       return;
@@ -555,9 +567,31 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
           this.StartKiwiFinalVerdict(stateSys, castSys, fbSys);
         }
       }
-      return;
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Generic DialogChoiceHubs Openers (backed by Edgerunners2078DialogHub)
+  // ---------------------------------------------------------------------------
+
+  private func OpenSingleChoiceHub(fbSys: ref<Edgerunners2078FeedbackSystem>, hubId: Int32, titleKey: CName, titleFb: String, c0Key: CName, c0Fb: String) -> Void {
+    let title: String = fbSys.ResolveLoc(titleKey, titleFb);
+    let choices: array<ListChoiceData> = Edgerunners2078DialogHub.BuildSingleChoiceList(fbSys.ResolveLoc(c0Key, c0Fb));
+    this.ShowScrollableDialogHub(hubId, title, choices, 0);
+  }
+
+  private func OpenTwoChoiceHub(fbSys: ref<Edgerunners2078FeedbackSystem>, hubId: Int32, titleKey: CName, titleFb: String, c0Key: CName, c0Fb: String, c1Key: CName, c1Fb: String) -> Void {
+    let title: String = fbSys.ResolveLoc(titleKey, titleFb);
+    let choices: array<ListChoiceData> = Edgerunners2078DialogHub.BuildTwoChoiceList(
+      fbSys.ResolveLoc(c0Key, c0Fb),
+      fbSys.ResolveLoc(c1Key, c1Fb)
+    );
+    this.ShowScrollableDialogHub(hubId, title, choices, 0);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Step 1: Warm-Up Heists 1 & 2
+  // ---------------------------------------------------------------------------
 
   private func SpawnWarmup1Encounter(castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>, stateSys: ref<Edgerunners2078StateSystem>, anchor: Vector4) -> Void {
     this.m_warmup1Spawned = true;
@@ -610,18 +644,23 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func OnWeakKingCombatDeath() -> Void {
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(this.GetGameInstance());
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if IsDefined(fbSys) {
       fbSys.PlayVoiceLine("Rebecca", "rebecca_004", n"Edgerunners2078_Sub_KingDown", "Shit! King's flatlined! We're finishing this without him!", 5.0);
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Branch A: V Waits 30 Minutes -> Lucy Arrives + DialogChoiceHubs (207801)
+  // Lucy Wait #1 & #2 Confrontations (Unified) + Ignore-Wait Handlers
   // ---------------------------------------------------------------------------
 
-  private func SpawnLucyWait1Confrontation(player: ref<PlayerPuppet>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    this.m_lucyConfrontationSpawned = true;
+  private func SpawnLucyConfrontation(waitNum: Int32, player: ref<PlayerPuppet>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
+    if waitNum == 1 {
+      this.m_lucyConfrontationSpawned = true;
+    } else {
+      this.m_lucyWait2ConfrontationSpawned = true;
+      this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubIgnoreWait2());
+    }
     let pPos: Vector4 = player.GetWorldPosition();
     let fwd: Vector4 = player.GetWorldForward();
     let lucyPos: Vector4;
@@ -631,72 +670,55 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     lucyPos.W = 1.0;
 
     castSys.SpawnMemberAt(Edgerunners2078CastRole.Lucy, Edgerunners2078Config.RecordLucy(), lucyPos, player.GetWorldYaw() + 180.0, false, true);
-    fbSys.PlayVoiceLine("Lucy", "lucy_001", n"Edgerunners2078_Sub_LucyArrive", "I told you to wait, V. Call off Konpeki 2.0 right now.", 5.0);
-    this.OpenLucyWait1DialogHub(fbSys);
+    if waitNum == 1 {
+      fbSys.PlayVoiceLine("Lucy", "lucy_001", n"Edgerunners2078_Sub_LucyArrive", "I told you to wait, V. Call off Konpeki 2.0 right now.", 5.0);
+      this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubLucyWait1(), n"Edgerunners2078_Dlg_LucyWait1_Title", "Lucy", n"Edgerunners2078_Dlg_LucyWait1_Accept", "[Accept] Call off Konpeki 2.0.", n"Edgerunners2078_Dlg_LucyWait1_Disagree", "[Disagree] We're doing the heist anyway.");
+    } else {
+      fbSys.PlayVoiceLine("Lucy", "lucy_004", n"Edgerunners2078_Sub_LucyWait2_Arrive", "You actually came to Konpeki?! Are you trying to get everyone killed?! Call it off right now!", 5.0);
+      this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubLucyWait2(), n"Edgerunners2078_Dlg_LucyWait2_Title", "Lucy (Pre-Konpeki)", n"Edgerunners2078_Dlg_LucyWait2_Accept", "[Back down] Call off Konpeki 2.0.", n"Edgerunners2078_Dlg_LucyWait2_Refuse", "[Refuse] Push into Konpeki anyway.");
+    }
   }
 
-  private func OpenLucyWait1DialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_LucyWait1_Title", "Lucy");
-
-    let cAccept: ListChoiceData;
-    cAccept.inputActionName = n"None";
-    cAccept.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_LucyWait1_Accept", "[Accept] Call off Konpeki 2.0.");
-    ChoiceTypeWrapper.SetType(cAccept.type, gameinteractionsChoiceType.QuestImportant);
-
-    let cDisagree: ListChoiceData;
-    cDisagree.inputActionName = n"None";
-    cDisagree.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_LucyWait1_Disagree", "[Disagree] We're doing the heist anyway.");
-    ChoiceTypeWrapper.SetType(cDisagree.type, gameinteractionsChoiceType.QuestImportant);
-
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cAccept);
-    ArrayPush(choices, cDisagree);
-
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubLucyWait1(), title, choices, 0);
-  }
-
-  private func ResolveLucyWait1Choice(choiceIndex: Int32) -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
-    if !IsDefined(stateSys) || !IsDefined(fbSys) {
-      return;
-    }
-
-    this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubLucyWait1());
-    if IsDefined(castSys) {
-      castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Lucy);
-    }
+  private func ResolveLucyWaitChoice(waitNum: Int32, choiceIndex: Int32, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
+    this.ClearScrollableDialogHub(waitNum == 1 ? Edgerunners2078Config.DialogHubLucyWait1() : Edgerunners2078Config.DialogHubLucyWait2());
+    castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Lucy);
     stateSys.ClearWaitClock();
-    stateSys.SetHeistCalledOff(1);
+    stateSys.SetHeistCalledOff(waitNum);
     stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.HeistCalledOffEnd));
 
-    fbSys.CompleteQuestObjective("03_lucy_wait1", "pin_lucy_wait1");
+    if waitNum == 1 {
+      fbSys.CompleteQuestObjective("03_lucy_wait1", "pin_lucy_wait1");
+    } else {
+      fbSys.CompleteQuestObjective("06_lucy_wait2", "pin_lucy_wait2");
+    }
     fbSys.ActivateQuestObjective("05_heist_called_off", "pin_heist_called_off", false);
     fbSys.CompleteQuestObjective("05_heist_called_off", "pin_heist_called_off");
     fbSys.CompleteQuestLine();
 
     if choiceIndex == 0 {
-      stateSys.SetDisagreedLucyWait1(false);
-      fbSys.SendLucySms("msg_lucy_called_off_accept", false);
-      fbSys.PlayVoiceLine("Lucy", "lucy_002", n"Edgerunners2078_Sub_LucyAccept", "Smartest choice you've made all week. Stay out of Konpeki.", 5.0);
+      if waitNum == 1 {
+        stateSys.SetDisagreedLucyWait1(false);
+        fbSys.SendLucySms("msg_lucy_called_off_accept", false);
+        fbSys.PlayVoiceLine("Lucy", "lucy_002", n"Edgerunners2078_Sub_LucyAccept", "Smartest choice you've made all week. Stay out of Konpeki.", 5.0);
+      } else {
+        fbSys.SendLucySms("msg_lucy_wait2_called_off", false);
+        fbSys.PlayVoiceLine("Lucy", "lucy_005", n"Edgerunners2078_Sub_LucyWait2_Accept", "Good. Go home before Arasaka buries you.", 5.0);
+      }
       fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_HeistCalledOff", "KONPEKI 2.0 CALLED OFF", 4.0, SimpleMessageType.Neutral, true);
     } else {
-      stateSys.SetDisagreedLucyWait1(true);
-      fbSys.PlayVoiceLine("Lucy", "lucy_003", n"Edgerunners2078_Sub_LucyDisagree", "Then you leave me no choice. Sleep it off at Vik's.", 3.0);
+      if waitNum == 1 {
+        stateSys.SetDisagreedLucyWait1(true);
+        fbSys.PlayVoiceLine("Lucy", "lucy_003", n"Edgerunners2078_Sub_LucyDisagree", "Then you leave me no choice. Sleep it off at Vik's.", 3.0);
+      } else {
+        fbSys.PlayVoiceLine("Lucy", "lucy_006", n"Edgerunners2078_Sub_LucyWait2_Refuse", "I warned you twice, V. Shutting you down.", 3.0);
+      }
       fbSys.StartSystemCollapseKnockoutEffects();
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Branch B: V Ignores Lucy's Wait -> Step 2 Prep Ready (All Foods / Konpeki)
-  // ---------------------------------------------------------------------------
-
   public func TriggerIgnoreLucyWait1() -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if !IsDefined(stateSys) || !IsDefined(fbSys) {
       return;
     }
@@ -716,8 +738,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func OnLucySmsReplySelected(replyId: String) -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if Equals(replyId, "choice_lucy_ignore") {
       this.TriggerIgnoreLucyWait1();
     } else if Equals(replyId, "choice_lucy_wait") {
@@ -755,19 +776,13 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
         } else if !this.m_allFoodsFighting {
           let afCombat: Bool = castSys.IsAnyMemberOfRoleInCombat(Edgerunners2078CastRole.Royce)
             || castSys.IsAnyMemberOfRoleInCombat(Edgerunners2078CastRole.MaelstromGuard);
-          let afDeadNoPending: Bool = castSys.CountAliveByRole(Edgerunners2078CastRole.Royce) == 0
-            && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Royce);
-          if afCombat || afDeadNoPending {
+          if afCombat || castSys.IsRoleCleared(Edgerunners2078CastRole.Royce) {
             this.OnAllFoodsMemberDamagedOrKilled();
           } else if this.m_activeDialogHubID == 0 && this.m_pendingDialogHubID == 0 && Vector4.Distance(playerPos, afAnchor) <= 25.0 {
-            this.OpenAllFoodsDialogHub(fbSys);
+            this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubAllFoods(), n"Edgerunners2078_Dlg_AllFoods_Title", "Royce (All Foods)", n"Edgerunners2078_Dlg_AllFoods_Grab", "[Grab Flathead] Take the bot by force.", n"Edgerunners2078_Dlg_AllFoods_Skip", "[Skip Flathead] Leave it and head for Konpeki.");
           }
         } else if this.m_allFoodsFighting {
-          let aliveRoyce: Int32 = castSys.CountAliveByRole(Edgerunners2078CastRole.Royce);
-          let aliveGuards: Int32 = castSys.CountAliveByRole(Edgerunners2078CastRole.MaelstromGuard);
-          let pendingAf: Bool = castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Royce)
-            || castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.MaelstromGuard);
-          if aliveRoyce == 0 && aliveGuards == 0 && !pendingAf {
+          if castSys.IsRoleCleared(Edgerunners2078CastRole.Royce) && castSys.IsRoleCleared(Edgerunners2078CastRole.MaelstromGuard) {
             this.m_allFoodsFighting = false;
             this.CompleteAllFoodsGrab(stateSys, fbSys);
           }
@@ -791,10 +806,8 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
           this.TriggerMeredithAmbush(stateSys, castSys, fbSys);
         }
       } else {
-        let aliveMer: Int32 = castSys.CountAliveByRole(Edgerunners2078CastRole.Meredith) + castSys.CountAliveByRole(Edgerunners2078CastRole.MilitechEscort);
-        let pendingMer: Bool = castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Meredith)
-          || castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.MilitechEscort);
-        if (aliveMer == 0 && !pendingMer) || distMer > Edgerunners2078Config.MeredithEscapeRadius() {
+        let merCleared: Bool = castSys.IsRoleCleared(Edgerunners2078CastRole.Meredith) && castSys.IsRoleCleared(Edgerunners2078CastRole.MilitechEscort);
+        if merCleared || distMer > Edgerunners2078Config.MeredithEscapeRadius() {
           stateSys.SetMeredithAmbushed(2);
           castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Meredith);
           castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.MilitechEscort);
@@ -812,10 +825,10 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
         if !this.m_judySpawned && !castSys.IsTeleportSettling() && distJudy <= Edgerunners2078Config.JudySafeZoneBypassRadius() {
           this.SpawnJudyEncounter(castSys, fbSys, judyAnchor);
         } else if this.m_judySpawned && this.m_activeDialogHubID == 0 && this.m_pendingDialogHubID == 0 && distJudy <= 12.0 {
-          this.OpenJudyDialogHub(fbSys);
+          this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubJudy(), n"Edgerunners2078_Dlg_Judy_Title", "Judy Alvarez", n"Edgerunners2078_Dlg_Judy_Leave", "[Leave peacefully] Sorry to bother you, Judy.", n"Edgerunners2078_Dlg_Judy_Refuse", "[Refuse to leave] I need Konpeki intel, Judy.");
         }
       } else {
-        if castSys.CountAliveByRole(Edgerunners2078CastRole.Judy) == 0 && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Judy) {
+        if castSys.IsRoleCleared(Edgerunners2078CastRole.Judy) {
           this.OnJudyDeath();
         } else if distJudy > Edgerunners2078Config.JudyRetreatDeaggroRadius() {
           // Judy does not chase if V runs away (> 18m retreat -> clean de-aggro & bypass clear)
@@ -836,45 +849,17 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 
     fbSys.ActivateQuestObjective("04a_allfoods_flathead", "pin_allfoods_flathead", false);
     fbSys.PlayVoiceLine("Royce", "royce_001", n"Edgerunners2078_Sub_AllFoods_Start", "Another Flathead?! You've got balls walking back onto my turf, V!", 5.0);
-    this.OpenAllFoodsDialogHub(fbSys);
+    this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubAllFoods(), n"Edgerunners2078_Dlg_AllFoods_Title", "Royce (All Foods)", n"Edgerunners2078_Dlg_AllFoods_Grab", "[Grab Flathead] Take the bot by force.", n"Edgerunners2078_Dlg_AllFoods_Skip", "[Skip Flathead] Leave it and head for Konpeki.");
   }
 
-  private func OpenAllFoodsDialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_AllFoods_Title", "Royce (All Foods)");
-    let cGrab: ListChoiceData;
-    cGrab.inputActionName = n"None";
-    cGrab.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_AllFoods_Grab", "[Grab Flathead] Take the bot by force.");
-    ChoiceTypeWrapper.SetType(cGrab.type, gameinteractionsChoiceType.QuestImportant);
-
-    let cSkip: ListChoiceData;
-    cSkip.inputActionName = n"None";
-    cSkip.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_AllFoods_Skip", "[Skip Flathead] Leave it and head for Konpeki.");
-    ChoiceTypeWrapper.SetType(cSkip.type, gameinteractionsChoiceType.QuestImportant);
-
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cGrab);
-    ArrayPush(choices, cSkip);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubAllFoods(), title, choices, 0);
-  }
-
-  private func ResolveAllFoodsChoice(choiceIndex: Int32) -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
-    if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
-      return;
-    }
+  private func ResolveAllFoodsChoice(choiceIndex: Int32, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubAllFoods());
     if choiceIndex == 0 {
       this.m_allFoodsFighting = true;
       castSys.FlipRoleHostile(Edgerunners2078CastRole.Royce);
       castSys.FlipRoleHostile(Edgerunners2078CastRole.MaelstromGuard);
       // If no live or pending enemies remain, award Flathead cleanly
-      if castSys.CountAliveByRole(Edgerunners2078CastRole.Royce) == 0
-        && castSys.CountAliveByRole(Edgerunners2078CastRole.MaelstromGuard) == 0
-        && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Royce)
-        && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.MaelstromGuard) {
+      if castSys.IsRoleCleared(Edgerunners2078CastRole.Royce) && castSys.IsRoleCleared(Edgerunners2078CastRole.MaelstromGuard) {
         this.m_allFoodsFighting = false;
         this.CompleteAllFoodsGrab(stateSys, fbSys);
       }
@@ -897,10 +882,9 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func OnAllFoodsMemberDamagedOrKilled() -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
       return;
     }
@@ -913,10 +897,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       castSys.FlipRoleHostile(Edgerunners2078CastRole.Royce);
       castSys.FlipRoleHostile(Edgerunners2078CastRole.MaelstromGuard);
     }
-    if castSys.CountAliveByRole(Edgerunners2078CastRole.Royce) == 0
-      && castSys.CountAliveByRole(Edgerunners2078CastRole.MaelstromGuard) == 0
-      && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Royce)
-      && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.MaelstromGuard) {
+    if castSys.IsRoleCleared(Edgerunners2078CastRole.Royce) && castSys.IsRoleCleared(Edgerunners2078CastRole.MaelstromGuard) {
       this.m_allFoodsFighting = false;
       this.CompleteAllFoodsGrab(stateSys, fbSys);
     }
@@ -932,18 +913,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     castSys.SpawnMemberAt(Edgerunners2078CastRole.MilitechEscort, Edgerunners2078Config.RecordMilitechEscort(), e2, 180.0, false, true);
     fbSys.SendContactSms("edgerunners2078_meredith", "conv_meredith_step2", "msg_meredith_meet");
     fbSys.ActivateQuestObjective("04b_optional_meredith", "pin_optional_meredith", false);
-    this.OpenMeredithDialogHub(fbSys);
-  }
-
-  private func OpenMeredithDialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_Meredith_Title", "Meredith Stout");
-    let cAsk: ListChoiceData;
-    cAsk.inputActionName = n"None";
-    cAsk.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_Meredith_Ask", "[Ask about the lost convoy]");
-    ChoiceTypeWrapper.SetType(cAsk.type, gameinteractionsChoiceType.QuestImportant);
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cAsk);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubMeredith(), title, choices, 0);
+    this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubMeredith(), n"Edgerunners2078_Dlg_Meredith_Title", "Meredith Stout", n"Edgerunners2078_Dlg_Meredith_Ask", "[Ask about the lost convoy]");
   }
 
   private func TriggerMeredithAmbush(stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
@@ -963,35 +933,10 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     fbSys.SendContactSms("edgerunners2078_judy", "conv_judy_step2", "msg_judy_warn");
     fbSys.ActivateQuestObjective("04c_optional_judy", "pin_optional_judy", false);
     fbSys.PlayVoiceLine("Judy", "judy_001", n"Edgerunners2078_Sub_Judy_Warn", "Get out of my apartment, V. Now. I'm not helping you do Konpeki again.", 5.0);
-    this.OpenJudyDialogHub(fbSys);
+    this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubJudy(), n"Edgerunners2078_Dlg_Judy_Title", "Judy Alvarez", n"Edgerunners2078_Dlg_Judy_Leave", "[Leave peacefully] Sorry to bother you, Judy.", n"Edgerunners2078_Dlg_Judy_Refuse", "[Refuse to leave] I need Konpeki intel, Judy.");
   }
 
-  private func OpenJudyDialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_Judy_Title", "Judy Alvarez");
-    let cLeave: ListChoiceData;
-    cLeave.inputActionName = n"None";
-    cLeave.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_Judy_Leave", "[Leave peacefully] Sorry to bother you, Judy.");
-    ChoiceTypeWrapper.SetType(cLeave.type, gameinteractionsChoiceType.QuestImportant);
-
-    let cRefuse: ListChoiceData;
-    cRefuse.inputActionName = n"None";
-    cRefuse.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_Judy_Refuse", "[Refuse to leave] I need Konpeki intel, Judy.");
-    ChoiceTypeWrapper.SetType(cRefuse.type, gameinteractionsChoiceType.QuestImportant);
-
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cLeave);
-    ArrayPush(choices, cRefuse);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubJudy(), title, choices, 0);
-  }
-
-  private func ResolveJudyChoice(choiceIndex: Int32) -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
-    if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
-      return;
-    }
+  private func ResolveJudyChoice(choiceIndex: Int32, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubJudy());
     if choiceIndex == 0 {
       stateSys.SetJudyWarned(1);
@@ -1015,9 +960,8 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func OnJudyDeath() -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if !IsDefined(stateSys) || !IsDefined(fbSys) {
       return;
     }
@@ -1039,90 +983,13 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     stateSys.StartWaitClock(2, Edgerunners2078Config.WaitDurationSeconds());
     fbSys.CompleteQuestObjective("04_step2_prep_handoff", "pin_step2_prep_handoff");
     fbSys.ActivateQuestObjective("06_lucy_wait2", "pin_lucy_wait2", true);
-    fbSys.SendLucyWait2Sms(true);
-    this.OpenIgnoreWait2DialogHub(fbSys);
-  }
-
-  private func OpenIgnoreWait2DialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_IgnoreWait2_Title", "Konpeki Plaza Approach");
-    let cPush: ListChoiceData;
-    cPush.inputActionName = n"None";
-    cPush.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_IgnoreWait2_Push", "[Ignore Lucy] Head straight into Konpeki Plaza.");
-    ChoiceTypeWrapper.SetType(cPush.type, gameinteractionsChoiceType.QuestImportant);
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cPush);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubIgnoreWait2(), title, choices, 0);
-  }
-
-  private func SpawnLucyWait2Confrontation(player: ref<PlayerPuppet>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    this.m_lucyWait2ConfrontationSpawned = true;
-    this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubIgnoreWait2());
-    let pPos: Vector4 = player.GetWorldPosition();
-    let fwd: Vector4 = player.GetWorldForward();
-    let lucyPos: Vector4;
-    lucyPos.X = pPos.X + fwd.X * 4.0;
-    lucyPos.Y = pPos.Y + fwd.Y * 4.0;
-    lucyPos.Z = pPos.Z;
-    lucyPos.W = 1.0;
-
-    castSys.SpawnMemberAt(Edgerunners2078CastRole.Lucy, Edgerunners2078Config.RecordLucy(), lucyPos, player.GetWorldYaw() + 180.0, false, true);
-    fbSys.PlayVoiceLine("Lucy", "lucy_004", n"Edgerunners2078_Sub_LucyWait2_Arrive", "You actually came to Konpeki?! Are you trying to get everyone killed?! Call it off right now!", 5.0);
-    this.OpenLucyWait2DialogHub(fbSys);
-  }
-
-  private func OpenLucyWait2DialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_LucyWait2_Title", "Lucy (Pre-Konpeki)");
-    let cAccept: ListChoiceData;
-    cAccept.inputActionName = n"None";
-    cAccept.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_LucyWait2_Accept", "[Back down] Call off Konpeki 2.0.");
-    ChoiceTypeWrapper.SetType(cAccept.type, gameinteractionsChoiceType.QuestImportant);
-
-    let cRefuse: ListChoiceData;
-    cRefuse.inputActionName = n"None";
-    cRefuse.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_LucyWait2_Refuse", "[Refuse] Push into Konpeki anyway.");
-    ChoiceTypeWrapper.SetType(cRefuse.type, gameinteractionsChoiceType.QuestImportant);
-
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cAccept);
-    ArrayPush(choices, cRefuse);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubLucyWait2(), title, choices, 0);
-  }
-
-  private func ResolveLucyWait2Choice(choiceIndex: Int32) -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
-    if !IsDefined(stateSys) || !IsDefined(fbSys) {
-      return;
-    }
-    this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubLucyWait2());
-    if IsDefined(castSys) {
-      castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Lucy);
-    }
-    stateSys.ClearWaitClock();
-    stateSys.SetHeistCalledOff(2);
-    stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.HeistCalledOffEnd));
-
-    fbSys.CompleteQuestObjective("06_lucy_wait2", "pin_lucy_wait2");
-    fbSys.ActivateQuestObjective("05_heist_called_off", "pin_heist_called_off", false);
-    fbSys.CompleteQuestObjective("05_heist_called_off", "pin_heist_called_off");
-    fbSys.CompleteQuestLine();
-
-    if choiceIndex == 0 {
-      fbSys.SendLucySms("msg_lucy_wait2_called_off", false);
-      fbSys.PlayVoiceLine("Lucy", "lucy_005", n"Edgerunners2078_Sub_LucyWait2_Accept", "Good. Go home before Arasaka buries you.", 5.0);
-      fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_HeistCalledOff", "KONPEKI 2.0 CALLED OFF", 4.0, SimpleMessageType.Neutral, true);
-    } else {
-      fbSys.PlayVoiceLine("Lucy", "lucy_006", n"Edgerunners2078_Sub_LucyWait2_Refuse", "I warned you twice, V. Shutting you down.", 3.0);
-      fbSys.StartSystemCollapseKnockoutEffects();
-    }
+    fbSys.SendLucySmsWithChoiceGroup("msg_lucy_wait2", "ch_lucy_wait2", "choice_lucy_wait2_wait", "choice_lucy_wait2_ignore");
+    this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubIgnoreWait2(), n"Edgerunners2078_Dlg_IgnoreWait2_Title", "Konpeki Plaza Approach", n"Edgerunners2078_Dlg_IgnoreWait2_Push", "[Ignore Lucy] Head straight into Konpeki Plaza.");
   }
 
   public func TriggerIgnoreLucyWait2() -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if !IsDefined(stateSys) || !IsDefined(fbSys) {
       return;
     }
@@ -1162,17 +1029,6 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     castSys.TryForceOpenDoorByNodeRef(gi, "#konpeki_gate");
   }
 
-  private func OpenKonpekiEnterDialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_KonpekiEnter_Title", "Konpeki Plaza Entrance");
-    let cGo: ListChoiceData;
-    cGo.inputActionName = n"None";
-    cGo.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_KonpekiEnter_Go", "[Enter Konpeki Plaza] Start the infiltration.");
-    ChoiceTypeWrapper.SetType(cGo.type, gameinteractionsChoiceType.QuestImportant);
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cGo);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubKonpekiEnter(), title, choices, 0);
-  }
-
   private func EnterKonpekiLobby(stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     this.ClearScrollableDialogHub(0);
     castSys.DespawnAllActiveCast();
@@ -1182,7 +1038,6 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     stateSys.SetKonpekiAlarm(true);
     stateSys.SetFlatheadFried(branch == 2);
     stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.KonpekiLobby));
-    this.m_konpekiLobbySpawned = true;
 
     this.TryOpenKonpekiLobbyDoors(castSys);
 
@@ -1224,24 +1079,12 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     }
   }
 
-  private func OpenKonpekiLobbyLiftDialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_LobbyLift_Title", "Konpeki Lobby Lift");
-    let cGo: ListChoiceData;
-    cGo.inputActionName = n"None";
-    cGo.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_LobbyLift_Go", "[Override Lift] Head up to Yorinobu's Penthouse (Z=308).");
-    ChoiceTypeWrapper.SetType(cGo.type, gameinteractionsChoiceType.QuestImportant);
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cGo);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubKonpekiLobbyLift(), title, choices, 0);
-  }
-
   private func EnterKonpekiPenthouse(stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     this.ClearScrollableDialogHub(0);
     // PSS ~65m despawn envelope: despawn ALL lobby cast BEFORE lifting up to Z=308.0
     castSys.DespawnAllActiveCast();
 
     stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.KonpekiPenthouse));
-    this.m_konpekiPenthouseSpawned = true;
 
     let liftTop: Vector4 = Edgerunners2078Config.KonpekiPenthouseLiftPosition();
     castSys.TeleportToIndoorSafe(liftTop.X, liftTop.Y, liftTop.Z, 135.0);
@@ -1266,22 +1109,11 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 
     fbSys.CompleteQuestObjective("08_konpeki_lobby", "pin_konpeki_lobby");
     fbSys.ActivateQuestObjective("09_konpeki_penthouse", "pin_konpeki_penthouse", true);
-    this.OpenKonpekiPenthouseDialogHub(stateSys, fbSys);
-  }
-
-  private func OpenKonpekiPenthouseDialogHub(stateSys: ref<Edgerunners2078StateSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_Penthouse_Title", "Yorinobu's Penthouse Safe");
-    let cAct: ListChoiceData;
-    cAct.inputActionName = n"None";
-    if stateSys.GetKonpekiBranch() == 2 {
-      cAct.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_Penthouse_Hide", "[Check Safe & Hide Behind Screen]");
+    if branch == 2 {
+      this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiPenthouse(), n"Edgerunners2078_Dlg_Penthouse_Title", "Yorinobu's Penthouse Safe", n"Edgerunners2078_Dlg_Penthouse_Hide", "[Check Safe & Hide Behind Screen]");
     } else {
-      cAct.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_Penthouse_Inspect", "[Check Safe & Inspect Body]");
+      this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiPenthouse(), n"Edgerunners2078_Dlg_Penthouse_Title", "Yorinobu's Penthouse Safe", n"Edgerunners2078_Dlg_Penthouse_Inspect", "[Check Safe & Inspect Body]");
     }
-    ChoiceTypeWrapper.SetType(cAct.type, gameinteractionsChoiceType.QuestImportant);
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cAct);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubKonpekiPenthouse(), title, choices, 0);
   }
 
   private func TriggerKonpekiPenthouseSetpiece(stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
@@ -1313,7 +1145,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       stateSys.SetNetrunnerBailed(true);
       fbSys.PlayVoiceLine("Rebecca", "rebecca_012", n"Edgerunners2078_Sub_Penthouse_AlreadyDead", "Safe's bone dry and Hanako's already flatlined! Whole tower's locking down!", 4.5);
       fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_NetrunnerBailed", "NETRUNNER BAILED - HARD ESCAPE", 4.0, SimpleMessageType.Negative, true);
-      this.OpenKonpekiEscapeLiftDialogHub(fbSys);
+      this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiEscapeLift(), n"Edgerunners2078_Dlg_EscapeLift_Title", "Penthouse Escape Lift", n"Edgerunners2078_Dlg_EscapeLift_Go", "[Take Lift Down to Lobby] Hard escape!");
     }
   }
 
@@ -1322,11 +1154,10 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       return;
     }
     this.m_penthouseBeatDelayID = GetInvalidDelayID();
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
-    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
+    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(this.GetGameInstance());
     if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
       return;
     }
@@ -1354,18 +1185,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     stateSys.SetNetrunnerBailed(true);
     fbSys.PlayVoiceLine("Netrunner", "netrunner_001", n"Edgerunners2078_Sub_Netrunner_Bailed", "Code Red! Arasaka ICE is burning my deck -- I'm jacking out! You're on your own!", 5.0);
     fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_NetrunnerBailed", "NETRUNNER BAILED - HARD ESCAPE", 4.0, SimpleMessageType.Negative, true);
-    this.OpenKonpekiEscapeLiftDialogHub(fbSys);
-  }
-
-  private func OpenKonpekiEscapeLiftDialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_EscapeLift_Title", "Penthouse Escape Lift");
-    let cGo: ListChoiceData;
-    cGo.inputActionName = n"None";
-    cGo.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_EscapeLift_Go", "[Take Lift Down to Lobby] Hard escape!");
-    ChoiceTypeWrapper.SetType(cGo.type, gameinteractionsChoiceType.QuestImportant);
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cGo);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubKonpekiEscapeLift(), title, choices, 0);
+    this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiEscapeLift(), n"Edgerunners2078_Dlg_EscapeLift_Title", "Penthouse Escape Lift", n"Edgerunners2078_Dlg_EscapeLift_Go", "[Take Lift Down to Lobby] Hard escape!");
   }
 
   private func StartKonpekiHardEscape(stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
@@ -1374,7 +1194,6 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     castSys.DespawnAllActiveCast();
 
     stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.KonpekiEscape));
-    this.m_konpekiEscapeSpawned = true;
     this.TryOpenKonpekiLobbyDoors(castSys);
 
     let escPos: Vector4 = Edgerunners2078Config.KonpekiEscapeLobbyPosition();
@@ -1396,17 +1215,6 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 
     fbSys.CompleteQuestObjective("09_konpeki_penthouse", "pin_konpeki_penthouse");
     fbSys.ActivateQuestObjective("10_konpeki_escape", "pin_konpeki_escape", true);
-  }
-
-  private func OpenKonpekiEscapeExitDialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_EscapeExit_Title", "Konpeki Lobby Exit");
-    let cGo: ListChoiceData;
-    cGo.inputActionName = n"None";
-    cGo.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_EscapeExit_Go", "[Breach Exit to Waterfront] Escape Konpeki Plaza.");
-    ChoiceTypeWrapper.SetType(cGo.type, gameinteractionsChoiceType.QuestImportant);
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cGo);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubKonpekiEscapeExit(), title, choices, 0);
   }
 
   private func CompleteKonpekiEscape(stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
@@ -1455,35 +1263,10 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     fbSys.CompleteQuestObjective("11_notell_ready", "pin_notell_ready");
     fbSys.ActivateQuestObjective("12_notell_motel", "pin_notell_motel", true);
     fbSys.PlayVoiceLine("Rebecca", "rebecca_014", n"Edgerunners2078_Sub_Motel_RebeccaFuming", "Zero loot! Zero payout! We nearly got flatlined at Konpeki for NOTHING, V!", 5.0);
-    this.OpenMotelRebeccaDialogHub(fbSys);
+    this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubMotelRebecca(), n"Edgerunners2078_Dlg_MotelRebecca_Title", "Rebecca (Room 204)", n"Edgerunners2078_Dlg_MotelRebecca_Tease", "[Tease Rebecca] At least we didn't end up like David's last mission.", n"Edgerunners2078_Dlg_MotelRebecca_Quiet", "[Let her vent] Stay quiet and catch your breath.");
   }
 
-  private func OpenMotelRebeccaDialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_MotelRebecca_Title", "Rebecca (Room 204)");
-    let cTease: ListChoiceData;
-    cTease.inputActionName = n"None";
-    cTease.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_MotelRebecca_Tease", "[Tease Rebecca] At least we didn't end up like David's last mission.");
-    ChoiceTypeWrapper.SetType(cTease.type, gameinteractionsChoiceType.QuestImportant);
-
-    let cQuiet: ListChoiceData;
-    cQuiet.inputActionName = n"None";
-    cQuiet.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_MotelRebecca_Quiet", "[Let her vent] Stay quiet and catch your breath.");
-    ChoiceTypeWrapper.SetType(cQuiet.type, gameinteractionsChoiceType.QuestImportant);
-
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cTease);
-    ArrayPush(choices, cQuiet);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubMotelRebecca(), title, choices, 0);
-  }
-
-  private func ResolveMotelRebeccaChoice(choiceIndex: Int32) -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
-    if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
-      return;
-    }
+  private func ResolveMotelRebeccaChoice(choiceIndex: Int32, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubMotelRebecca());
     if choiceIndex == 0 {
       stateSys.SetRebeccaTeased(true);
@@ -1496,9 +1279,8 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func OnRebeccaMotelDeath() -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if !IsDefined(stateSys) || !IsDefined(fbSys) {
       return;
     }
@@ -1518,42 +1300,17 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     stateSys.SetTakemuraKnocked(true);
     fbSys.SendLucySms("msg_lucy_motel_deadmeat", false);
     fbSys.PlayVoiceLine("Takemura", "takemura_001", n"Edgerunners2078_Sub_Motel_TakemuraKnock", "V! Open this door immediately! Arasaka knows you were in that penthouse!", 5.0);
-    this.OpenMotelDoorDialogHub(fbSys);
+    this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubMotelDoor(), n"Edgerunners2078_Dlg_MotelDoor_Title", "Room 204 Door (Takemura)", n"Edgerunners2078_Dlg_MotelDoor_Open", "[Open the door for Takemura]", n"Edgerunners2078_Dlg_MotelDoor_Brace", "[Don't open] Brace for breach!");
   }
 
-  private func OpenMotelDoorDialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_MotelDoor_Title", "Room 204 Door (Takemura)");
-    let cOpen: ListChoiceData;
-    cOpen.inputActionName = n"None";
-    cOpen.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_MotelDoor_Open", "[Open the door for Takemura]");
-    ChoiceTypeWrapper.SetType(cOpen.type, gameinteractionsChoiceType.QuestImportant);
-
-    let cBrace: ListChoiceData;
-    cBrace.inputActionName = n"None";
-    cBrace.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_MotelDoor_Brace", "[Don't open] Brace for breach!");
-    ChoiceTypeWrapper.SetType(cBrace.type, gameinteractionsChoiceType.QuestImportant);
-
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cOpen);
-    ArrayPush(choices, cBrace);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubMotelDoor(), title, choices, 0);
-  }
-
-  private func ResolveMotelDoorChoice(choiceIndex: Int32) -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
-    if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
-      return;
-    }
+  private func ResolveMotelDoorChoice(choiceIndex: Int32, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubMotelDoor());
     if choiceIndex == 0 {
       fbSys.TriggerInstantFlatline(1, false);
       return;
     }
     // Don't open -> door breaches anyway -> Takemura boss fight
-    castSys.TryForceOpenDoorByNodeRef(gi, Edgerunners2078Config.NoTellDoorNodeRef());
+    castSys.TryForceOpenDoorByNodeRef(this.GetGameInstance(), Edgerunners2078Config.NoTellDoorNodeRef());
     let breachPos: Vector4 = Edgerunners2078Config.NoTellTakemuraBreachPosition();
     castSys.SpawnMemberAt(Edgerunners2078CastRole.Takemura, Edgerunners2078Config.RecordTakemura(), breachPos, -140.3, true, false);
     this.m_takemuraFighting = true;
@@ -1565,10 +1322,9 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       return;
     }
     this.m_takemuraFighting = false;
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
       return;
     }
@@ -1614,35 +1370,10 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     stateSys.SetMysteriousStrangerRevoked(true);
     fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_MysteriousStrangerRevoked", "MYSTERIOUS STRANGER PERK REVOKED", 4.5, SimpleMessageType.Negative, true);
     fbSys.PlayVoiceLine("Kiwi", "kiwi_001", n"Edgerunners2078_Sub_Kiwi_Verdict", "This message is from Lucy, though it goes for me as well. You are the most unprincipled, unrestrained merc I have ever met.", 5.5);
-    this.OpenKiwiFinalDialogHub(fbSys);
+    this.OpenTwoChoiceHub(fbSys, Edgerunners2078Config.DialogHubKiwiFinal(), n"Edgerunners2078_Dlg_KiwiFinal_Title", "Kiwi (Final Verdict)", n"Edgerunners2078_Dlg_KiwiFinal_Leave", "[Let Kiwi leave] Say nothing and walk away.", n"Edgerunners2078_Dlg_KiwiFinal_Attack", "[Attack Kiwi] Draw on her.");
   }
 
-  private func OpenKiwiFinalDialogHub(fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    let title: String = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_KiwiFinal_Title", "Kiwi (Final Verdict)");
-    let cLeave: ListChoiceData;
-    cLeave.inputActionName = n"None";
-    cLeave.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_KiwiFinal_Leave", "[Let Kiwi leave] Say nothing and walk away.");
-    ChoiceTypeWrapper.SetType(cLeave.type, gameinteractionsChoiceType.QuestImportant);
-
-    let cAttack: ListChoiceData;
-    cAttack.inputActionName = n"None";
-    cAttack.localizedName = fbSys.ResolveLoc(n"Edgerunners2078_Dlg_KiwiFinal_Attack", "[Attack Kiwi] Draw on her.");
-    ChoiceTypeWrapper.SetType(cAttack.type, gameinteractionsChoiceType.QuestImportant);
-
-    let choices: array<ListChoiceData>;
-    ArrayPush(choices, cLeave);
-    ArrayPush(choices, cAttack);
-    this.ShowScrollableDialogHub(Edgerunners2078Config.DialogHubKiwiFinal(), title, choices, 0);
-  }
-
-  private func ResolveKiwiFinalChoice(choiceIndex: Int32) -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
-    if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
-      return;
-    }
+  private func ResolveKiwiFinalChoice(choiceIndex: Int32, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubKiwiFinal());
     if choiceIndex == 1 {
       this.OnKiwiAttackedOrKilled();
@@ -1660,72 +1391,11 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func OnKiwiAttackedOrKilled() -> Void {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if IsDefined(stateSys) && IsDefined(fbSys) && stateSys.GetStageInt() == EnumInt(Edgerunners2078Stage.FinalMeetKiwi) {
       fbSys.TriggerInstantFlatline(3, true);
     }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Scoped Safe-Zone Firearm Unlock Static Helpers (Judy's Apartment Beat Only)
-  // ---------------------------------------------------------------------------
-
-  public static func IsPlayerInSafeZoneBypassAreaCached(gi: GameInstance, owner: ref<GameObject>) -> Bool {
-    let player: ref<PlayerPuppet> = owner as PlayerPuppet;
-    if !IsDefined(player) {
-      return false;
-    }
-    let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(gi);
-    return IsDefined(encSys) && encSys.IsSafeZoneBypassActive();
-  }
-
-  public static func IsModWeaponLockoutActive(gi: GameInstance) -> Bool {
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    if IsDefined(stateSys) && stateSys.IsKnockoutPending() {
-      return true;
-    }
-    return false;
-  }
-
-  public static func ClearSafeZoneRestrictions(gi: GameInstance, player: ref<GameObject>) -> Void {
-    if !IsDefined(player) {
-      return;
-    }
-    if StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.Braindance")
-      || StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.CyberspacePresence") {
-      return;
-    }
-    StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.NoCombat", 999u);
-    StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.NoWeapons", 999u);
-    StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.Tier2Locomotion", 999u);
-    StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.Tier2LocomotionSlow", 999u);
-    StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.Tier2LocomotionFast", 999u);
-
-    let pEmpty: ref<PSMPostponedParameterBool> = new PSMPostponedParameterBool();
-    pEmpty.id = n"ForceEmptyHandsByZone";
-    pEmpty.value = false;
-    pEmpty.aspect = gamestateMachineParameterAspect.Permanent;
-    player.QueueEvent(pEmpty);
-
-    let pSafeZone: ref<PSMPostponedParameterBool> = new PSMPostponedParameterBool();
-    pSafeZone.id = n"ForceSafeStateByZone";
-    pSafeZone.value = false;
-    pSafeZone.aspect = gamestateMachineParameterAspect.Permanent;
-    player.QueueEvent(pSafeZone);
-
-    let pSafe: ref<PSMPostponedParameterBool> = new PSMPostponedParameterBool();
-    pSafe.id = n"ForceSafeState";
-    pSafe.value = false;
-    pSafe.aspect = gamestateMachineParameterAspect.Permanent;
-    player.QueueEvent(pSafe);
-
-    let pPub: ref<PSMPostponedParameterBool> = new PSMPostponedParameterBool();
-    pPub.id = n"InPublicZone";
-    pPub.value = true;
-    pPub.aspect = gamestateMachineParameterAspect.Permanent;
-    player.QueueEvent(pPub);
   }
 
   // ---------------------------------------------------------------------------
@@ -1733,9 +1403,8 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   // ---------------------------------------------------------------------------
 
   public func GetDiagnosticSummary() -> String {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
     if !IsDefined(stateSys) || !IsDefined(castSys) {
       return "systems_unavailable";
     }
@@ -1760,7 +1429,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func IsGroundSnapActive() -> Bool {
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(this.GetGameInstance());
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
     if IsDefined(castSys) {
       return castSys.IsTeleportSettling();
     }
@@ -1786,7 +1455,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func DebugExpireActiveWaitClock() -> Bool {
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(this.GetGameInstance());
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
     if !IsDefined(stateSys) || stateSys.GetWaitActive() <= 0 {
       return false;
     }
@@ -1803,11 +1472,10 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func DebugTriggerStep2Beat(beatId: Int32) -> Bool {
-    let gi: GameInstance = this.GetGameInstance();
     let player: ref<PlayerPuppet> = this.GetLocalPlayer();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if !IsDefined(player) || !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
       return false;
     }
@@ -1835,19 +1503,10 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     return false;
   }
 
-  public func GetKonpekiBranchInt() -> Int32 {
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(this.GetGameInstance());
-    if IsDefined(stateSys) {
-      return stateSys.GetKonpekiBranch();
-    }
-    return 0;
-  }
-
   public func DebugTriggerStep3Beat(beatId: Int32) -> Bool {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
       return false;
     }
@@ -1875,10 +1534,9 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func DebugTriggerStep4Beat(beatId: Int32) -> Bool {
-    let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
       return false;
     }
@@ -1915,30 +1573,30 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   private func DispatchDialogChoice(hubId: Int32, choiceIdx: Int32) -> Bool {
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
+    if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
+      return false;
+    }
     if hubId == Edgerunners2078Config.DialogHubLucyWait1() {
-      this.ResolveLucyWait1Choice(choiceIdx);
+      this.ResolveLucyWaitChoice(1, choiceIdx, stateSys, castSys, fbSys);
       return true;
     }
     if hubId == Edgerunners2078Config.DialogHubAllFoods() {
-      this.ResolveAllFoodsChoice(choiceIdx);
+      this.ResolveAllFoodsChoice(choiceIdx, stateSys, castSys, fbSys);
       return true;
     }
     if hubId == Edgerunners2078Config.DialogHubMeredith() {
-      let gi: GameInstance = this.GetGameInstance();
-      let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-      let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-      let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
-      if IsDefined(stateSys) && IsDefined(castSys) && IsDefined(fbSys) {
-        this.TriggerMeredithAmbush(stateSys, castSys, fbSys);
-      }
+      this.TriggerMeredithAmbush(stateSys, castSys, fbSys);
       return true;
     }
     if hubId == Edgerunners2078Config.DialogHubJudy() {
-      this.ResolveJudyChoice(choiceIdx);
+      this.ResolveJudyChoice(choiceIdx, stateSys, castSys, fbSys);
       return true;
     }
     if hubId == Edgerunners2078Config.DialogHubLucyWait2() {
-      this.ResolveLucyWait2Choice(choiceIdx);
+      this.ResolveLucyWaitChoice(2, choiceIdx, stateSys, castSys, fbSys);
       return true;
     }
     if hubId == Edgerunners2078Config.DialogHubIgnoreWait2() {
@@ -1946,70 +1604,35 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       return true;
     }
     if hubId == Edgerunners2078Config.DialogHubKonpekiEnter() {
-      let gi1: GameInstance = this.GetGameInstance();
-      let st1: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi1);
-      let cs1: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi1);
-      let fb1: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi1);
-      if IsDefined(st1) && IsDefined(cs1) && IsDefined(fb1) {
-        this.EnterKonpekiLobby(st1, cs1, fb1);
-        return true;
-      }
-      return false;
+      this.EnterKonpekiLobby(stateSys, castSys, fbSys);
+      return true;
     }
     if hubId == Edgerunners2078Config.DialogHubKonpekiLobbyLift() {
-      let gi2: GameInstance = this.GetGameInstance();
-      let st2: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi2);
-      let cs2: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi2);
-      let fb2: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi2);
-      if IsDefined(st2) && IsDefined(cs2) && IsDefined(fb2) {
-        this.EnterKonpekiPenthouse(st2, cs2, fb2);
-        return true;
-      }
-      return false;
+      this.EnterKonpekiPenthouse(stateSys, castSys, fbSys);
+      return true;
     }
     if hubId == Edgerunners2078Config.DialogHubKonpekiPenthouse() {
-      let gi3: GameInstance = this.GetGameInstance();
-      let st3: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi3);
-      let cs3: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi3);
-      let fb3: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi3);
-      if IsDefined(st3) && IsDefined(cs3) && IsDefined(fb3) {
-        this.TriggerKonpekiPenthouseSetpiece(st3, cs3, fb3);
-        return true;
-      }
-      return false;
+      this.TriggerKonpekiPenthouseSetpiece(stateSys, castSys, fbSys);
+      return true;
     }
     if hubId == Edgerunners2078Config.DialogHubKonpekiEscapeLift() {
-      let gi4: GameInstance = this.GetGameInstance();
-      let st4: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi4);
-      let cs4: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi4);
-      let fb4: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi4);
-      if IsDefined(st4) && IsDefined(cs4) && IsDefined(fb4) {
-        this.StartKonpekiHardEscape(st4, cs4, fb4);
-        return true;
-      }
-      return false;
+      this.StartKonpekiHardEscape(stateSys, castSys, fbSys);
+      return true;
     }
     if hubId == Edgerunners2078Config.DialogHubKonpekiEscapeExit() {
-      let gi5: GameInstance = this.GetGameInstance();
-      let st5: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi5);
-      let cs5: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi5);
-      let fb5: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi5);
-      if IsDefined(st5) && IsDefined(cs5) && IsDefined(fb5) {
-        this.CompleteKonpekiEscape(st5, cs5, fb5);
-        return true;
-      }
-      return false;
+      this.CompleteKonpekiEscape(stateSys, castSys, fbSys);
+      return true;
     }
     if hubId == Edgerunners2078Config.DialogHubMotelRebecca() {
-      this.ResolveMotelRebeccaChoice(choiceIdx);
+      this.ResolveMotelRebeccaChoice(choiceIdx, stateSys, castSys, fbSys);
       return true;
     }
     if hubId == Edgerunners2078Config.DialogHubMotelDoor() {
-      this.ResolveMotelDoorChoice(choiceIdx);
+      this.ResolveMotelDoorChoice(choiceIdx, stateSys, castSys, fbSys);
       return true;
     }
     if hubId == Edgerunners2078Config.DialogHubKiwiFinal() {
-      this.ResolveKiwiFinalChoice(choiceIdx);
+      this.ResolveKiwiFinalChoice(choiceIdx, stateSys, castSys, fbSys);
       return true;
     }
     return false;
@@ -2188,253 +1811,4 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     }
     return false;
   }
-}
-
-// -----------------------------------------------------------------------------
-// Anti-Wipe DialogChoiceHubs Wraps & SMS Reply Hook
-// -----------------------------------------------------------------------------
-
-@wrapMethod(InteractionUIBase)
-protected cb func OnDialogsData(value: Variant) -> Bool {
-  let playerObj: ref<GameObject> = this.GetPlayerControlledObject();
-  if IsDefined(playerObj) {
-    let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(playerObj.GetGame());
-    if IsDefined(encSys) && encSys.HasActiveCustomDialogHub() {
-      let incoming: DialogChoiceHubs = FromVariant<DialogChoiceHubs>(value);
-      if ArraySize(incoming.choiceHubs) == 0 {
-        let customHubs: DialogChoiceHubs = encSys.GetActiveCustomDialogHubs();
-        value = ToVariant(customHubs);
-      }
-    }
-  }
-  return wrappedMethod(value);
-}
-
-@wrapMethod(dialogWidgetGameController)
-protected cb func OnDialogsActivateHub(activeHubId: Int32) -> Bool {
-  if activeHubId <= 0 {
-    let playerObj: ref<GameObject> = this.GetPlayerControlledObject();
-    if IsDefined(playerObj) {
-      let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(playerObj.GetGame());
-      if IsDefined(encSys) && encSys.HasActiveCustomDialogHub() {
-        let customId: Int32 = encSys.GetActiveDialogHubID();
-        let hubCount: Int32 = ArraySize(this.m_data.choiceHubs);
-        if hubCount == 0 || (hubCount == 1 && this.m_data.choiceHubs[0].id == customId) {
-          activeHubId = customId;
-        }
-      }
-    }
-  }
-  return wrappedMethod(activeHubId);
-}
-
-@wrapMethod(dialogWidgetGameController)
-protected cb func OnDialogsSelectIndex(index: Int32) -> Bool {
-  if index < 0 {
-    let playerObj: ref<GameObject> = this.GetPlayerControlledObject();
-    if IsDefined(playerObj) {
-      let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(playerObj.GetGame());
-      if IsDefined(encSys) && encSys.HasActiveCustomDialogHub() {
-        let customId: Int32 = encSys.GetActiveDialogHubID();
-        let hubCount: Int32 = ArraySize(this.m_data.choiceHubs);
-        if hubCount == 0 || (hubCount == 1 && this.m_data.choiceHubs[0].id == customId) {
-          index = encSys.GetActiveDialogSelectedIndex();
-        }
-      }
-    }
-  }
-  return wrappedMethod(index);
-}
-
-@wrapMethod(MessengerDialogViewController)
-private func ActivateReply(target: ref<ListItemController>) -> Void {
-  let replyId: String = "";
-  if IsDefined(target) {
-    let data: ref<JournalEntryListItemData> = target.GetData() as JournalEntryListItemData;
-    if IsDefined(data) && IsDefined(data.m_entry) {
-      replyId = data.m_entry.GetId();
-    }
-  }
-  wrappedMethod(target);
-  if Equals(replyId, "choice_lucy_ignore") || Equals(replyId, "choice_lucy_wait") || Equals(replyId, "choice_lucy_wait2_ignore") || Equals(replyId, "choice_lucy_wait2_wait") {
-    let playerObj: ref<GameObject> = this.m_playerObject;
-    if IsDefined(playerObj) {
-      let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(playerObj.GetGame());
-      if IsDefined(encSys) {
-        encSys.OnLucySmsReplySelected(replyId);
-      }
-    }
-  }
-}
-
-// -----------------------------------------------------------------------------
-// Scoped Safe-Zone Firearm Unlock Wraps (Judy's Apartment Step 2 Beat Only)
-// Strictly excludes Braindance, CyberspacePresence, Berserk, VehicleScene.
-// -----------------------------------------------------------------------------
-
-@wrapMethod(PlayerPuppet)
-public func OnZoneFactChanged(val: Int32) -> Void {
-  let gi: GameInstance = this.GetGame();
-  if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, this)
-    && Equals(this.GetCurrentZoneType(val), gameCityAreaType.SafeZone) {
-    this.OnExitSafeZone();
-    this.OnEnterPublicZone();
-    Edgerunners2078EncounterSystem.ClearSafeZoneRestrictions(gi, this);
-    return;
-  }
-  wrappedMethod(val);
-}
-
-@wrapMethod(PlayerPuppet)
-private func OnEnterSafeZone() -> Void {
-  let gi: GameInstance = this.GetGame();
-  if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, this) {
-    this.OnExitSafeZone();
-    this.OnEnterPublicZone();
-    Edgerunners2078EncounterSystem.ClearSafeZoneRestrictions(gi, this);
-    return;
-  }
-  wrappedMethod();
-}
-
-@wrapMethod(PlayerPuppet)
-protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Bool {
-  let result: Bool = wrappedMethod(evt);
-  if IsDefined(evt) && IsDefined(evt.staticData)
-    && Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(this.GetGame(), this) {
-    let rec: ref<StatusEffect_Record> = evt.staticData;
-    let effID: TweakDBID = rec.GetID();
-    let isExact: Bool = effID == t"GameplayRestriction.NoCombat" || effID == t"GameplayRestriction.NoWeapons";
-    let isTaggedBlock: Bool = rec.GameplayTagsContains(n"GameplayRestriction")
-      && (rec.GameplayTagsContains(n"NoWeapons") || rec.GameplayTagsContains(n"NoCombat"));
-    if (isExact || isTaggedBlock)
-      && effID != t"BaseStatusEffect.Braindance"
-      && effID != t"BaseStatusEffect.CyberspacePresence"
-      && !rec.GameplayTagsContains(n"Berserk")
-      && !rec.GameplayTagsContains(n"VehicleScene") {
-      StatusEffectHelper.RemoveStatusEffect(this, effID, 999u);
-    }
-  }
-  return result;
-}
-
-@wrapMethod(EquipmentSystemPlayerData)
-public func CheckWeaponAgainstGameplayRestrictions(weaponItem: ItemID, opt suppressDriverWarnings: Bool, opt isLeftWeapon: Bool) -> Bool {
-  let canBypass: Bool = false;
-  if IsDefined(this.m_owner) {
-    let gi: GameInstance = this.m_owner.GetGame();
-    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, this.m_owner) {
-      canBypass = true;
-      if StatusEffectSystem.ObjectHasStatusEffect(this.m_owner, t"GameplayRestriction.NoCombat")
-        || StatusEffectSystem.ObjectHasStatusEffect(this.m_owner, t"GameplayRestriction.NoWeapons") {
-        Edgerunners2078EncounterSystem.ClearSafeZoneRestrictions(gi, this.m_owner);
-      }
-    }
-  }
-  let allowed: Bool = wrappedMethod(weaponItem, suppressDriverWarnings, isLeftWeapon);
-  if !allowed && canBypass && !isLeftWeapon {
-    return true;
-  }
-  return allowed;
-}
-
-@wrapMethod(UpperBodyEventsTransition)
-protected func QueueActionBlocked(scriptInterface: ref<StateGameScriptInterface>) -> Void {
-  if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
-    let owner: ref<GameObject> = scriptInterface.executionOwner;
-    let gi: GameInstance = owner.GetGame();
-    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, owner) {
-      if StatusEffectSystem.ObjectHasStatusEffect(owner, t"GameplayRestriction.NoCombat")
-        || StatusEffectSystem.ObjectHasStatusEffect(owner, t"GameplayRestriction.NoWeapons") {
-        Edgerunners2078EncounterSystem.ClearSafeZoneRestrictions(gi, owner);
-      }
-      return;
-    }
-  }
-  wrappedMethod(scriptInterface);
-}
-
-@wrapMethod(DefaultTransition)
-protected const func IsNoCombatActionsForced(const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
-    let owner: ref<GameObject> = scriptInterface.executionOwner;
-    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(owner.GetGame(), owner) {
-      return false;
-    }
-  }
-  return wrappedMethod(scriptInterface);
-}
-
-@wrapMethod(WeaponReadyListenerTransition)
-protected func UpdateWeaponReadyListenerReturnValue() -> Void {
-  wrappedMethod();
-  if !this.m_beingCreated && !this.m_weaponReadyListenerReturnValue && IsDefined(this.m_executionOwner) {
-    let hasNonSafeBlocker: Bool = (this.m_isVaulting && !this.m_canWeaponShootWhileVaulting)
-      || (this.m_isDodging && !this.m_canShootWhileDodging)
-      || this.m_hasStatusEffectVehicleScene
-      || this.m_hasStunnedStatusEffect
-      || this.m_isInTakedown
-      || this.m_isUsingCombatGadget
-      || this.m_hasJamStatusEffect
-      || (!this.m_canWeaponShootWhileSliding && this.m_isSliding);
-    if !hasNonSafeBlocker
-      && Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(this.m_executionOwner.GetGame(), this.m_executionOwner) {
-      this.m_weaponReadyListenerReturnValue = true;
-    }
-  }
-}
-
-@wrapMethod(DefaultTransition)
-protected const func IsInSafeSceneTier(const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
-    let owner: ref<GameObject> = scriptInterface.executionOwner;
-    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(owner.GetGame(), owner) {
-      return false;
-    }
-  }
-  return wrappedMethod(scriptInterface);
-}
-
-@wrapMethod(DefaultTransition)
-public const func IsEmptyHandsForced(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
-    let owner: ref<GameObject> = scriptInterface.executionOwner;
-    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(owner.GetGame(), owner) {
-      return false;
-    }
-  }
-  return wrappedMethod(stateContext, scriptInterface);
-}
-
-@wrapMethod(DefaultTransition)
-public const func IsSafeStateForced(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
-    let owner: ref<GameObject> = scriptInterface.executionOwner;
-    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(owner.GetGame(), owner) {
-      return false;
-    }
-  }
-  return wrappedMethod(stateContext, scriptInterface);
-}
-
-@wrapMethod(DefaultTransition)
-protected const func IsInSafeZone(const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
-    let owner: ref<GameObject> = scriptInterface.executionOwner;
-    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(owner.GetGame(), owner) {
-      return false;
-    }
-  }
-  return wrappedMethod(scriptInterface);
-}
-
-@wrapMethod(DefaultTransition)
-protected const func ShouldIgnoreWeaponSafe(const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
-    let owner: ref<GameObject> = scriptInterface.executionOwner;
-    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(owner.GetGame(), owner) {
-      return true;
-    }
-  }
-  return wrappedMethod(scriptInterface);
 }
