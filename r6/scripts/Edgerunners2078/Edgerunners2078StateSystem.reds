@@ -25,6 +25,16 @@ public abstract class Edgerunners2078Facts {
   public static func NetrunnerBailed() -> CName { return n"edgerunners2078_netrunner_bailed"; }
   public static func KonpekiEscaped() -> CName { return n"edgerunners2078_konpeki_escaped"; }
 
+  // Step 4 No-Tell Motel Fallout & Kiwi Finale State
+  public static func RebeccaTeased() -> CName { return n"edgerunners2078_rebecca_teased"; }
+  public static func RebeccaKilled() -> CName { return n"edgerunners2078_rebecca_killed"; }
+  public static func TakemuraKnocked() -> CName { return n"edgerunners2078_takemura_knocked"; }
+  public static func TakemuraDefeated() -> CName { return n"edgerunners2078_takemura_defeated"; }
+  public static func MotelWaitDone() -> CName { return n"edgerunners2078_motel_wait_done"; }
+  public static func MysteriousStrangerRevoked() -> CName { return n"edgerunners2078_mysterious_stranger_revoked"; }
+  public static func KiwiVerdictDone() -> CName { return n"edgerunners2078_kiwi_verdict_done"; }
+  public static func FlatlineReason() -> CName { return n"edgerunners2078_flatline_reason"; }
+
   // Overflow-Safe In-Game Clock
   public static func WaitActive() -> CName { return n"edgerunners2078_wait_active"; }
   public static func WaitTargetDay() -> CName { return n"edgerunners2078_wait_target_day"; }
@@ -211,6 +221,70 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     this.SetFactValue(Edgerunners2078Facts.KonpekiEscaped(), escaped ? 1 : 0);
   }
 
+  public func IsRebeccaTeased() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.RebeccaTeased()) >= 1;
+  }
+
+  public func SetRebeccaTeased(teased: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.RebeccaTeased(), teased ? 1 : 0);
+  }
+
+  public func IsRebeccaKilled() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.RebeccaKilled()) >= 1;
+  }
+
+  public func SetRebeccaKilled(killed: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.RebeccaKilled(), killed ? 1 : 0);
+  }
+
+  public func HasTakemuraKnocked() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.TakemuraKnocked()) >= 1;
+  }
+
+  public func SetTakemuraKnocked(knocked: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.TakemuraKnocked(), knocked ? 1 : 0);
+  }
+
+  public func IsTakemuraDefeated() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.TakemuraDefeated()) >= 1;
+  }
+
+  public func SetTakemuraDefeated(defeated: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.TakemuraDefeated(), defeated ? 1 : 0);
+  }
+
+  public func IsMotelWaitDone() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.MotelWaitDone()) >= 1;
+  }
+
+  public func SetMotelWaitDone(done: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.MotelWaitDone(), done ? 1 : 0);
+  }
+
+  public func IsMysteriousStrangerRevoked() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.MysteriousStrangerRevoked()) >= 1;
+  }
+
+  public func SetMysteriousStrangerRevoked(revoked: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.MysteriousStrangerRevoked(), revoked ? 1 : 0);
+  }
+
+  public func IsKiwiVerdictDone() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.KiwiVerdictDone()) >= 1;
+  }
+
+  public func SetKiwiVerdictDone(done: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.KiwiVerdictDone(), done ? 1 : 0);
+  }
+
+  public func GetFlatlineReason() -> Int32 {
+    return this.GetFactValue(Edgerunners2078Facts.FlatlineReason());
+  }
+
+  public func SetFlatlineReason(reasonCode: Int32) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.FlatlineReason(), reasonCode);
+  }
+
   // ---------------------------------------------------------------------------
   // Overflow-Safe Multi-Day GameTime Wait Clock (Days + SecondsOfDay)
   // ---------------------------------------------------------------------------
@@ -286,6 +360,11 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     return this.GetFactValue(Edgerunners2078Facts.Bridge2076KiwiTrackerAccepted()) >= 1;
   }
 
+  // Explicit Step 4 revocation beat ONLY (never called inside Reset2078StoryFacts)
+  public func RevokeKiwiTrackerFrom2076() -> Void {
+    this.SetFactValue(Edgerunners2078Facts.Bridge2076KiwiTrackerAccepted(), 0);
+  }
+
   // ---------------------------------------------------------------------------
   // Full Step 1 Story Reset (never mutates cb2076 bridge facts)
   // ---------------------------------------------------------------------------
@@ -309,6 +388,14 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     this.SetFactValue(Edgerunners2078Facts.HanakoMurderSeen(), 0);
     this.SetFactValue(Edgerunners2078Facts.NetrunnerBailed(), 0);
     this.SetFactValue(Edgerunners2078Facts.KonpekiEscaped(), 0);
+    this.SetFactValue(Edgerunners2078Facts.RebeccaTeased(), 0);
+    this.SetFactValue(Edgerunners2078Facts.RebeccaKilled(), 0);
+    this.SetFactValue(Edgerunners2078Facts.TakemuraKnocked(), 0);
+    this.SetFactValue(Edgerunners2078Facts.TakemuraDefeated(), 0);
+    this.SetFactValue(Edgerunners2078Facts.MotelWaitDone(), 0);
+    this.SetFactValue(Edgerunners2078Facts.MysteriousStrangerRevoked(), 0);
+    this.SetFactValue(Edgerunners2078Facts.KiwiVerdictDone(), 0);
+    this.SetFactValue(Edgerunners2078Facts.FlatlineReason(), 0);
     this.ClearWaitClock();
   }
 }

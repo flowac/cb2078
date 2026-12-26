@@ -236,7 +236,17 @@ local function buildSnapshot()
         allfoods_resolved = sys.state:GetAllFoodsResolved(),
         meredith_ambushed = sys.state:GetMeredithAmbushed(),
         judy_warned = sys.state:GetJudyWarned(),
-        wait_active = sys.state:GetWaitActive()
+        wait_active = sys.state:GetWaitActive(),
+        rebecca_teased = sys.state:IsRebeccaTeased() and 1 or 0,
+        rebecca_killed = sys.state:IsRebeccaKilled() and 1 or 0,
+        takemura_knocked = sys.state:HasTakemuraKnocked() and 1 or 0,
+        takemura_defeated = sys.state:IsTakemuraDefeated() and 1 or 0,
+        motel_wait_done = sys.state:IsMotelWaitDone() and 1 or 0,
+        mysterious_stranger_revoked = sys.state:IsMysteriousStrangerRevoked() and 1 or 0,
+        kiwi_verdict_done = sys.state:IsKiwiVerdictDone() and 1 or 0,
+        flatline_reason = sys.state:GetFlatlineReason(),
+        cb2076_kiwi_dead = sys.state:IsKiwiDeadFrom2076() and 1 or 0,
+        cb2076_kiwi_tracker_accepted = sys.state:HasMysteriousStrangerFrom2076() and 1 or 0
       }
     end)
   end

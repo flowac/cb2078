@@ -46,6 +46,7 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
   private let m_subtitleDelayID: DelayID;
   private let m_knockoutGen: Int32;
   private let m_knockoutDelayID: DelayID;
+  private let m_suppressLethalKillForTest: Bool;
 
   public static func GetInstance(gi: GameInstance) -> ref<Edgerunners2078FeedbackSystem> {
     let sc: ref<ScriptableSystemsContainer> = GameInstance.GetScriptableSystemsContainer(gi);
@@ -58,9 +59,11 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
   public func OnAttach() -> Void {
     this.m_subtitleDelayID = GetInvalidDelayID();
     this.m_knockoutDelayID = GetInvalidDelayID();
+    this.m_suppressLethalKillForTest = false;
   }
 
   public func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.m_suppressLethalKillForTest = false;
     this.SanitizePlayerRestrictionsOnLoad();
   }
 
@@ -461,6 +464,72 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
     let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(this.GetGameInstance());
     if IsDefined(stateSys) && stateSys.IsKnockoutPending() {
       this.ClearSystemCollapseKnockoutEffects();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Step 4 Instant Flatline / Synapse Burnout + Dev-Harness Test Capture
+  // ---------------------------------------------------------------------------
+
+  public func DebugSetSuppressLethalKillForTest(suppress: Bool) -> Void {
+    this.m_suppressLethalKillForTest = suppress;
+  }
+
+  public func HasAnyModGameplayRestriction() -> Bool {
+    let player: ref<GameObject> = this.GetLocalPlayer();
+    if !IsDefined(player) {
+      return false;
+    }
+    return StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.NoWeapons")
+      || StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.NoMovement")
+      || StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.JohnnySicknessHeavy");
+  }
+
+  public func TriggerInstantFlatline(reasonCode: Int32, isSynapseBurnout: Bool) -> Void {
+    let gi: GameInstance = this.GetGameInstance();
+    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
+    if IsDefined(stateSys) {
+      stateSys.SetFlatlineReason(reasonCode);
+    }
+
+    let player: ref<GameObject> = this.GetLocalPlayer();
+    if isSynapseBurnout {
+      this.ShowWarningBanner(n"Edgerunners2078_Banner_SynapseBurnout", "SYNAPSE BURNOUT - CRITICAL NEURAL FAILURE", 3.5, SimpleMessageType.Negative, true);
+      if IsDefined(player) {
+        GameObject.PlaySoundEvent(player, n"quickhack_synapse_burnout");
+        GameObject.PlaySoundEvent(player, n"ui_death_hacked");
+        GameObjectEffectHelper.StartEffectEvent(player, n"hacks_brain_bolt");
+        GameObjectEffectHelper.StartEffectEvent(player, n"hacks_brain_bolt_kill");
+        GameObjectEffectHelper.StartEffectEvent(player, n"hacking_interference_shot");
+      }
+    } else {
+      this.ShowWarningBanner(n"Edgerunners2078_Banner_TakemuraFlatline", "TAKEMURA AMBUSH - FLATLINED", 3.5, SimpleMessageType.Negative, true);
+      if IsDefined(player) {
+        GameObject.PlaySoundEvent(player, n"ui_death_hacked");
+      }
+    }
+
+    if this.m_suppressLethalKillForTest || !IsDefined(player) {
+      return;
+    }
+
+    let pid: EntityID = player.GetEntityID();
+    let gms: ref<GodModeSystem> = GameInstance.GetGodModeSystem(gi);
+    if IsDefined(gms) {
+      gms.ClearGodMode(pid, n"Edgerunners2078_TeleportGuard");
+    }
+    let ses: ref<StatusEffectSystem> = GameInstance.GetStatusEffectSystem(gi);
+    if IsDefined(ses) {
+      ses.RemoveStatusEffect(pid, t"BaseStatusEffect.Invulnerable");
+      ses.ApplyStatusEffect(pid, t"BaseStatusEffect.ForceKill");
+    }
+    let sps: ref<StatPoolsSystem> = GameInstance.GetStatPoolsSystem(gi);
+    if IsDefined(sps) {
+      sps.RequestChangingStatPoolValue(Cast<StatsObjectID>(pid), gamedataStatPoolType.Health, -99999.0, null, false, false);
+    }
+    let pp: ref<PlayerPuppet> = player as PlayerPuppet;
+    if IsDefined(pp) {
+      pp.Kill(null, false, false);
     }
   }
 }

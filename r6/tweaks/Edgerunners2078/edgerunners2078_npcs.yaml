@@ -290,3 +290,30 @@ Character.Edgerunners2078_Arasaka_Elite:
     - !remove Invulnerable
     - !remove Immortal
     - !append-once DoNotTriggerPrevention
+
+# =============================================================================
+# Step 4 No-Tell Motel Fallout: Goro Takemura Boss
+# =============================================================================
+
+Character.Edgerunners2078_Takemura:
+  $base: Character.Takemura
+  displayName: LocKey#Edgerunners2078_NPC_Takemura_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_Takemura_Name
+  alternativeDisplayName: LocKey#Edgerunners2078_NPC_Takemura_Name
+  uiNameplate: UINameplate.QuestSettings
+  rarity: NPCRarity.Boss
+  baseAttitudeGroup: enemyHostile
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+  statModifiers:
+    - !append-once
+      $type: gamedataConstantStatModifier_Record
+      modifierType: Multiplier
+      statType: BaseStats.Health
+      value: 2.8

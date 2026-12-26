@@ -185,17 +185,29 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
       return;
     }
     let gi: GameInstance = this.GetGameInstance();
+    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
+    let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(gi);
     if Equals(member.role, Edgerunners2078CastRole.WeakKing) {
       let nowTime: Float = EngineTime.ToFloat(GameInstance.GetSimTime(gi));
       if (nowTime - member.spawnEngineTime) >= Edgerunners2078Config.WeakKingSpawnGraceSeconds() {
-        let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
         if IsDefined(stateSys) && !stateSys.IsKingDead() {
           stateSys.SetKingDead(true);
-          let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(gi);
           if IsDefined(encSys) {
             encSys.OnWeakKingCombatDeath();
           }
         }
+      }
+    } else if Equals(member.role, Edgerunners2078CastRole.Rebecca) {
+      if IsDefined(encSys) {
+        encSys.OnRebeccaMotelDeath();
+      }
+    } else if Equals(member.role, Edgerunners2078CastRole.Takemura) {
+      if IsDefined(encSys) {
+        encSys.OnTakemuraMotelDeath();
+      }
+    } else if Equals(member.role, Edgerunners2078CastRole.Kiwi) {
+      if IsDefined(encSys) {
+        encSys.OnKiwiAttackedOrKilled();
       }
     }
   }
@@ -847,7 +859,10 @@ protected cb func OnGameAttached() -> Bool {
 protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {
   let res: Bool = wrappedMethod(evt);
   let recID: TweakDBID = this.GetRecordID();
-  if recID == Edgerunners2078Config.RecordWeakKing() {
+  if recID == Edgerunners2078Config.RecordWeakKing()
+    || recID == Edgerunners2078Config.RecordRebecca()
+    || recID == Edgerunners2078Config.RecordTakemura()
+    || recID == Edgerunners2078Config.RecordKiwi() {
     let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(this.GetGame());
     if IsDefined(castSys) {
       let req: ref<Edgerunners2078PuppetDeathRequest> = new Edgerunners2078PuppetDeathRequest();

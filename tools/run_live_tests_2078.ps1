@@ -783,6 +783,8 @@ if ($Scenarios.Count -eq 0) {
         $Scenarios = @('s0_q204_gate_and_boot', 'step1_lucy_wait1_vik_wakeup', 'step2_prep_and_lucy_wait2')
     } elseif ($Suite -eq 'step3') {
         $Scenarios = @('step3_branch2_flathead_penthouse_murder', 'step3_branch1_king_dead_metal_detector', 'step3_branch3_no_flathead_loud')
+    } elseif ($Suite -eq 'step4') {
+        $Scenarios = @('step4_notell_motel_and_traps', 'step4_kiwi_alive_verdict_revoke_and_burnout', 'step4_kiwi_dead_branch_complete')
     } else {
         throw "Unknown -Suite '$Suite'."
     }

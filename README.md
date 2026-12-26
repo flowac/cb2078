@@ -94,7 +94,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\run_live_tests_2078.ps1 -SelfTest
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test_cp_lock.ps1
 
-# 6. Run live GITL smoke suite strictly under cp_lock.ps1 gitl_live_test
+# 6. Run live GITL suites strictly under cp_lock.ps1 gitl_live_test (-Suite smoke | step3 | step4)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
   -LockProfile gitl_live_test -Worktree . -GameDir "<GameDir>" -AcquireTimeoutSeconds 300 -MaxRunSeconds 600 `
   -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\run_live_tests_2078.ps1', '-LaunchGame', '-DeployMod', '-SaveFixture', 'S0_PostEnding_Base', '-Suite', 'smoke', '-ExitAfterRun')

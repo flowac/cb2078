@@ -40,7 +40,7 @@ Every `edgerunners2078_*` fact referenced in `r6/scripts/Edgerunners2078/*.reds`
 
 | Fact Name | Values | Description |
 | --- | --- | --- |
-| `edgerunners2078_stage` | `0` idle, `1` warmup1, `2` warmup2, `3` lucy_wait1, `4` step2_prep_ready, `5` lucy_wait2, `6` konpeki_ready, `7` konpeki_lobby, `8` konpeki_penthouse, `9` konpeki_escape, `10` heist_called_off_end, `11` notell_ready | Primary progression stage across Steps 1-3 (Step 4 hands off at `11`). |
+| `edgerunners2078_stage` | `0` idle, `1` warmup1, `2` warmup2, `3` lucy_wait1, `4` step2_prep_ready, `5` lucy_wait2, `6` konpeki_ready, `7` konpeki_lobby, `8` konpeki_penthouse, `9` konpeki_escape, `10` heist_called_off_end, `11` notell_ready, `12` notell_motel, `13` notell_wait, `14` final_meet_kiwi, `15` quest_complete | End-to-end progression stage across Steps 1-4. |
 | `edgerunners2078_warmup_count` | `0..2` | Number of completed warm-up heists (Little China + Northside Crane Dockyard). |
 | `edgerunners2078_heist_called_off` | `0` active, `1` called_off_wait1, `2` called_off_wait2 | Latched when Lucy calls off Konpeki 2.0 (either by agreement or System Collapse). |
 | `edgerunners2078_lucy_wait1_ignored` | `0` / `1` | Latched when V ignores Lucy's first 30-minute wait (spatially at All Foods or via SMS reply). |
@@ -63,12 +63,20 @@ Every `edgerunners2078_*` fact referenced in `r6/scripts/Edgerunners2078/*.reds`
 | `edgerunners2078_hanako_murder_seen` | `0` none, `1` watched live (Branch 2), `2` discovered already dead (Branches 1/3) | Resolution state of the `Z=308` penthouse confrontation setpiece. |
 | `edgerunners2078_netrunner_bailed` | `0` / `1` | Latched when V's netrunner cuts comms before the hard escape from Konpeki. |
 | `edgerunners2078_konpeki_escaped` | `0` / `1` | Latched on completing Konpeki Hard Escape -> `NoTellReady (11)`. |
+| `edgerunners2078_rebecca_teased` | `0` / `1` | Latched if V teases Rebecca about David's last mission in Room 204. |
+| `edgerunners2078_rebecca_killed` | `0` / `1` | Latched if Rebecca is defeated in the Room 204 mini-boss fight to the death. |
+| `edgerunners2078_takemura_knocked` | `0` / `1` | Latched when Takemura knocks on `#notell_motel_room_door` alongside Lucy Text #3. |
+| `edgerunners2078_takemura_defeated` | `0` / `1` | Latched when Takemura boss fight in Room 204 is defeated. |
+| `edgerunners2078_motel_wait_done` | `0` / `1` | Latched when the post-fight 30-minute wait inside Room 204 completes. |
+| `edgerunners2078_mysterious_stranger_revoked` | `0` / `1` | Latched when Kiwi revokes V's Mysterious Stranger perk (`edgerunners_kiwi_tracker_accepted = 0`). |
+| `edgerunners2078_kiwi_verdict_done` | `0` / `1` | Latched when V lets Kiwi leave after her verdict -> `QuestComplete (15)`. |
+| `edgerunners2078_flatline_reason` | `0` none, `1` takemura_door, `2` motel_early_exit_camera, `3` kiwi_attack_burnout | Records which Step 4 instant-kill trap fired. |
 
 ### Overflow-Safe In-Game Clock Facts
 
 | Fact Name | Values | Description |
 | --- | --- | --- |
-| `edgerunners2078_wait_active` | `0` none, `1` lucy_wait1, `2` lucy_wait2 | Indicates an active in-game wait countdown. |
+| `edgerunners2078_wait_active` | `0` none, `1` lucy_wait1, `2` lucy_wait2, `3` motel_wait3 | Indicates an active in-game wait countdown. |
 | `edgerunners2078_wait_target_day` | `Int32` day | Target `GameTime.Days(now)` expiration day (avoids `Int32` seconds overflow). |
 | `edgerunners2078_wait_target_sec` | `0..86399` | Target seconds-of-day expiration (`Hours*3600 + Minutes*60 + Seconds`). |
 
@@ -100,6 +108,9 @@ Reserved range: **`207801..207820`** (disjoint from `cb2076`'s `207601..` IDs an
 | `207811` | Penthouse Safe & Setpiece (`[Check Safe & Hide Behind Screen]` / `[Check Safe & Inspect Body]`). |
 | `207812` | Penthouse Escape Lift (`[Take Lift Down to Lobby - Hard Escape]`). |
 | `207813` | Lobby Exit Door Override (`[Breach Exit to Waterfront]`). |
+| `207814` | Room 204 Rebecca Confrontation (`[Tease Rebecca about David's last mission]` / `[Let her vent - stay quiet]`). |
+| `207815` | Room 204 Takemura Knock (`[Open the door for Takemura]` / `[Don't open - brace for breach]`). |
+| `207816` | Kiwi Final Meet (`[Let Kiwi leave]` / `[Attack Kiwi]`). |
 
 ## 5. `q204_reborn` Post-Ending Compatibility Contract
 
@@ -126,5 +137,7 @@ To guarantee zero interference with `q204_reborn` or any other epilogue/scene:
 | Konpeki Entrance / Metal Detector / Lobby Lift | `(-2264.84, 1703.43, 18.64)` / `(-2249.72, 1708.18, 18.43)` / `(-2228.35, 1769.23, 20.00)` | Verified `q005` lobby checkpoints; indoor-safe `+2.0m..-3.0m` probes only. |
 | Konpeki Yorinobu Penthouse (`Z=308.0`) | Lift `(-2228.48, 1768.08, 308.00)`, Safe `(-2202.11, 1756.98, 308.00)`, Alcove `(-2212.38, 1756.80, 307.64)`, Murder `(-2214.47, 1757.85, 307.61)` | Distinct from `Z=267` upper shaft; despawn lobby cast BEFORE lift and spawn penthouse cast AFTER arrival. |
 | Konpeki Escape Lobby / Waterfront Exit | `(-2222.89, 1727.86, 20.00)` -> `(-2287.89, 1690.35, 18.34)` | Hard escape gauntlet back to Waterfront -> `NoTellReady (11)`. |
+| No-Tell Motel Room 204 (East Wing, `Z=28.00`) | Center `(-1129.58, 1327.25, 28.00)`, Door `(-1126.69, 1321.44, 28.00)`, Breach `(-1127.43, 1321.99, 27.99)`, Corridor `(-1127.81, 1320.02, 27.73)` | Verified `q005` Room 204 (`#notell_motel_room_door`); indoor-safe `+2.0m..-3.0m` probes only; scoped safe-zone combat bypass in `NoTellMotel (12)`. |
+| Kiwi Final Meet (`Watson_Waterfront_NorthPier`) | `(-1620.0, 2960.0, 7.5)` | Verified POI-free (`396.9m` from nearest `ma_*`, `114.5m` from nearest POI). |
 | Vik's Clinic Basement Wakeup | `(-1544.5, 1231.0, 11.65)` | Yaw `45.0`; strictly indoor-safe `+2.0m..-3.0m` raycast, zero `+40m` sky ray. |
 | `q204` Pacifica Apartment Exclusion | `(-2477.21, -2440.08, 17.59)` | `120.0m` exclusion radius for `stage 0 -> 1` kickoff. |

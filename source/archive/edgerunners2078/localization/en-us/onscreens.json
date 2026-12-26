@@ -812,6 +812,195 @@
               "maleVariant": "",
               "primaryKey": "0",
               "secondaryKey": "Edgerunners2078_Banner_KonpekiEscaped"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Goro Takemura",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_Takemura_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Deal with the fallout inside No-Tell Motel Room 204",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_NoTellMotel"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Stay inside Room 204 and wait 30 minutes (do NOT step outside!)",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_NoTellWait"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Meet Kiwi at Watson North Pier for Lucy's final verdict",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_FinalMeetKiwi"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Edgerunners 2078 concluded",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_QuestComplete"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "You are dead meat, V. You can never sit still for five damn minutes. Don't move a muscle after you deal with the door.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_SMS_LucyMotelDeadMeat"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "You are ungrateful and completely unhinged, V. I didn't come all the way back from the Moon just to babysit suicidal idiots. We're done.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_SMS_LucyMotelUnhinged"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Rebecca (Room 204)",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_MotelRebecca_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Tease Rebecca] At least we didn't end up like David's last mission.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_MotelRebecca_Tease"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Let her vent] Stay quiet and catch your breath.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_MotelRebecca_Quiet"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Room 204 Door (Takemura)",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_MotelDoor_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Open the door for Takemura]",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_MotelDoor_Open"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Don't open] Brace for breach!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_MotelDoor_Brace"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Kiwi (Final Verdict)",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_KiwiFinal_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Let Kiwi leave] Say nothing and walk away.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_KiwiFinal_Leave"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Attack Kiwi] Draw on her.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_KiwiFinal_Attack"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Zero loot! Zero payout! We nearly got flatlined at Konpeki for NOTHING, V!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Motel_RebeccaFuming"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Don't you EVER bring up David's last mission! I'm gonna paint Room 204 with you!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Motel_RebeccaSnaps"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "V! Open this door immediately! Arasaka knows you were in that penthouse!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Motel_TakemuraKnock"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Foolish merc. You should have stayed dead the first time.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Motel_TakemuraBreach"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Takemura's down. Lay low in Room 204 for 30 minutes -- Lucy's watching the corridor cameras.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Motel_WaitStart"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "This message is from Lucy, though it goes for me as well. You are the most unprincipled, unrestrained merc I have ever met.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Kiwi_Verdict"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Mysterious Stranger is revoked. Don't ever cross our path again, you reckless gonk.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Kiwi_Insult"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "TAKEMURA AMBUSH - FLATLINED",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Banner_TakemuraFlatline"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "SYNAPSE BURNOUT - CRITICAL NEURAL FAILURE",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Banner_SynapseBurnout"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "MYSTERIOUS STRANGER PERK REVOKED",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Banner_MysteriousStrangerRevoked"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "EDGERUNNERS 2078 - COMPLETE",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Banner_QuestComplete"
             }
           ]
         }

@@ -422,6 +422,222 @@ local function buildStep3NonFlatheadBranch(h, isKingDead, expectedBranch)
   }
 end
 
+-- ---------------------------------------------------------------------------
+-- Step 4: No-Tell Motel Fallout & Kiwi Finale
+-- ---------------------------------------------------------------------------
+
+local function buildStep4NoTellMotelAndTraps(h)
+  return {
+    {
+      name = "room204_floor_bypass_and_rebecca",
+      timeout = 18.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.init then
+          ctx.data.init = true
+          sys.encounter:DebugSetTestKickoffBypass(true)
+          sys.encounter:DebugResetRuntimeState()
+          sys.state:Reset2078StoryFacts()
+          sys.feedback:DebugSetSuppressLethalKillForTest(true)
+          sys.state:SetStageInt(11)
+          sys.cast:TeleportPlayerTo(-1129.58, 1327.25, 28.0, 0.0, true)
+          return "wait", "entering_room204"
+        end
+        if sys.cast:IsIndoorTeleportSettling() then
+          return "wait", "room204_tp_settling"
+        end
+        if not ctx.data.entered then
+          if elapsed < 1.5 then return "wait", "streaming_room204" end
+          local floorDelta = sys.cast:ProbeIndoorFloorDelta(-1129.58, 1327.25, 28.0)
+          h.addCheck(ctx, "room204_floor_collision", floorDelta >= 0.0 and floorDelta < 1.5, string.format("floorDelta=%.3f", floorDelta))
+          ctx.data.entered = true
+          if sys.state:GetStageInt() ~= 12 then
+            sys.encounter:DebugTriggerStep4Beat(1)
+          end
+          return "wait", "waiting_motel_bypass"
+        end
+        if not ctx.data.rebeccaChecked then
+          if not sys.encounter:IsSafeZoneBypassActive() and elapsed < 6.0 then
+            return "wait", "waiting_room204_sz_bypass"
+          end
+          h.addCheck(ctx, "room204_safezone_bypass_active", sys.encounter:IsSafeZoneBypassActive(), tostring(sys.encounter:IsSafeZoneBypassActive()))
+          -- Tease Rebecca -> mini-boss -> defeat
+          sys.encounter:DebugSelectDialogChoice(207814, 0)
+          sys.cast:DespawnAllActiveCast()
+          ctx.data.rebeccaChecked = true
+          return "wait", "resolving_rebecca_defeat"
+        end
+        if sys.state:IsRebeccaTeased() and sys.state:IsRebeccaKilled() and sys.state:HasTakemuraKnocked() then
+          h.addCheck(ctx, "rebecca_teased_killed_and_knock", true, "teased=1 killed=1 knocked=1")
+          return "done"
+        end
+        return "wait", "waiting_takemura_knock"
+      end
+    },
+    {
+      name = "takemura_door_trap_and_boss_fight",
+      timeout = 15.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.doorTested then
+          ctx.data.doorTested = true
+          -- Test [Open door] -> instant flatline reason 1 (dry-captured via DebugSetSuppressLethalKillForTest)
+          sys.encounter:DebugSelectDialogChoice(207815, 0)
+          local r1 = sys.state:GetFlatlineReason()
+          h.addCheck(ctx, "takemura_open_door_flatline_reason1", r1 == 1, "flatline_reason=" .. tostring(r1))
+
+          -- Re-open door hub and select [Don't open] -> Takemura boss breach + defeat
+          sys.state:SetTakemuraKnocked(false)
+          sys.encounter:DebugTriggerStep4Beat(2)
+          sys.encounter:DebugSelectDialogChoice(207815, 1)
+          ctx.data.bossSpawnAt = elapsed
+          return "wait", "spawning_takemura_boss"
+        end
+        if (elapsed - (ctx.data.bossSpawnAt or 0.0)) < 2.0 then
+          return "wait", "settling_room204_visual"
+        end
+        return "done"
+      end
+    },
+    h.makeScreenshotStep("room204_takemura"),
+    {
+      name = "takemura_defeat_and_corridor_camera_trap",
+      timeout = 15.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.defeated then
+          ctx.data.defeated = true
+          sys.encounter:DebugTriggerStep4Beat(3)
+          local td = sys.state:IsTakemuraDefeated()
+          local st = sys.state:GetStageInt()
+          h.addCheck(ctx, "takemura_defeated_to_notell_wait", td and st == 13, string.format("defeated=%s stage=%d", tostring(td), st))
+          -- Step out into corridor (-1127.81, 1320.02, 27.73) -> camera Synapse Burnout reason 2
+          sys.cast:TeleportPlayerTo(-1127.81, 1320.02, 27.73, 85.0, false)
+          return "wait", "stepping_into_corridor"
+        end
+        if not ctx.data.corridorTested then
+          if sys.state:GetFlatlineReason() ~= 2 then
+            sys.encounter:DebugTriggerStep4Beat(4)
+          end
+          local r2 = sys.state:GetFlatlineReason()
+          if r2 ~= 2 and elapsed < 6.0 then
+            return "wait", "waiting_camera_burnout"
+          end
+          h.addCheck(ctx, "corridor_camera_burnout_reason2", r2 == 2, "flatline_reason=" .. tostring(r2))
+          ctx.data.corridorTested = true
+          -- Return inside Room 204 and expire 30m wait clock
+          sys.cast:TeleportPlayerTo(-1129.58, 1327.25, 28.0, 0.0, true)
+          sys.encounter:DebugExpireActiveWaitClock()
+          return "wait", "waiting_motel_wait_done"
+        end
+        if sys.state:IsMotelWaitDone() then
+          h.addCheck(ctx, "motel_wait_done", true, "motel_wait_done=1")
+          sys.feedback:DebugSetSuppressLethalKillForTest(false)
+          return "done"
+        end
+        return "wait", "waiting_motel_wait_done"
+      end
+    }
+  }
+end
+
+local function buildStep4KiwiAliveVerdictRevokeAndBurnout(h)
+  return {
+    {
+      name = "kiwi_alive_north_pier_verdict_and_revoke",
+      timeout = 18.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.init then
+          ctx.data.init = true
+          sys.encounter:DebugSetTestKickoffBypass(true)
+          sys.encounter:DebugResetRuntimeState()
+          sys.state:Reset2078StoryFacts()
+          sys.feedback:DebugSetSuppressLethalKillForTest(true)
+          local qs = Game.GetQuestsSystem()
+          if qs then
+            qs:SetFact(CName.new("edgerunners_kiwi_dead"), 0)
+            qs:SetFact(CName.new("edgerunners_kiwi_tracker_accepted"), 1)
+          end
+          sys.state:SetStageInt(14)
+          sys.cast:TeleportPlayerTo(-1620.0, 2960.0, 7.5, 90.0, false)
+          return "wait", "teleporting_to_north_pier"
+        end
+        if not ctx.data.verdictStarted then
+          if elapsed < 2.0 then return "wait", "settling_north_pier" end
+          ctx.data.verdictStarted = true
+          if not sys.state:IsMysteriousStrangerRevoked() then
+            sys.encounter:DebugTriggerStep4Beat(6)
+          end
+          ctx.data.verdictAt = elapsed
+          return "wait", "spawning_kiwi_verdict"
+        end
+        if (elapsed - (ctx.data.verdictAt or 0.0)) < 2.0 then
+          return "wait", "settling_kiwi_visual"
+        end
+        local revokedFact = sys.state:IsMysteriousStrangerRevoked()
+        local bridgeCleared = not sys.state:HasMysteriousStrangerFrom2076()
+        h.addCheck(ctx, "mysterious_stranger_revoked", revokedFact and bridgeCleared, string.format("revoked=%s bridgeCleared=%s", tostring(revokedFact), tostring(bridgeCleared)))
+        return "done"
+      end
+    },
+    h.makeScreenshotStep("kiwi_finale"),
+    {
+      name = "kiwi_attack_burnout_and_let_leave",
+      timeout = 12.0,
+      abortOnTimeout = true,
+      run = function(ctx)
+        local sys = h.getSystems()
+        -- Test [Attack Kiwi] -> Synapse Burnout reason 3
+        sys.encounter:DebugSelectDialogChoice(207816, 1)
+        local r3 = sys.state:GetFlatlineReason()
+        h.addCheck(ctx, "kiwi_attack_burnout_reason3", r3 == 3, "flatline_reason=" .. tostring(r3))
+
+        -- Re-trigger hub and select [Let Kiwi leave] -> QuestComplete (15)
+        sys.encounter:DebugTriggerStep4Beat(6)
+        sys.encounter:DebugSelectDialogChoice(207816, 0)
+        local done = sys.state:IsKiwiVerdictDone()
+        local st = sys.state:GetStageInt()
+        local noRestr = not sys.feedback:HasAnyModGameplayRestriction()
+        h.addCheck(ctx, "kiwi_let_leave_quest_complete", done and st == 15 and noRestr, string.format("done=%s stage=%d noRestr=%s", tostring(done), st, tostring(noRestr)))
+        sys.feedback:DebugSetSuppressLethalKillForTest(false)
+        return "done"
+      end
+    }
+  }
+end
+
+local function buildStep4KiwiDeadBranchComplete(h)
+  return {
+    {
+      name = "kiwi_dead_skips_final_meet_to_15",
+      timeout = 12.0,
+      abortOnTimeout = true,
+      run = function(ctx)
+        local sys = h.getSystems()
+        sys.encounter:DebugSetTestKickoffBypass(true)
+        sys.encounter:DebugResetRuntimeState()
+        sys.state:Reset2078StoryFacts()
+        local qs = Game.GetQuestsSystem()
+        if qs then
+          qs:SetFact(CName.new("edgerunners_kiwi_dead"), 1)
+        end
+        sys.state:SetStageInt(13)
+        sys.state:StartWaitClock(3, 1800)
+        sys.encounter:DebugTriggerStep4Beat(5)
+        local st = sys.state:GetStageInt()
+        local castCnt = sys.cast:GetActiveCastCount()
+        h.addCheck(ctx, "kiwi_dead_skips_to_quest_complete", st == 15 and castCnt == 0, string.format("stage=%d cast=%d", st, castCnt))
+        return "done"
+      end
+    }
+  }
+end
+
 function M.build(name, helpers, params)
   if name == "s0_q204_gate_and_boot" then
     return buildS0Q204GateAndBoot(helpers)
@@ -435,6 +651,12 @@ function M.build(name, helpers, params)
     return buildStep3NonFlatheadBranch(helpers, true, 1)
   elseif name == "step3_branch3_no_flathead_loud" then
     return buildStep3NonFlatheadBranch(helpers, false, 3)
+  elseif name == "step4_notell_motel_and_traps" then
+    return buildStep4NoTellMotelAndTraps(helpers)
+  elseif name == "step4_kiwi_alive_verdict_revoke_and_burnout" then
+    return buildStep4KiwiAliveVerdictRevokeAndBurnout(helpers)
+  elseif name == "step4_kiwi_dead_branch_complete" then
+    return buildStep4KiwiDeadBranchComplete(helpers)
   end
   return nil
 end

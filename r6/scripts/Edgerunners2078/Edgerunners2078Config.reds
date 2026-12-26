@@ -12,7 +12,11 @@ public enum Edgerunners2078Stage {
   KonpekiPenthouse = 8,
   KonpekiEscape = 9,
   HeistCalledOffEnd = 10,
-  NoTellReady = 11
+  NoTellReady = 11,
+  NoTellMotel = 12,
+  NoTellWait = 13,
+  FinalMeetKiwi = 14,
+  QuestComplete = 15
 }
 
 public enum Edgerunners2078CastRole {
@@ -30,7 +34,8 @@ public enum Edgerunners2078CastRole {
   Hanako = 11,
   FlatheadProxy = 12,
   ArasakaGuard = 13,
-  ArasakaElite = 14
+  ArasakaElite = 14,
+  Takemura = 15
 }
 
 public abstract class Edgerunners2078Config {
@@ -197,6 +202,73 @@ public abstract class Edgerunners2078Config {
     return v;
   }
 
+  // Verified No-Tell Motel Room 204 (East Wing, Z=28.00) & Kiwi Final Meet Anchors
+  public static func NoTellRoom204CenterPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -1129.58;
+    v.Y = 1327.25;
+    v.Z = 28.00;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func NoTellRoom204DoorPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -1126.69;
+    v.Y = 1321.44;
+    v.Z = 28.00;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func NoTellTakemuraBreachPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -1127.43;
+    v.Y = 1321.99;
+    v.Z = 27.99;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func NoTellRebeccaSpotPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -1126.59;
+    v.Y = 1328.81;
+    v.Z = 28.00;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func NoTellCorridorExitPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -1127.81;
+    v.Y = 1320.02;
+    v.Z = 27.73;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func NoTellDoorNodeRef() -> String {
+    return "$/03_night_city/c_watson/kabuki/#loc_q005_notell_motel/loc_q005_notell_motel_gameplay_prefabTJS5RZQ/#loc_q005_notell_motel_devices/{q005_pr_notell_motel_room_door}_prefabHKCDKQI/#notell_motel_room_door";
+  }
+
+  public static func KiwiFinalMeetPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -1620.0;
+    v.Y = 2960.0;
+    v.Z = 7.5;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func NoTellSafeZoneBypassRadius() -> Float {
+    return 18.0;
+  }
+
+  public static func NoTellWaitInsideMaxRadius() -> Float {
+    return 9.5;
+  }
+
   // Vik's Clinic Basement Wakeup (below Misty's at Z=16.90; indoor-safe raycast only)
   public static func VikClinicWakeupPosition() -> Vector4 {
     let v: Vector4;
@@ -337,6 +409,18 @@ public abstract class Edgerunners2078Config {
     return 207813;
   }
 
+  public static func DialogHubMotelRebecca() -> Int32 {
+    return 207814;
+  }
+
+  public static func DialogHubMotelDoor() -> Int32 {
+    return 207815;
+  }
+
+  public static func DialogHubKiwiFinal() -> Int32 {
+    return 207816;
+  }
+
   // ---------------------------------------------------------------------------
   // Standalone TweakDB Character Record IDs
   // ---------------------------------------------------------------------------
@@ -407,5 +491,9 @@ public abstract class Edgerunners2078Config {
 
   public static func RecordArasakaElite() -> TweakDBID {
     return t"Character.Edgerunners2078_Arasaka_Elite";
+  }
+
+  public static func RecordTakemura() -> TweakDBID {
+    return t"Character.Edgerunners2078_Takemura";
   }
 }

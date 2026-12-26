@@ -965,9 +965,9 @@
                                               },
                                               "offset": {
                                                 "$type": "Vector3",
-                                                "X": -1542.10,
-                                                "Y": 993.00,
-                                                "Z": 23.80
+                                                "X": -1129.58,
+                                                "Y": 1327.25,
+                                                "Z": 28.00
                                               },
                                               "references": [
                                                 {
@@ -980,6 +980,274 @@
                                           }
                                         ],
                                         "id": "11_notell_ready",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "80",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_NoTellMotel"
+                                        },
+                                        "districtID": "Districts.Kabuki",
+                                        "entries": [
+                                          {
+                                            "HandleId": "81",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_notell_motel",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_NoTellMotel",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_NoTellMotel"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "ExclamationMarkVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -1129.58,
+                                                "Y": 1327.25,
+                                                "Z": 28.00
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "12_notell_motel",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "82",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_NoTellWait"
+                                        },
+                                        "districtID": "Districts.Kabuki",
+                                        "entries": [
+                                          {
+                                            "HandleId": "83",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_notell_wait",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_NoTellWait",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_NoTellWait"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "DefaultQuestVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -1129.58,
+                                                "Y": 1327.25,
+                                                "Z": 28.00
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "13_notell_wait",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "84",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_FinalMeetKiwi"
+                                        },
+                                        "districtID": "Districts.Watson",
+                                        "entries": [
+                                          {
+                                            "HandleId": "85",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_final_meet_kiwi",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_FinalMeetKiwi",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_FinalMeetKiwi"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "ExclamationMarkVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -1620.00,
+                                                "Y": 2960.00,
+                                                "Z": 7.50
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "14_final_meet_kiwi",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "86",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_QuestComplete"
+                                        },
+                                        "districtID": "Districts.Watson",
+                                        "entries": [
+                                          {
+                                            "HandleId": "87",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_quest_complete",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_QuestComplete",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_QuestComplete"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "DefaultQuestVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -1620.00,
+                                                "Y": 2960.00,
+                                                "Z": 7.50
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "15_quest_complete",
                                         "itemID": {
                                           "$type": "TweakDBID",
                                           "$storage": "uint64",
@@ -1227,6 +1495,48 @@
                                   "text": {
                                     "unk1": "0",
                                     "value": "Edgerunners2078_Journal_SMS_LucyWait2CalledOff"
+                                  }
+                                }
+                              },
+                              {
+                                "HandleId": "88",
+                                "Data": {
+                                  "$type": "gameJournalPhoneMessage",
+                                  "attachment": null,
+                                  "delay": 0,
+                                  "id": "msg_lucy_motel_deadmeat",
+                                  "imageId": {
+                                    "$type": "TweakDBID",
+                                    "$storage": "uint64",
+                                    "$value": "0"
+                                  },
+                                  "isQuestImportant": 1,
+                                  "journalEntryOverrideDataList": [],
+                                  "sender": "NPC",
+                                  "text": {
+                                    "unk1": "0",
+                                    "value": "Edgerunners2078_Journal_SMS_LucyMotelDeadMeat"
+                                  }
+                                }
+                              },
+                              {
+                                "HandleId": "89",
+                                "Data": {
+                                  "$type": "gameJournalPhoneMessage",
+                                  "attachment": null,
+                                  "delay": 0,
+                                  "id": "msg_lucy_motel_unhinged",
+                                  "imageId": {
+                                    "$type": "TweakDBID",
+                                    "$storage": "uint64",
+                                    "$value": "0"
+                                  },
+                                  "isQuestImportant": 1,
+                                  "journalEntryOverrideDataList": [],
+                                  "sender": "NPC",
+                                  "text": {
+                                    "unk1": "0",
+                                    "value": "Edgerunners2078_Journal_SMS_LucyMotelUnhinged"
                                   }
                                 }
                               }
