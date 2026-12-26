@@ -52,10 +52,28 @@ public static class Cb2078GitlNative {
     public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     [DllImport("user32.dll")]
+    public static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+    [DllImport("user32.dll")]
+    public static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
+
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
 
     [DllImport("user32.dll")]
     public static extern bool SetProcessDPIAware();
@@ -85,15 +103,65 @@ public static class Cb2078GitlNative {
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
-    public static bool SendKeyPulse(IntPtr hWnd, ushort vk, ushort scan, bool isExtended) {
+    public static bool ForceForegroundWindow(IntPtr hWnd) {
         if (hWnd == IntPtr.Zero) return false;
-        ShowWindow(hWnd, 9);
-        SetForegroundWindow(hWnd);
+        if (GetForegroundWindow() == hWnd) return true;
+
+        ShowWindow(hWnd, IsIconic(hWnd) ? 9 : 5);
+
+        uint curTid = GetCurrentThreadId();
+        uint dummyPid = 0;
+        uint targetTid = GetWindowThreadProcessId(hWnd, out dummyPid);
+        IntPtr fgWnd = GetForegroundWindow();
+        uint fgTid = (fgWnd != IntPtr.Zero) ? GetWindowThreadProcessId(fgWnd, out dummyPid) : 0u;
+
+        bool attachedFg = false;
+        bool attachedTarget = false;
+        try {
+            if (fgTid != 0u && fgTid != curTid) {
+                attachedFg = AttachThreadInput(curTid, fgTid, true);
+            }
+            if (targetTid != 0u && targetTid != curTid && targetTid != fgTid) {
+                attachedTarget = AttachThreadInput(curTid, targetTid, true);
+            }
+            BringWindowToTop(hWnd);
+            SetForegroundWindow(hWnd);
+        } finally {
+            if (attachedTarget) {
+                AttachThreadInput(curTid, targetTid, false);
+            }
+            if (attachedFg) {
+                AttachThreadInput(curTid, fgTid, false);
+            }
+        }
+
         System.Threading.Thread.Sleep(50);
         if (GetForegroundWindow() != hWnd) {
-            ShowWindow(hWnd, 9);
+            SwitchToThisWindow(hWnd, true);
+            const uint INPUT_KEYBOARD = 1;
+            const uint KEYEVENTF_KEYUP = 0x0002;
+            INPUT[] altTap = new INPUT[2];
+            altTap[0].type = INPUT_KEYBOARD;
+            altTap[0].u.ki.wVk = 0x12;
+            altTap[0].u.ki.wScan = 0x38;
+            altTap[0].u.ki.dwFlags = 0u;
+            altTap[1].type = INPUT_KEYBOARD;
+            altTap[1].u.ki.wVk = 0x12;
+            altTap[1].u.ki.wScan = 0x38;
+            altTap[1].u.ki.dwFlags = KEYEVENTF_KEYUP;
+            SendInput(2, altTap, Marshal.SizeOf(typeof(INPUT)));
+            BringWindowToTop(hWnd);
             SetForegroundWindow(hWnd);
             System.Threading.Thread.Sleep(50);
+        }
+
+        return GetForegroundWindow() == hWnd;
+    }
+
+    public static bool SendKeyPulse(IntPtr hWnd, ushort vk, ushort scan, bool isExtended) {
+        if (hWnd == IntPtr.Zero) return false;
+        if (!ForceForegroundWindow(hWnd)) {
+            return false;
         }
         if (GetForegroundWindow() != hWnd) {
             return false;
@@ -687,8 +755,14 @@ function Test-BitmapIsNearBlack {
 }
 
 function Capture-ScreenPng {
-    param([string]$OutPath)
+    param(
+        [string]$OutPath,
+        [IntPtr]$TargetHwnd = [IntPtr]::Zero
+    )
     $null = [Cb2078GitlNative]::SetProcessDPIAware()
+    if ($TargetHwnd -ne [IntPtr]::Zero) {
+        $null = [Cb2078GitlNative]::ForceForegroundWindow($TargetHwnd)
+    }
     $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $bmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
     try {
@@ -1011,6 +1085,12 @@ if ($SelfTest) {
             }
         }
 
+        Run-UnitTest 'ForceForegroundWindow([IntPtr]::Zero) returns false' {
+            if ([Cb2078GitlNative]::ForceForegroundWindow([IntPtr]::Zero)) {
+                throw 'Expected ForceForegroundWindow(IntPtr.Zero) to return false'
+            }
+        }
+
         Run-UnitTest 'Resolve-SuiteScenarios (-Suite voice/all/gameplay/full + unknown fail-closed)' {
             $voiceSc = @(Resolve-SuiteScenarios -SuiteName 'voice')
             if ($voiceSc.Count -ne 1 -or $voiceSc[0] -ne 'voice_pack_parity') {
@@ -1199,7 +1279,9 @@ try {
                     $reqObj = $reqRaw | ConvertFrom-Json
                     $pngName = "{0}_{1}.png" -f [string]$reqObj.scenario, [string]$reqObj.phase
                     $pngPath = Join-Path $RunResultsDir $pngName
-                    $capRes = Capture-ScreenPng -OutPath $pngPath
+                    $ssProc = Get-Process -Id $managedProc.Id -ErrorAction SilentlyContinue
+                    $ssHwnd = if ($null -ne $ssProc) { $ssProc.MainWindowHandle } else { [IntPtr]::Zero }
+                    $capRes = Capture-ScreenPng -OutPath $pngPath -TargetHwnd $ssHwnd
                     $ack = [ordered]@{
                         id     = [string]$reqObj.id
                         phase  = [string]$reqObj.phase
