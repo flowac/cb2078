@@ -606,6 +606,30 @@ function Assert-DestructiveAllowed {
     }
 }
 
+function Resolve-SuiteScenarios {
+    param([string]$SuiteName)
+    if ($SuiteName -eq 'smoke') {
+        return @('s0_q204_gate_and_boot', 'step1_lucy_wait1_vik_wakeup', 'step2_prep_and_lucy_wait2')
+    } elseif ($SuiteName -eq 'step3') {
+        return @('step3_branch2_flathead_penthouse_murder', 'step3_branch1_king_dead_metal_detector', 'step3_branch3_no_flathead_loud')
+    } elseif ($SuiteName -eq 'step4') {
+        return @('step4_notell_motel_and_traps', 'step4_kiwi_alive_verdict_revoke_and_burnout', 'step4_kiwi_dead_branch_complete')
+    } elseif ($SuiteName -eq 'all') {
+        return @(
+            's0_q204_gate_and_boot',
+            'step1_lucy_wait1_vik_wakeup',
+            'step2_prep_and_lucy_wait2',
+            'step3_branch2_flathead_penthouse_murder',
+            'step3_branch1_king_dead_metal_detector',
+            'step3_branch3_no_flathead_loud',
+            'step4_notell_motel_and_traps',
+            'step4_kiwi_alive_verdict_revoke_and_burnout',
+            'step4_kiwi_dead_branch_complete'
+        )
+    }
+    throw "Unknown -Suite '$SuiteName'. Valid suites: smoke, step3, step4, all."
+}
+
 # ---------------------------------------------------------------------------
 # Offline -SelfTest Suite (100% Isolated in %TEMP%; Zero GameDir/SavedGames Touch)
 # ---------------------------------------------------------------------------
@@ -756,6 +780,17 @@ if ($SelfTest) {
                 throw 'Failed to detect stale heartbeat hang'
             }
         }
+
+        Run-UnitTest 'Resolve-SuiteScenarios (-Suite all 9 scenarios + unknown fail-closed)' {
+            $allSc = Resolve-SuiteScenarios -SuiteName 'all'
+            if ($allSc.Count -ne 9) { throw "Expected 9 scenarios for -Suite all, got $($allSc.Count)" }
+            if ($allSc[0] -ne 's0_q204_gate_and_boot' -or $allSc[8] -ne 'step4_kiwi_dead_branch_complete') {
+                throw "Unexpected scenario ordering: $($allSc -join ', ')"
+            }
+            $refusedUnknown = $false
+            try { $null = Resolve-SuiteScenarios -SuiteName 'nonexistent_suite' } catch { $refusedUnknown = $true }
+            if (-not $refusedUnknown) { throw 'Expected unknown suite to fail closed' }
+        }
     } finally {
         if (Test-Path -LiteralPath $stRoot) {
             Remove-Item -LiteralPath $stRoot -Recurse -Force -ErrorAction SilentlyContinue
@@ -778,16 +813,12 @@ if (-not $Attach -and -not $LaunchGame) {
 $GameExe = Join-Path $GameDir 'bin\x64\Cyberpunk2077.exe'
 $CetModsRoot = Join-Path $GameDir 'bin\x64\plugins\cyber_engine_tweaks\mods'
 
+if ($Suite -eq 'all' -and -not $PSBoundParameters.ContainsKey('MaxRunSeconds')) {
+    $MaxRunSeconds = 840
+}
+
 if ($Scenarios.Count -eq 0) {
-    if ($Suite -eq 'smoke') {
-        $Scenarios = @('s0_q204_gate_and_boot', 'step1_lucy_wait1_vik_wakeup', 'step2_prep_and_lucy_wait2')
-    } elseif ($Suite -eq 'step3') {
-        $Scenarios = @('step3_branch2_flathead_penthouse_murder', 'step3_branch1_king_dead_metal_detector', 'step3_branch3_no_flathead_loud')
-    } elseif ($Suite -eq 'step4') {
-        $Scenarios = @('step4_notell_motel_and_traps', 'step4_kiwi_alive_verdict_revoke_and_burnout', 'step4_kiwi_dead_branch_complete')
-    } else {
-        throw "Unknown -Suite '$Suite'."
-    }
+    $Scenarios = Resolve-SuiteScenarios -SuiteName $Suite
 }
 foreach ($sc in $Scenarios) {
     Assert-DestructiveAllowed -ScenarioName $sc -AllowFlag ([bool]$AllowDestructive)

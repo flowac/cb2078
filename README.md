@@ -94,10 +94,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\run_live_tests_2078.ps1 -SelfTest
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test_cp_lock.ps1
 
-# 6. Run live GITL suites strictly under cp_lock.ps1 gitl_live_test (-Suite smoke | step3 | step4)
+# 6. Run live GITL suites strictly under cp_lock.ps1 gitl_live_test (-Suite smoke | step3 | step4 | all)
+#    -Suite all executes the full 9-scenario Act 0-4 end-to-end live regression (auto-defaults runner timeout to 840s)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
-  -LockProfile gitl_live_test -Worktree . -GameDir "<GameDir>" -AcquireTimeoutSeconds 300 -MaxRunSeconds 600 `
-  -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\run_live_tests_2078.ps1', '-LaunchGame', '-DeployMod', '-SaveFixture', 'S0_PostEnding_Base', '-Suite', 'smoke', '-ExitAfterRun')
+  -LockProfile gitl_live_test -Worktree . -GameDir "<GameDir>" -AcquireTimeoutSeconds 600 -MaxRunSeconds 960 `
+  -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\run_live_tests_2078.ps1', '-LaunchGame', '-DeployMod', '-SaveFixture', 'S0_PostEnding_Base', '-Suite', 'all', '-ExitAfterRun')
 ```
 
 ## Documentation
