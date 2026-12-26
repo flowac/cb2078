@@ -168,6 +168,10 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     return sys;
   }
 
+  public const func IsDirectorTickActive() -> Bool {
+    return this.m_tickDelayID != GetInvalidDelayID();
+  }
+
   private func ScheduleNextDirectorTick(gen: Int32) -> Void {
     let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(this.GetGameInstance());
     if IsDefined(ds) {

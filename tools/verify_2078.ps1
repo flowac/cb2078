@@ -705,7 +705,7 @@ try {
         $cetBad = 0
         foreach ($cf in @($cetInit, $cetScenarios)) {
             $cRaw = Get-Content -LiteralPath $cf -Raw -Encoding UTF8
-            if ($cRaw -match 'Edgerunners2076') {
+            if ($cRaw -match 'Edgerunners2076(?!_VO_pack_id)') {
                 Add-Failure "CET harness ($(Split-Path $cf -Leaf)) contains forbidden Edgerunners2076 reference."
                 $cetBad += 1
             }

@@ -851,6 +851,86 @@ local function reloadLatestQuickSaveStep(ctx, elapsed, dt)
   return "wait", "ql_unknown"
 end
 
+local function reloadNamedSaveStep(ctx, targetName, elapsed, dt)
+  local rpc = Edgerunners2078Dev.rpc
+  local st = ctx.data._nsl
+  if not st then
+    st = { phase = "goto_menu", requestedGen = rpc.savesGen, preLoadId = getPlayerEntityIdStr(), settleAccum = 0.0, readyTicks = 0 }
+    ctx.data._nsl = st
+  end
+
+  if st.phase == "goto_menu" then
+    if not isPreGameNow() then
+      if not st.sentMenu then
+        st.sentMenu = true
+        rpc.saveController = nil
+        rpc.savesList = {}
+        rpc.saveMetaByName = {}
+        rpc.saveMetaByIndex = {}
+        st.requestedGen = rpc.savesGen
+        local hMenu = getLiveRequestsHandler()
+        if not hMenu then return "fail", "no_requests_handler" end
+        pcall(function() hMenu:GotoMainMenu() end)
+      end
+      return "wait", "nsl_waiting_main_menu"
+    end
+    st.phase = "request_saves"
+    return "wait", "nsl_on_main_menu"
+  end
+
+  if st.phase == "request_saves" then
+    if not rpc.saveController then
+      return "wait", "nsl_waiting_save_controller"
+    end
+    if not st.requestedSaves then
+      st.requestedSaves = true
+      rpc.savesList = {}
+      rpc.saveMetaByName = {}
+      rpc.saveMetaByIndex = {}
+      st.requestedGen = rpc.savesGen
+      local hSaves = getLiveRequestsHandler()
+      if hSaves then
+        pcall(function() hSaves:RequestSavesForLoad() end)
+      end
+      return "wait", "nsl_requested_saves"
+    end
+    if rpc.savesGen <= st.requestedGen then
+      return "wait", "nsl_waiting_saves_list"
+    end
+    local idx, isModded, resolvedName = resolveSaveTarget(targetName)
+    if idx == nil then
+      return "fail", "named_save_not_found:" .. tostring(targetName)
+    end
+    local okDisp, method = dispatchLoadSaveIndex(idx, isModded)
+    if not okDisp then
+      return "fail", "named_save_dispatch_failed:" .. tostring(method)
+    end
+    rpc.simAdvancingTicks = 0
+    rpc.lastSimStamp = -1.0
+    addCheck(ctx, "named_save_reload_dispatched", true, string.format("%s %s idx=%d", tostring(method), tostring(resolvedName), idx))
+    st.phase = "wait_ready"
+    return "wait", "nsl_loading_" .. tostring(resolvedName)
+  end
+
+  if st.phase == "wait_ready" then
+    if isGameplayFullyReady() then
+      st.settleAccum = st.settleAccum + dt
+      st.readyTicks = st.readyTicks + 1
+      if st.settleAccum >= 1.5 and st.readyTicks >= 20 then
+        ctx.data._nsl = nil
+        return "done"
+      end
+      return "wait", "nsl_settling_gameplay"
+    else
+      st.settleAccum = 0.0
+      st.readyTicks = 0
+      return "wait", "nsl_waiting_gameplay_ready"
+    end
+  end
+
+  return "wait", "nsl_unknown"
+end
+
 local scenarioHelpers = {
   getSystems = getSystems,
   addCheck = addCheck,
@@ -874,6 +954,7 @@ local scenarioHelpers = {
   setFreeRoamSceneTier1 = setFreeRoamSceneTier1,
   requestQuickSave = requestQuickSave,
   reloadLatestQuickSaveStep = reloadLatestQuickSaveStep,
+  reloadNamedSaveStep = reloadNamedSaveStep,
   getPlayerEntityIdStr = getPlayerEntityIdStr,
   isPreGameNow = isPreGameNow,
   isInMenuNow = isInMenuNow

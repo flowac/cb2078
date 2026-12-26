@@ -690,7 +690,10 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
     let pid: EntityID = player.GetEntityID();
     let gms: ref<GodModeSystem> = GameInstance.GetGodModeSystem(gi);
     if IsDefined(gms) {
+      gms.RemoveGodMode(pid, gameGodModeType.Invulnerable, n"Edgerunners2078_TeleportGuard");
+      gms.RemoveGodMode(pid, gameGodModeType.Immortal, n"Edgerunners2078_TeleportGuard");
       gms.ClearGodMode(pid, n"Edgerunners2078_TeleportGuard");
+      gms.EnableOverride(pid, gameGodModeType.Mortal, n"Edgerunners2078_Flatline");
     }
     let ses: ref<StatusEffectSystem> = GameInstance.GetStatusEffectSystem(gi);
     if IsDefined(ses) {

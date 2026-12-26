@@ -15,7 +15,10 @@ param(
     [switch]$AllowDestructive,
     [switch]$ExitAfterRun,
     [string]$SaveFixture = '',
+    [ValidateSet('smoke', 'step3', 'step4', 'voice', 'all', 'gameplay', 'full', 'freeroam')]
     [string]$Suite = 'smoke',
+    [ValidateSet('FrenchVanilla', 'Chatterbox', 'None')]
+    [string]$VoicePackMode = 'FrenchVanilla',
     [string[]]$Scenarios = @(),
     [string]$CetModName = 'Edgerunners2078Dev',
     [string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077',
@@ -812,10 +815,43 @@ function Assert-DestructiveAllowed {
     }
 }
 
+function Set-VoicePackModeInGameDir {
+    param(
+        [string]$TargetGameDir,
+        [string]$SourceRepoRoot,
+        [ValidateSet('FrenchVanilla', 'Chatterbox', 'None')]
+        [string]$Mode
+    )
+    $dstArchiveDir = Join-Path $TargetGameDir 'archive\pc\mod'
+    if (-not [System.IO.Directory]::Exists($dstArchiveDir)) {
+        [System.IO.Directory]::CreateDirectory($dstArchiveDir) | Out-Null
+    }
+    # Strictly remove ONLY Edgerunners2078_Voices_*.archive (never touch 2076/2079)
+    foreach ($vf in @(Get-ChildItem -LiteralPath $dstArchiveDir -Filter 'Edgerunners2078_Voices_*.archive' -File -ErrorAction SilentlyContinue)) {
+        [System.IO.File]::Delete($vf.FullName)
+    }
+    if ($Mode -eq 'Chatterbox') {
+        $srcPack = Join-Path $SourceRepoRoot 'optional_voice_packs\Edgerunners2078_Voices_Chatterbox.archive'
+        if (-not [System.IO.File]::Exists($srcPack)) {
+            throw "Chatterbox voice pack not found: '$srcPack'"
+        }
+        [System.IO.File]::Copy($srcPack, (Join-Path $dstArchiveDir 'Edgerunners2078_Voices_Chatterbox.archive'), $true)
+    } elseif ($Mode -eq 'FrenchVanilla') {
+        $srcPack = Join-Path $SourceRepoRoot 'archive\pc\mod\Edgerunners2078_Voices_FrenchVanilla.archive'
+        if (-not [System.IO.File]::Exists($srcPack)) {
+            throw "FrenchVanilla voice pack not found: '$srcPack'"
+        }
+        [System.IO.File]::Copy($srcPack, (Join-Path $dstArchiveDir 'Edgerunners2078_Voices_FrenchVanilla.archive'), $true)
+    }
+}
+
 function Resolve-SuiteScenarios {
     param([string]$SuiteName)
     $voiceSc = @(
         'voice_pack_parity'
+    )
+    $freeroamSc = @(
+        'freeroam_organic_kickoff'
     )
     $gameplaySc = @(
         'voice_pack_parity',
@@ -823,7 +859,9 @@ function Resolve-SuiteScenarios {
         'gp2_act2_sms_prep_attitudes_and_safezone',
         'gp3_act3_konpeki_heist_real_triggers',
         'gp4_act4_motel_combat_time_and_kiwi',
-        'gp5_edge_cases_weakking_precombat_and_reload'
+        'gp5_edge_cases_weakking_precombat_and_reload',
+        'gp6_untested_branches_and_idle_tick',
+        'gp7_real_lethal_flatline'
     )
     $allSc = @(
         's0_q204_gate_and_boot',
@@ -844,6 +882,8 @@ function Resolve-SuiteScenarios {
         return @('step4_notell_motel_and_traps', 'step4_kiwi_alive_verdict_revoke_and_burnout', 'step4_kiwi_dead_branch_complete')
     } elseif ($SuiteName -eq 'voice') {
         return $voiceSc
+    } elseif ($SuiteName -eq 'freeroam') {
+        return $freeroamSc
     } elseif ($SuiteName -eq 'all') {
         return $allSc
     } elseif ($SuiteName -eq 'gameplay') {
@@ -851,7 +891,7 @@ function Resolve-SuiteScenarios {
     } elseif ($SuiteName -eq 'full') {
         return @($allSc + $gameplaySc)
     }
-    throw "Unknown -Suite '$SuiteName'. Valid suites: smoke, step3, step4, voice, all, gameplay, full."
+    throw "Unknown -Suite '$SuiteName'. Valid suites: smoke, step3, step4, voice, freeroam, all, gameplay, full."
 }
 
 # ---------------------------------------------------------------------------
@@ -1091,10 +1131,14 @@ if ($SelfTest) {
             }
         }
 
-        Run-UnitTest 'Resolve-SuiteScenarios (-Suite voice/all/gameplay/full + unknown fail-closed)' {
+        Run-UnitTest 'Resolve-SuiteScenarios (-Suite voice/freeroam/all/gameplay/full + unknown fail-closed)' {
             $voiceSc = @(Resolve-SuiteScenarios -SuiteName 'voice')
             if ($voiceSc.Count -ne 1 -or $voiceSc[0] -ne 'voice_pack_parity') {
                 throw "Expected 1 scenario for -Suite voice, got $($voiceSc -join ', ')"
+            }
+            $frSc = @(Resolve-SuiteScenarios -SuiteName 'freeroam')
+            if ($frSc.Count -ne 1 -or $frSc[0] -ne 'freeroam_organic_kickoff') {
+                throw "Expected 1 scenario for -Suite freeroam, got $($frSc -join ', ')"
             }
             $allSc = @(Resolve-SuiteScenarios -SuiteName 'all')
             if ($allSc.Count -ne 9) { throw "Expected 9 scenarios for -Suite all, got $($allSc.Count)" }
@@ -1102,15 +1146,41 @@ if ($SelfTest) {
                 throw "Unexpected scenario ordering: $($allSc -join ', ')"
             }
             $gpSc = @(Resolve-SuiteScenarios -SuiteName 'gameplay')
-            if ($gpSc.Count -ne 6) { throw "Expected 6 scenarios for -Suite gameplay, got $($gpSc.Count)" }
-            if ($gpSc[0] -ne 'voice_pack_parity' -or $gpSc[5] -ne 'gp5_edge_cases_weakking_precombat_and_reload') {
+            if ($gpSc.Count -ne 8) { throw "Expected 8 scenarios for -Suite gameplay, got $($gpSc.Count)" }
+            if ($gpSc[0] -ne 'voice_pack_parity' -or $gpSc[7] -ne 'gp7_real_lethal_flatline') {
                 throw "Unexpected gameplay ordering: $($gpSc -join ', ')"
             }
             $fullSc = @(Resolve-SuiteScenarios -SuiteName 'full')
-            if ($fullSc.Count -ne 15) { throw "Expected 15 scenarios for -Suite full, got $($fullSc.Count)" }
+            if ($fullSc.Count -ne 17) { throw "Expected 17 scenarios for -Suite full, got $($fullSc.Count)" }
             $refusedUnknown = $false
             try { $null = Resolve-SuiteScenarios -SuiteName 'nonexistent_suite' } catch { $refusedUnknown = $true }
             if (-not $refusedUnknown) { throw 'Expected unknown suite to fail closed' }
+        }
+
+        Run-UnitTest 'Set-VoicePackModeInGameDir swaps 2078 packs only (preserves 2076/2079)' {
+            $vpRepo = Join-Path $stRoot 'vp_repo'
+            $vpGame = Join-Path $stRoot 'vp_game'
+            $vpGameMod = Join-Path $vpGame 'archive\pc\mod'
+            New-Item -ItemType Directory -Path (Join-Path $vpRepo 'archive\pc\mod'), (Join-Path $vpRepo 'optional_voice_packs'), $vpGameMod -Force | Out-Null
+            Write-TextAtomic -Path (Join-Path $vpRepo 'archive\pc\mod\Edgerunners2078_Voices_FrenchVanilla.archive') -Content 'FV'
+            Write-TextAtomic -Path (Join-Path $vpRepo 'optional_voice_packs\Edgerunners2078_Voices_Chatterbox.archive') -Content 'CB'
+            Write-TextAtomic -Path (Join-Path $vpGameMod 'Edgerunners2078_Voices_FrenchVanilla.archive') -Content 'FV'
+            Write-TextAtomic -Path (Join-Path $vpGameMod 'Edgerunners2076_Voices_FrenchVanilla.archive') -Content 'KEEP_2076'
+            Write-TextAtomic -Path (Join-Path $vpGameMod 'Edgerunners2079_Voices_FrenchVanilla.archive') -Content 'KEEP_2079'
+
+            Set-VoicePackModeInGameDir -TargetGameDir $vpGame -SourceRepoRoot $vpRepo -Mode 'Chatterbox'
+            if (-not (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2078_Voices_Chatterbox.archive'))) { throw 'Chatterbox pack not installed' }
+            if (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2078_Voices_FrenchVanilla.archive')) { throw 'FrenchVanilla should be removed in Chatterbox mode' }
+            if (-not (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2076_Voices_FrenchVanilla.archive'))) { throw '2076 pack was touched' }
+            if (-not (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2079_Voices_FrenchVanilla.archive'))) { throw '2079 pack was touched' }
+
+            Set-VoicePackModeInGameDir -TargetGameDir $vpGame -SourceRepoRoot $vpRepo -Mode 'None'
+            $rem2078 = @(Get-ChildItem -LiteralPath $vpGameMod -Filter 'Edgerunners2078_Voices_*.archive' -File)
+            if ($rem2078.Count -ne 0) { throw 'None mode left 2078 voice archive behind' }
+
+            Set-VoicePackModeInGameDir -TargetGameDir $vpGame -SourceRepoRoot $vpRepo -Mode 'FrenchVanilla'
+            if (-not (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2078_Voices_FrenchVanilla.archive'))) { throw 'FrenchVanilla not restored' }
+            if (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2078_Voices_Chatterbox.archive')) { throw 'Chatterbox not removed on restore' }
         }
     } finally {
         if (Test-Path -LiteralPath $stRoot) {
@@ -1167,6 +1237,7 @@ $stagedSlotName = ''
 $managedProc = $null
 $managedTicks = [long]0
 $cetHarnessDir = ''
+$voicePackSwapped = $false
 $runStartUtc = [DateTime]::UtcNow
 
 try {
@@ -1192,6 +1263,16 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "deploy_to_gamedir.ps1 failed with exit $LASTEXITCODE"
         }
+    }
+
+    # 2b. Optional -VoicePackMode swap (only while game is stopped; restored in finally)
+    if ($VoicePackMode -ne 'FrenchVanilla') {
+        if ($existingGame.Count -gt 0) {
+            throw "Cannot swap -VoicePackMode '$VoicePackMode' while Cyberpunk2077.exe is running."
+        }
+        Set-VoicePackModeInGameDir -TargetGameDir $GameDir -SourceRepoRoot $RepoRoot -Mode $VoicePackMode
+        $voicePackSwapped = $true
+        Write-Host "Configured GameDir voice pack mode: $VoicePackMode"
     }
 
     $cetHarnessDir = Resolve-CetHarnessModDir -CetModsRoot $CetModsRoot -PreferredModName $CetModName
@@ -1250,7 +1331,7 @@ try {
         if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile -Force -ErrorAction SilentlyContinue }
         Write-TextAtomic -Path $cmdFile -Content ($Payload | ConvertTo-Json -Depth 10)
         $deadline = [DateTime]::UtcNow.AddSeconds($RpcTimeoutSec)
-        $isLoadCmd = ([string]$Payload['cmd'] -eq 'load_save' -or ($Payload.ContainsKey('scenario') -and [string]$Payload['scenario'] -eq 'gp5_edge_cases_weakking_precombat_and_reload'))
+        $isLoadCmd = ([string]$Payload['cmd'] -eq 'load_save' -or ($Payload.ContainsKey('scenario') -and ([string]$Payload['scenario'] -eq 'gp5_edge_cases_weakking_precombat_and_reload' -or [string]$Payload['scenario'] -eq 'gp7_real_lethal_flatline')))
         while ([DateTime]::UtcNow -lt $deadline) {
             if ($managedProc.HasExited) {
                 throw "Cyberpunk2077.exe exited unexpectedly during RPC '$($Payload['cmd'])' (exit=$($managedProc.ExitCode))."
@@ -1379,7 +1460,15 @@ try {
     foreach ($scName in $Scenarios) {
         Write-Host "Running scenario: $scName ..."
         $scTimeout = if ($scName -like 'gp*') { [Math]::Max($TimeoutSec, 180) } else { $TimeoutSec }
-        $scRes = Invoke-GitlRpc -Payload @{ cmd = 'run_scenario'; scenario = $scName } -RpcTimeoutSec $scTimeout
+        $rpcPayload = @{ cmd = 'run_scenario'; scenario = $scName }
+        if ($scName -eq 'voice_pack_parity') {
+            $expectedPackId = if ($VoicePackMode -eq 'None') { '' } else { $VoicePackMode }
+            $rpcPayload['params'] = @{ expectedPack = $expectedPackId }
+        } elseif ($scName -eq 'gp7_real_lethal_flatline') {
+            $reloadSlot = if (-not [string]::IsNullOrEmpty($stagedSlotName)) { $stagedSlotName } else { 'ManualSave-900' }
+            $rpcPayload['params'] = @{ reloadSaveName = $reloadSlot }
+        }
+        $scRes = Invoke-GitlRpc -Payload $rpcPayload -RpcTimeoutSec $scTimeout
         $scenarioResults.Add($scRes) | Out-Null
         if ($scRes.ok) {
             Write-Host "[PASS] $scName ($($scRes.checks.Count) checks)" -ForegroundColor Green
@@ -1445,6 +1534,17 @@ try {
         }
         if ([System.IO.File]::Exists($ManagedGamePath)) {
             Remove-Item -LiteralPath $ManagedGamePath -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if ($voicePackSwapped) {
+        $stillRunningVp = (@(Get-Process -Name 'Cyberpunk2077' -ErrorAction SilentlyContinue).Count -gt 0)
+        if (-not $stillRunningVp) {
+            try {
+                Set-VoicePackModeInGameDir -TargetGameDir $GameDir -SourceRepoRoot $RepoRoot -Mode 'FrenchVanilla'
+                Write-Host 'Restored Edgerunners2078_Voices_FrenchVanilla.archive in GameDir.'
+            } catch {
+                Write-Warning "Failed to restore FrenchVanilla voice pack: $($_.Exception.Message)"
+            }
         }
     }
     if (-not [string]::IsNullOrEmpty($stagedSlotName) -and [System.IO.File]::Exists($SaveJournalPath)) {

@@ -1641,7 +1641,435 @@ local function buildGp5EdgeCasesWeakkingPrecombatAndReload(h)
   }
 end
 
-local function buildVoicePackParity(h)
+local function buildGp6UntestedBranchesAndIdleTick(h)
+  return {
+    {
+      name = "gp6_lucy_wait1_accept_and_idle_tick_stop",
+      timeout = 24.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.init then
+          ctx.data.init = true
+          sys.encounter:DebugSetTestKickoffBypass(true)
+          sys.state:Reset2078StoryFacts()
+          sys.encounter:DebugResetRuntimeState()
+          h.addCheck(ctx, "gp6_director_tick_active_initially", sys.encounter:IsDirectorTickActive() == true, tostring(sys.encounter:IsDirectorTickActive()))
+          sys.state:SetWarmupCount(2)
+          sys.state:SetStageInt(3)
+          sys.state:StartWaitClock(1, 1800)
+          sys.encounter:DebugExpireActiveWaitClock()
+          return "wait", "waiting_lucy_wait1_hub207801"
+        end
+        if not ctx.data.accepted1 then
+          if sys.encounter:GetActiveDialogHubId() ~= 207801 then
+            return "wait", "waiting_hub_207801_got_" .. tostring(sys.encounter:GetActiveDialogHubId())
+          end
+          sys.encounter:DebugSelectDialogChoice(207801, 0)
+          ctx.data.accepted1 = true
+          ctx.data.accepted1At = elapsed
+          return "wait", "waiting_tick_stop_after_wait1_accept"
+        end
+        if (elapsed - ctx.data.accepted1At) < 1.2 then
+          return "wait", "waiting_1_2s_for_idle_tick_stop"
+        end
+        local stage10 = sys.state:GetStageInt()
+        local calledOff = sys.state:GetFactValue(CName.new("edgerunners2078_heist_called_off"))
+        local p = Game.GetPlayer()
+        local pos = p and p:GetWorldPosition() or nil
+        local notAtVik = (pos == nil) or (math.abs(pos.z - 11.65) > 2.0)
+        local tickStopped = (sys.encounter:IsDirectorTickActive() == false)
+        h.addCheck(ctx, "gp6_wait1_accept_called_off_no_vik", stage10 == 10 and calledOff == 1 and notAtVik, string.format("stage=%d calledOff=%d z=%.2f", stage10, calledOff, pos and pos.z or -1))
+        h.addCheck(ctx, "gp6_wait1_accept_stops_director_tick", tickStopped, "tickActive=" .. tostring(sys.encounter:IsDirectorTickActive()))
+        -- Reset and verify director tick restarts
+        sys.state:Reset2078StoryFacts()
+        sys.encounter:DebugResetRuntimeState()
+        ctx.data.resetAt = elapsed
+        return "done"
+      end
+    },
+    {
+      name = "gp6_reset_restarts_tick_and_wait2_accept_and_refuse",
+      timeout = 32.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.checkedRestart then
+          if elapsed < 0.6 then return "wait", "verifying_tick_restart" end
+          h.addCheck(ctx, "gp6_debug_reset_restarts_director_tick", sys.encounter:IsDirectorTickActive() == true, "tickActive=" .. tostring(sys.encounter:IsDirectorTickActive()))
+          ctx.data.checkedRestart = true
+          -- Lucy Wait #2 [Accept] (Stage 5 -> Wait2 clock expired -> Hub 207806 choice 0)
+          sys.state:SetStageInt(5)
+          sys.state:StartWaitClock(2, 1800)
+          sys.encounter:DebugExpireActiveWaitClock()
+          return "wait", "waiting_hub_207806_accept"
+        end
+        if not ctx.data.wait2Accepted then
+          if sys.encounter:GetActiveDialogHubId() ~= 207806 then
+            return "wait", "waiting_hub_207806_got_" .. tostring(sys.encounter:GetActiveDialogHubId())
+          end
+          sys.encounter:DebugSelectDialogChoice(207806, 0)
+          ctx.data.wait2Accepted = true
+          ctx.data.wait2AccAt = elapsed
+          return "wait", "waiting_tick_stop_wait2_accept"
+        end
+        if not ctx.data.checkedWait2Accept then
+          if (elapsed - ctx.data.wait2AccAt) < 1.2 then
+            return "wait", "waiting_1_2s_wait2_idle_tick"
+          end
+          local st = sys.state:GetStageInt()
+          local co = sys.state:GetFactValue(CName.new("edgerunners2078_heist_called_off"))
+          local p = Game.GetPlayer()
+          local pos = p and p:GetWorldPosition() or nil
+          local notAtVik = (pos == nil) or (math.abs(pos.z - 11.65) > 2.0)
+          local stopped = (sys.encounter:IsDirectorTickActive() == false)
+          h.addCheck(ctx, "gp6_wait2_accept_called_off_and_idle_tick", st == 10 and co == 2 and notAtVik and stopped, string.format("stage=%d calledOff=%d z=%.2f tickActive=%s", st, co, pos and pos.z or -1, tostring(sys.encounter:IsDirectorTickActive())))
+          ctx.data.checkedWait2Accept = true
+          -- Lucy Wait #2 [Refuse] -> Vik wakeup (Z ~ 11.65), Stage 10, calledOff=2
+          sys.state:Reset2078StoryFacts()
+          sys.encounter:DebugResetRuntimeState()
+          sys.state:SetStageInt(5)
+          sys.state:StartWaitClock(2, 1800)
+          sys.encounter:DebugExpireActiveWaitClock()
+          return "wait", "waiting_hub_207806_refuse"
+        end
+        if not ctx.data.wait2Refused then
+          if sys.encounter:GetActiveDialogHubId() ~= 207806 then
+            return "wait", "waiting_hub_207806_refuse_got_" .. tostring(sys.encounter:GetActiveDialogHubId())
+          end
+          sys.encounter:DebugSelectDialogChoice(207806, 1)
+          ctx.data.wait2Refused = true
+          ctx.data.wait2RefAt = elapsed
+          return "wait", "waiting_wait2_refuse_vik_wakeup"
+        end
+        if (elapsed - ctx.data.wait2RefAt) < 3.5 or sys.state:IsKnockoutPending() or sys.cast:IsIndoorTeleportSettling() then
+          return "wait", "settling_wait2_vik_wakeup"
+        end
+        local p = Game.GetPlayer()
+        local pos = p and p:GetWorldPosition() or nil
+        local zDelta = pos and math.abs(pos.z - 11.65) or 999.0
+        local st = sys.state:GetStageInt()
+        local co = sys.state:GetFactValue(CName.new("edgerunners2078_heist_called_off"))
+        h.addCheck(ctx, "gp6_wait2_refuse_vik_wakeup", zDelta < 2.0 and st == 10 and co == 2, string.format("z=%.2f stage=%d calledOff=%d", pos and pos.z or -1, st, co))
+        return "done"
+      end
+    },
+    {
+      name = "gp6_allfoods_skip_judy_peaceful_rebecca_vent_and_stage15_idle",
+      timeout = 36.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.afInit then
+          ctx.data.afInit = true
+          sys.state:Reset2078StoryFacts()
+          sys.encounter:DebugResetRuntimeState()
+          sys.state:SetStageInt(4)
+          h.teleportPlayer(-754.0, 2168.0, 52.85, 67.0, false)
+          return "wait", "moving_to_allfoods_skip"
+        end
+        if not ctx.data.afSkipped then
+          if sys.cast:IsTeleportSettling() then return "wait", "settling_allfoods" end
+          if not ctx.data.afTriggered then
+            ctx.data.afTriggered = true
+            if sys.encounter:GetActiveDialogHubId() ~= 207803 then
+              sys.encounter:DebugTriggerStep2Beat(1)
+            end
+            return "wait", "waiting_hub_207803"
+          end
+          if sys.encounter:GetActiveDialogHubId() ~= 207803 then
+            if sys.encounter:GetPendingDialogHubId() == 207803 then
+              h.clearForeignDialogHub()
+            end
+            return "wait", "waiting_hub_207803"
+          end
+          sys.encounter:DebugSelectDialogChoice(207803, 1)
+          local afRes = sys.state:GetAllFoodsResolved()
+          local hasFh = sys.state:HasFlathead()
+          h.addCheck(ctx, "gp6_allfoods_skip_flathead", afRes == 2 and not hasFh, string.format("af=%d hasFlathead=%s", afRes, tostring(hasFh)))
+          ctx.data.afSkipped = true
+          -- Judy [Leave peacefully] (Hub 207805 choice 0)
+          h.teleportPlayer(-895.13, 1859.91, 43.12, 90.0, true)
+          return "wait", "moving_to_judy_peaceful"
+        end
+        if not ctx.data.judyPeaceful then
+          if sys.cast:IsTeleportSettling() then return "wait", "settling_judy" end
+          if not ctx.data.judyTriggered then
+            ctx.data.judyTriggered = true
+            h.clearForeignDialogHub()
+            if sys.encounter:GetActiveDialogHubId() ~= 207805 then
+              sys.encounter:DebugTriggerStep2Beat(3)
+            end
+            return "wait", "waiting_hub_207805"
+          end
+          if sys.encounter:GetActiveDialogHubId() ~= 207805 then
+            if sys.encounter:GetPendingDialogHubId() == 207805 then
+              h.clearForeignDialogHub()
+            end
+            return "wait", "waiting_hub_207805"
+          end
+          sys.encounter:DebugSelectDialogChoice(207805, 0)
+          local jw = sys.state:GetJudyWarned()
+          local p = Game.GetPlayer()
+          local inCombat = (p ~= nil and p:IsInCombat() == true)
+          h.addCheck(ctx, "gp6_judy_leave_peacefully", jw == 1 and not inCombat, string.format("judy_warned=%d inCombat=%s", jw, tostring(inCombat)))
+          ctx.data.judyPeaceful = true
+          -- Room 204 [Let Rebecca vent] (Hub 207814 choice 1)
+          sys.state:Reset2078StoryFacts()
+          sys.encounter:DebugResetRuntimeState()
+          sys.state:SetStageInt(11)
+          h.teleportPlayer(-1129.58, 1327.25, 28.0, 0.0, true)
+          return "wait", "moving_to_room204_vent"
+        end
+        if not ctx.data.rebVented then
+          if sys.cast:IsTeleportSettling() then return "wait", "settling_room204" end
+          if not ctx.data.motelTriggered then
+            ctx.data.motelTriggered = true
+            h.clearForeignDialogHub()
+            if sys.state:GetStageInt() ~= 12 then
+              sys.encounter:DebugTriggerStep4Beat(1)
+            end
+            return "wait", "waiting_hub_207814"
+          end
+          if sys.encounter:GetActiveDialogHubId() ~= 207814 then
+            if sys.encounter:GetPendingDialogHubId() == 207814 then
+              h.clearForeignDialogHub()
+            end
+            return "wait", "waiting_hub_207814"
+          end
+          sys.encounter:DebugSelectDialogChoice(207814, 1)
+          ctx.data.rebVented = true
+          ctx.data.rebVentAt = elapsed
+          return "wait", "waiting_hub_207815_after_vent"
+        end
+        if not ctx.data.rebChecked then
+          if sys.encounter:GetActiveDialogHubId() ~= 207815 and (elapsed - ctx.data.rebVentAt) < 5.0 then
+            return "wait", "waiting_hub_207815"
+          end
+          local teased = sys.state:IsRebeccaTeased()
+          local killed = sys.state:IsRebeccaKilled()
+          local knocked = sys.state:HasTakemuraKnocked()
+          local rebAlive = (sys.cast:GetFirstAlivePuppetByRoleInt(1) ~= nil)
+          local hub15 = (sys.encounter:GetActiveDialogHubId() == 207815)
+          h.addCheck(ctx, "gp6_rebecca_vent_keeps_alive_opens_207815", (not teased) and (not killed) and knocked and rebAlive and hub15, string.format("teased=%s killed=%s knock=%s rebAlive=%s hub=%d", tostring(teased), tostring(killed), tostring(knocked), tostring(rebAlive), sys.encounter:GetActiveDialogHubId()))
+          ctx.data.rebChecked = true
+          -- Stage 15 (QuestComplete) via Kiwi peaceful finale -> IsDirectorTickActive() == false
+          sys.state:Reset2078StoryFacts()
+          sys.encounter:DebugResetRuntimeState()
+          local qs = Game.GetQuestsSystem()
+          if qs then
+            qs:SetFact(CName.new("edgerunners_kiwi_dead"), 0)
+          end
+          sys.state:SetStageInt(14)
+          sys.encounter:DebugTriggerStep4Beat(6)
+          sys.encounter:DebugSelectDialogChoice(207816, 0)
+          ctx.data.stage15At = elapsed
+          return "wait", "waiting_stage15_idle_tick_stop"
+        end
+        if (elapsed - ctx.data.stage15At) < 1.2 then
+          return "wait", "waiting_1_2s_stage15_idle"
+        end
+        local st15 = sys.state:GetStageInt()
+        local stopped15 = (sys.encounter:IsDirectorTickActive() == false)
+        h.addCheck(ctx, "gp6_stage15_stops_director_tick", st15 == 15 and stopped15, string.format("stage=%d tickActive=%s", st15, tostring(sys.encounter:IsDirectorTickActive())))
+        return "done"
+      end
+    }
+  }
+end
+
+local function buildGp7RealLethalFlatline(h, params)
+  local reloadSaveName = (params and params.reloadSaveName and tostring(params.reloadSaveName) ~= "") and tostring(params.reloadSaveName) or "ManualSave-900"
+  return {
+    {
+      name = "gp7_real_lethal_flatline_over_teleport_guard",
+      timeout = 24.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.init then
+          ctx.data.init = true
+          sys.encounter:DebugSetTestKickoffBypass(true)
+          sys.state:Reset2078StoryFacts()
+          sys.encounter:DebugResetRuntimeState()
+          sys.feedback:DebugSetSuppressLethalKillForTest(false)
+          sys.state:SetStageInt(11)
+          -- Indoor teleport activates Edgerunners2078_TeleportGuard godmode (~1.5s window)
+          h.teleportPlayer(-1129.58, 1327.25, 28.0, 0.0, true)
+          ctx.data.tpAt = elapsed
+          return "wait", "activating_teleport_guard"
+        end
+        if not ctx.data.firedKill then
+          if (elapsed - ctx.data.tpAt) < 0.25 then
+            return "wait", "waiting_guard_apply"
+          end
+          local guardActive = sys.cast:IsIndoorTeleportSettling() == true
+          h.addCheck(ctx, "gp7_teleport_guard_active_before_flatline", guardActive, "settling=" .. tostring(guardActive))
+          sys.state:SetStageInt(12)
+          sys.state:SetTakemuraKnocked(false)
+          sys.encounter:DebugTriggerStep4Beat(2)
+          sys.encounter:DebugSelectDialogChoice(207815, 0)
+          ctx.data.firedKill = true
+          ctx.data.killAt = elapsed
+          return "wait", "waiting_player_flatline"
+        end
+        local p = Game.GetPlayer()
+        local isDead = false
+        local hp = 100.0
+        if p then
+          pcall(function() isDead = (p:IsDead() == true) end)
+          pcall(function()
+            local sps = Game.GetStatPoolsSystem()
+            if sps then
+              hp = tonumber(sps:GetStatPoolValue(p:GetEntityID(), gamedataStatPoolType.Health, false)) or hp
+            end
+          end)
+        end
+        if isDead or hp <= 0.0 then
+          h.addCheck(ctx, "gp7_real_flatline_killed_player", true, string.format("isDead=%s hp=%.1f reason=%d", tostring(isDead), hp, sys.state:GetFlatlineReason()))
+          sys.feedback:DebugSetSuppressLethalKillForTest(true)
+          return "done"
+        end
+        if (elapsed - ctx.data.killAt) >= 4.5 then
+          sys.feedback:DebugSetSuppressLethalKillForTest(true)
+          return "fail", string.format("player_survived_flatline:isDead=%s_hp=%.1f", tostring(isDead), hp)
+        end
+        return "wait", "waiting_player_death"
+      end
+    },
+    {
+      name = "gp7_reload_clean_save_after_flatline",
+      timeout = 120.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed, dt)
+        local res, det = h.reloadNamedSaveStep(ctx, reloadSaveName, elapsed, dt)
+        if res ~= "done" then return res, det end
+        local p = Game.GetPlayer()
+        local isDead = false
+        if p then pcall(function() isDead = (p:IsDead() == true) end) end
+        h.addCheck(ctx, "gp7_player_alive_after_reload", (p ~= nil and not isDead), string.format("save=%s isDead=%s", reloadSaveName, tostring(isDead)))
+        return "done"
+      end
+    }
+  }
+end
+
+local function buildFreeRoamOrganicKickoff(h)
+  return {
+    {
+      name = "freeroam_organic_stage0_to_1",
+      timeout = 20.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.init then
+          ctx.data.init = true
+          sys.encounter:DebugSetTestKickoffBypass(false)
+          sys.state:Reset2078StoryFacts()
+          sys.encounter:DebugResetRuntimeState()
+          local blocked = (sys.encounter:IsFreeRoamKickoffBlocked() == true)
+          h.addCheck(ctx, "freeroam_not_q204_blocked", not blocked, "blocked=" .. tostring(blocked))
+          if blocked then
+            return "fail", "freeroam_save_unexpectedly_blocked_by_q204_gate"
+          end
+          return "wait", "waiting_organic_director_kickoff"
+        end
+        local st = sys.state:GetStageInt()
+        if st >= 1 then
+          local tickActive = (sys.encounter:IsDirectorTickActive() == true)
+          local jOk, jSt = h.checkJournalEntryState("quests/side_quest/edgerunners_2078/phase_step1/01_warmup_little_china", "gameJournalQuestObjective", "Active")
+          h.addCheck(ctx, "freeroam_organic_kickoff_stage1", st == 1 and tickActive, string.format("stage=%d tickActive=%s elapsed=%.2fs", st, tostring(tickActive), elapsed))
+          h.addCheck(ctx, "freeroam_organic_objective_active", jOk, "obj=" .. tostring(jSt))
+          return "done"
+        end
+        return "wait", "waiting_stage_1_got_" .. tostring(st)
+      end
+    }
+  }
+end
+
+local function buildVoicePackParity(h, params)
+  local expectedPack = "FrenchVanilla"
+  if params and params.expectedPack ~= nil then
+    expectedPack = tostring(params.expectedPack)
+  end
+
+  if expectedPack == "Chatterbox" then
+    return {
+      {
+        name = "voice_pack_chatterbox_loaded_and_probes",
+        timeout = 20.0,
+        abortOnTimeout = true,
+        run = function(ctx)
+          local sys = h.getSystems()
+          local packId = tostring(sys.feedback:GetLoadedVoicePackId() or "")
+          h.addCheck(ctx, "voice_pack_id_chatterbox", packId == "Chatterbox", "packId=" .. packId)
+          if packId ~= "Chatterbox" then
+            return "fail", "expected_Chatterbox_got_" .. packId
+          end
+
+          local p = Game.GetPlayer()
+          local gName = p and NameToString(p:GetResolvedGenderName()) or "Male"
+          local vClip = (gName == "Female") and "v_f_002" or "v_m_002"
+
+          local cbProbes = {
+            { speaker = "V", clip = vClip, fbKey = "Edgerunners2078_Journal_Reply_LucyWait2_Wait", mustContain = "30 minutes" },
+            { speaker = "Viktor", clip = "viktor_001", fbKey = "Edgerunners2078_Sub_Vik_Wakeup", mustContain = "" },
+            { speaker = "Takemura", clip = "takemura_001", fbKey = "Edgerunners2078_Sub_Motel_TakemuraKnock", mustContain = "" }
+          }
+          for _, pr in ipairs(cbProbes) do
+            local beforeCnt = tonumber(sys.feedback:GetLastPlayedVoiceCount()) or 0
+            sys.feedback:PlayVoiceLine(pr.speaker, pr.clip, CName.new(pr.fbKey), "", 4.0)
+            local afterCnt = tonumber(sys.feedback:GetLastPlayedVoiceCount()) or 0
+            local gotText = tostring(sys.feedback:GetLastPlayedVoiceText() or "")
+            local okMatch = (afterCnt == beforeCnt + 1) and (gotText ~= "") and (pr.mustContain == "" or string.find(string.lower(gotText), string.lower(pr.mustContain), 1, true) ~= nil)
+            h.addCheck(ctx, "chatterbox_probe_" .. pr.clip, okMatch, string.format("cnt=%d->%d text=%s", beforeCnt, afterCnt, gotText))
+          end
+
+          sys.feedback:StopActiveVoiceLine()
+          sys.feedback:ClearSubtitle()
+          return "done"
+        end
+      }
+    }
+  end
+
+  if expectedPack == "" then
+    return {
+      {
+        name = "voice_pack_none_graceful_subtitle_fallback",
+        timeout = 20.0,
+        abortOnTimeout = true,
+        run = function(ctx)
+          local sys = h.getSystems()
+          local packId = tostring(sys.feedback:GetLoadedVoicePackId() or "")
+          h.addCheck(ctx, "voice_pack_id_empty", packId == "", "packId=" .. packId)
+          if packId ~= "" then
+            return "fail", "expected_empty_packId_got_" .. packId
+          end
+
+          local noneProbes = {
+            { speaker = "Rebecca", clip = "rebecca_001", fbKey = "Edgerunners2078_Sub_Warmup1_Start" },
+            { speaker = "Kiwi", clip = "kiwi_001", fbKey = "Edgerunners2078_Sub_Kiwi_Verdict" },
+            { speaker = "V", clip = "v_f_001", fbKey = "Edgerunners2078_Journal_Reply_LucyWait" }
+          }
+          for _, pr in ipairs(noneProbes) do
+            local beforeCnt = tonumber(sys.feedback:GetLastPlayedVoiceCount()) or 0
+            sys.feedback:PlayVoiceLine(pr.speaker, pr.clip, CName.new(pr.fbKey), "", 4.0)
+            local afterCnt = tonumber(sys.feedback:GetLastPlayedVoiceCount()) or 0
+            local gotText = tostring(sys.feedback:GetLastPlayedVoiceText() or "")
+            local okFallback = (afterCnt == beforeCnt + 1) and (gotText ~= "") and (gotText ~= pr.fbKey)
+            h.addCheck(ctx, "none_fallback_probe_" .. pr.clip, okFallback, string.format("cnt=%d->%d text=%s", beforeCnt, afterCnt, gotText))
+          end
+
+          sys.feedback:StopActiveVoiceLine()
+          sys.feedback:ClearSubtitle()
+          return "done"
+        end
+      }
+    }
+  end
+
   return {
     {
       name = "voice_pack_loaded_and_unshadowed",
@@ -1651,6 +2079,9 @@ local function buildVoicePackParity(h)
         local sys = h.getSystems()
         local packId = tostring(sys.feedback:GetLoadedVoicePackId() or "")
         h.addCheck(ctx, "voice_pack_id_french_vanilla", packId == "FrenchVanilla", "packId=" .. packId)
+        local cb2076PackId = tostring(GetLocalizedTextByKey(CName.new("Edgerunners2076_VO_pack_id")) or "")
+        local cb2076Ok = (cb2076PackId ~= "" and cb2076PackId ~= "Edgerunners2076_VO_pack_id")
+        h.addCheck(ctx, "cb2076_voice_pack_coinstall_intact", cb2076Ok, "cb2076_packId=" .. cb2076PackId)
         if packId ~= "FrenchVanilla" then
           return "fail", "expected_FrenchVanilla_got_" .. packId
         end
@@ -1781,8 +2212,14 @@ function M.build(name, helpers, params)
     return buildGp4Act4MotelCombatTimeAndKiwi(helpers)
   elseif name == "gp5_edge_cases_weakking_precombat_and_reload" then
     return buildGp5EdgeCasesWeakkingPrecombatAndReload(helpers)
+  elseif name == "gp6_untested_branches_and_idle_tick" then
+    return buildGp6UntestedBranchesAndIdleTick(helpers)
+  elseif name == "gp7_real_lethal_flatline" then
+    return buildGp7RealLethalFlatline(helpers, params)
+  elseif name == "freeroam_organic_kickoff" then
+    return buildFreeRoamOrganicKickoff(helpers)
   elseif name == "voice_pack_parity" then
-    return buildVoicePackParity(helpers)
+    return buildVoicePackParity(helpers, params)
   end
   return nil
 end
