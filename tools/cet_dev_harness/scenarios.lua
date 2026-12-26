@@ -1049,7 +1049,7 @@ local function buildGp2Act2SmsPrepAttitudesAndSafezone(h)
         if not ctx.data.innerK then
           if sys.cast:IsTeleportSettling() or elapsed < 1.5 then return "wait", "settling_konpeki_outer" end
           ctx.data.innerK = true
-          -- Inside <=52m EncounterTriggerRadius, outside >28m KonpekiIgnorePushRadius
+          -- Inside <=52m EncounterTriggerRadius, outside >12m KonpekiEntrancePosition door auto-ignore
           h.teleportPlayer(-2312.0, 1696.0, 18.4, -62.0, false)
           return "wait", "entering_konpeki_approach"
         end
@@ -1398,9 +1398,9 @@ local function buildGp4Act4MotelCombatTimeAndKiwi(h)
           ctx.data.checkedBump = true
           local kiwi = sys.cast:GetFirstAlivePuppetByRoleInt(3)
           if kiwi then
-            h.damageNpcHealthPct(kiwi, 20.0)
+            h.hitNpcByPlayer(kiwi)
           end
-          return "wait", "testing_kiwi_20pct_attack_burnout"
+          return "wait", "testing_kiwi_player_hit_burnout"
         end
         if not ctx.data.checkedAttack then
           if sys.state:GetFlatlineReason() ~= 3 then

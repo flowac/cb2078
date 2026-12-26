@@ -63,6 +63,11 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   private let m_penthouseBeatDelayID: DelayID;
   private let m_testKickoffBypass: Bool;
 
+  // Cached sibling ScriptableSystem weak references (cleared in OnDetach)
+  private let m_stateSys: wref<Edgerunners2078StateSystem>;
+  private let m_castSys: wref<Edgerunners2078CastSystem>;
+  private let m_fbSys: wref<Edgerunners2078FeedbackSystem>;
+
   // DialogChoiceHubs state
   private let m_activeDialogHubID: Int32;
   private let m_activeDialogHubs: DialogChoiceHubs;
@@ -90,7 +95,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     this.RestartDirectorLoop();
   }
 
-  public func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+  private func ResetRuntimeEncounterFlags() -> Void {
     this.m_warmup1Spawned = false;
     this.m_warmup2Spawned = false;
     this.m_lucyConfrontationSpawned = false;
@@ -108,7 +113,16 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     this.m_takemuraFighting = false;
     this.m_kiwiFinalSpawned = false;
     this.m_penthouseBeatGen += 1;
+    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(this.GetGameInstance());
+    if IsDefined(ds) && this.m_penthouseBeatDelayID != GetInvalidDelayID() {
+      ds.CancelDelay(this.m_penthouseBeatDelayID);
+      this.m_penthouseBeatDelayID = GetInvalidDelayID();
+    }
     this.ClearScrollableDialogHub(0);
+  }
+
+  public func OnRestored(saveVersion: Int32, gameVersion: Int32) -> Void {
+    this.ResetRuntimeEncounterFlags();
     this.RestartDirectorLoop();
   }
 
@@ -116,6 +130,9 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     this.m_tickGen += 1;
     this.m_penthouseBeatGen += 1;
     this.m_judySafeZoneBypassActive = false;
+    this.m_stateSys = null;
+    this.m_castSys = null;
+    this.m_fbSys = null;
     let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(this.GetGameInstance());
     if IsDefined(ds) {
       if this.m_tickDelayID != GetInvalidDelayID() {
@@ -128,6 +145,44 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       }
     }
     this.ClearScrollableDialogHub(0);
+  }
+
+  private func GetStateSystem() -> ref<Edgerunners2078StateSystem> {
+    let sys: ref<Edgerunners2078StateSystem> = this.m_stateSys;
+    if !IsDefined(sys) {
+      sys = Edgerunners2078StateSystem.GetInstance(this.GetGameInstance());
+      this.m_stateSys = sys;
+    }
+    return sys;
+  }
+
+  private func GetCastSystem() -> ref<Edgerunners2078CastSystem> {
+    let sys: ref<Edgerunners2078CastSystem> = this.m_castSys;
+    if !IsDefined(sys) {
+      sys = Edgerunners2078CastSystem.GetInstance(this.GetGameInstance());
+      this.m_castSys = sys;
+    }
+    return sys;
+  }
+
+  private func GetFeedbackSystem() -> ref<Edgerunners2078FeedbackSystem> {
+    let sys: ref<Edgerunners2078FeedbackSystem> = this.m_fbSys;
+    if !IsDefined(sys) {
+      sys = Edgerunners2078FeedbackSystem.GetInstance(this.GetGameInstance());
+      this.m_fbSys = sys;
+    }
+    return sys;
+  }
+
+  private func ScheduleNextDirectorTick(gen: Int32) -> Void {
+    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(this.GetGameInstance());
+    if IsDefined(ds) {
+      this.m_tickDelayID = ds.DelayCallback(
+        Edgerunners2078DirectorTickCallback.Create(this, gen),
+        Edgerunners2078Config.DirectorTickSeconds(),
+        false
+      );
+    }
   }
 
   private func RestartDirectorLoop() -> Void {
@@ -191,16 +246,11 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     return true;
   }
 
-  private func UpdateJudySafeZoneBypassCache(player: ref<PlayerPuppet>, stateSys: ref<Edgerunners2078StateSystem>) -> Void {
+  private func UpdateJudySafeZoneBypassCache(player: ref<PlayerPuppet>, playerPos: Vector4, stateSys: ref<Edgerunners2078StateSystem>, stage: Int32) -> Void {
     if !IsDefined(player) || !IsDefined(stateSys) {
       this.m_judySafeZoneBypassActive = false;
       return;
     }
-    if stateSys.IsKnockoutPending() || PlayerPuppet.GetSceneTier(player) > 2 {
-      this.m_judySafeZoneBypassActive = false;
-      return;
-    }
-    let stage: Int32 = stateSys.GetStageInt();
     let shouldBypass: Bool = false;
     // Extend scoped safe-zone firearm unlock to Konpeki Plaza 2.0 interior stages (7, 8, 9)
     if stage == EnumInt(Edgerunners2078Stage.KonpekiLobby)
@@ -209,23 +259,35 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       shouldBypass = true;
     } else if stage == EnumInt(Edgerunners2078Stage.NoTellMotel) {
       // Extend scoped safe-zone combat bypass strictly to No-Tell Motel Room 204 during NoTellMotel (12)
-      let distMotel: Float = Vector4.Distance(player.GetWorldPosition(), Edgerunners2078Config.NoTellRoom204CenterPosition());
+      let distMotel: Float = Vector4.Distance(playerPos, Edgerunners2078Config.NoTellRoom204CenterPosition());
       shouldBypass = distMotel < Edgerunners2078Config.NoTellSafeZoneBypassRadius();
-    } else {
+    } else if stage == EnumInt(Edgerunners2078Stage.Step2PrepReady)
+      || stage == EnumInt(Edgerunners2078Stage.LucyWait2) {
       let judyState: Int32 = stateSys.GetJudyWarned();
-      let isStep2Stage: Bool = stage == EnumInt(Edgerunners2078Stage.Step2PrepReady) || stage == EnumInt(Edgerunners2078Stage.LucyWait2);
-      let judyBeatActive: Bool = isStep2Stage && (judyState == 0 || judyState == 2);
-      if judyBeatActive {
-        let distJudy: Float = Vector4.Distance(player.GetWorldPosition(), Edgerunners2078Config.JudyApartmentPosition());
+      if judyState == 0 || judyState == 2 {
+        let distJudy: Float = Vector4.Distance(playerPos, Edgerunners2078Config.JudyApartmentPosition());
         shouldBypass = distJudy < Edgerunners2078Config.JudySafeZoneBypassRadius();
+      }
+    }
+    if shouldBypass {
+      let gi: GameInstance = this.GetGameInstance();
+      if stateSys.IsKnockoutPending()
+        || PlayerPuppet.GetSceneTier(player) > 2
+        || VehicleComponent.IsMountedToVehicle(gi, player)
+        || StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.Braindance")
+        || StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.CyberspacePresence")
+        || StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.VehicleScene")
+        || StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"VehicleScene")
+        || StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.Berserk")
+        || StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"Berserk") {
+        shouldBypass = false;
       }
     }
     this.m_judySafeZoneBypassActive = shouldBypass;
     if shouldBypass {
       let gi: GameInstance = this.GetGameInstance();
-      if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, player)
-        && (StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.NoCombat")
-          || StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.NoWeapons")) {
+      if StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.NoCombat")
+        || StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.NoWeapons") {
         Edgerunners2078EncounterSystem.ClearSafeZoneRestrictions(gi, player);
       }
     }
@@ -239,31 +301,35 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     if gen != this.m_tickGen {
       return;
     }
-    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(this.GetGameInstance());
-    if IsDefined(ds) {
-      this.m_tickDelayID = ds.DelayCallback(
-        Edgerunners2078DirectorTickCallback.Create(this, gen),
-        Edgerunners2078Config.DirectorTickSeconds(),
-        false
-      );
-    }
+    this.m_tickDelayID = GetInvalidDelayID();
 
     let player: ref<PlayerPuppet> = this.GetLocalPlayer();
     if !IsDefined(player) || player.IsDead() || this.IsInUiMenu() {
+      this.ScheduleNextDirectorTick(gen);
       return;
     }
 
     let gi: GameInstance = this.GetGameInstance();
-    let stateSys: ref<Edgerunners2078StateSystem> = Edgerunners2078StateSystem.GetInstance(gi);
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(gi);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let stateSys: ref<Edgerunners2078StateSystem> = this.GetStateSystem();
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if !IsDefined(stateSys) || !IsDefined(castSys) || !IsDefined(fbSys) {
+      this.ScheduleNextDirectorTick(gen);
       return;
     }
 
     let stage: Int32 = stateSys.GetStageInt();
     let playerPos: Vector4 = player.GetWorldPosition();
-    this.UpdateJudySafeZoneBypassCache(player, stateSys);
+    this.UpdateJudySafeZoneBypassCache(player, playerPos, stateSys, stage);
+
+    // Stop background tick loop permanently once quest reaches terminal stage with no pending UI/knockout
+    if (stage == EnumInt(Edgerunners2078Stage.HeistCalledOffEnd) || stage == EnumInt(Edgerunners2078Stage.QuestComplete))
+      && !stateSys.IsKnockoutPending()
+      && this.m_activeDialogHubID == 0
+      && this.m_pendingDialogHubID == 0 {
+      return;
+    }
+    this.ScheduleNextDirectorTick(gen);
 
     // Retry deferred DialogChoiceHub once any foreign hub clears UIInteractions
     if this.m_activeDialogHubID == 0 && this.m_pendingDialogHubID != 0 {
@@ -350,8 +416,8 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     if stage == EnumInt(Edgerunners2078Stage.LucyWait2) {
       this.TickOptionalMeredithAndJudy(player, playerPos, stateSys, castSys, fbSys);
       if stateSys.GetWaitActive() == 2 {
-        let konpekiPos2: Vector4 = Edgerunners2078Config.KonpekiWaterfrontPosition();
-        if Vector4.Distance(playerPos, konpekiPos2) <= Edgerunners2078Config.KonpekiIgnorePushRadius() {
+        let konpekiDoorPos: Vector4 = Edgerunners2078Config.KonpekiEntrancePosition();
+        if Vector4.Distance(playerPos, konpekiDoorPos) <= Edgerunners2078Config.KonpekiIgnorePushRadius() {
           this.TriggerIgnoreLucyWait2();
           return;
         }
@@ -465,10 +531,6 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 
       if this.m_rebeccaFighting && castSys.CountAliveByRole(Edgerunners2078CastRole.Rebecca) == 0 && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Rebecca) {
         this.OnRebeccaMotelDeath();
-      } else if !this.m_rebeccaFighting && !stateSys.HasTakemuraKnocked() && this.m_motelRoomSpawned
-        && castSys.CountAliveByRole(Edgerunners2078CastRole.Rebecca) == 0
-        && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Rebecca) {
-        this.OnRebeccaMotelDeath();
       }
       return;
     }
@@ -491,17 +553,6 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       if !this.m_kiwiFinalSpawned {
         if Vector4.Distance(playerPos, kiwiAnchor) <= 35.0 {
           this.StartKiwiFinalVerdict(stateSys, castSys, fbSys);
-        }
-      } else {
-        let kiwiNpc: ref<NPCPuppet> = castSys.GetFirstAliveByRole(Edgerunners2078CastRole.Kiwi);
-        if IsDefined(kiwiNpc) {
-          let sps: ref<StatPoolsSystem> = GameInstance.GetStatPoolsSystem(gi);
-          if IsDefined(sps) {
-            let hpPct: Float = sps.GetStatPoolValue(Cast<StatsObjectID>(kiwiNpc.GetEntityID()), gamedataStatPoolType.Health, true);
-            if hpPct < 95.0 && stateSys.GetFlatlineReason() != 3 {
-              this.OnKiwiAttackedOrKilled();
-            }
-          }
         }
       }
       return;
@@ -679,7 +730,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     } else if Equals(replyId, "choice_lucy_wait2_wait") {
       this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubIgnoreWait2());
       if IsDefined(fbSys) {
-        fbSys.PlayVVoiceLine("v_002", n"Edgerunners2078_Journal_Reply_LucyWait2_Wait", "Alright, alright -- holding outside Konpeki for 30 minutes.", 4.0);
+        fbSys.PlayVVoiceLine("v_002", n"Edgerunners2078_Journal_Reply_LucyWait2_Wait", "Fine. I'll wait here 30 minutes.", 4.0);
       }
     }
   }
@@ -730,42 +781,46 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   private func TickOptionalMeredithAndJudy(player: ref<PlayerPuppet>, playerPos: Vector4, stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
     // 2. Optional Meredith Stout Convoy Ambush (Northside Lot)
     let merState: Int32 = stateSys.GetMeredithAmbushed();
-    let merAnchor: Vector4 = Edgerunners2078Config.MeredithConvoyPosition();
-    let distMer: Float = Vector4.Distance(playerPos, merAnchor);
-    if merState == 0 {
-      if !this.m_meredithSpawned && distMer <= Edgerunners2078Config.EncounterTriggerRadius() {
-        this.SpawnMeredithEncounter(castSys, fbSys, merAnchor);
-      } else if this.m_meredithSpawned && distMer <= Edgerunners2078Config.MeredithAmbushRadius() {
-        this.TriggerMeredithAmbush(stateSys, castSys, fbSys);
-      }
-    } else if merState == 1 {
-      let aliveMer: Int32 = castSys.CountAliveByRole(Edgerunners2078CastRole.Meredith) + castSys.CountAliveByRole(Edgerunners2078CastRole.MilitechEscort);
-      let pendingMer: Bool = castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Meredith)
-        || castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.MilitechEscort);
-      if (aliveMer == 0 && !pendingMer) || distMer > Edgerunners2078Config.MeredithEscapeRadius() {
-        stateSys.SetMeredithAmbushed(2);
-        castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Meredith);
-        castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.MilitechEscort);
-        fbSys.CompleteQuestObjective("04b_optional_meredith", "pin_optional_meredith");
+    if merState == 0 || merState == 1 {
+      let merAnchor: Vector4 = Edgerunners2078Config.MeredithConvoyPosition();
+      let distMer: Float = Vector4.Distance(playerPos, merAnchor);
+      if merState == 0 {
+        if !this.m_meredithSpawned && distMer <= Edgerunners2078Config.EncounterTriggerRadius() {
+          this.SpawnMeredithEncounter(castSys, fbSys, merAnchor);
+        } else if this.m_meredithSpawned && distMer <= Edgerunners2078Config.MeredithAmbushRadius() {
+          this.TriggerMeredithAmbush(stateSys, castSys, fbSys);
+        }
+      } else {
+        let aliveMer: Int32 = castSys.CountAliveByRole(Edgerunners2078CastRole.Meredith) + castSys.CountAliveByRole(Edgerunners2078CastRole.MilitechEscort);
+        let pendingMer: Bool = castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Meredith)
+          || castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.MilitechEscort);
+        if (aliveMer == 0 && !pendingMer) || distMer > Edgerunners2078Config.MeredithEscapeRadius() {
+          stateSys.SetMeredithAmbushed(2);
+          castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Meredith);
+          castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.MilitechEscort);
+          fbSys.CompleteQuestObjective("04b_optional_meredith", "pin_optional_meredith");
+        }
       }
     }
 
     // 3. Optional Judy Alvarez Intel Visit (Kabuki Apartment - indoor-safe only)
     let judyState: Int32 = stateSys.GetJudyWarned();
-    let judyAnchor: Vector4 = Edgerunners2078Config.JudyApartmentPosition();
-    let distJudy: Float = Vector4.Distance(playerPos, judyAnchor);
-    if judyState == 0 {
-      if !this.m_judySpawned && !castSys.IsTeleportSettling() && distJudy <= Edgerunners2078Config.JudySafeZoneBypassRadius() {
-        this.SpawnJudyEncounter(castSys, fbSys, judyAnchor);
-      } else if this.m_judySpawned && this.m_activeDialogHubID == 0 && this.m_pendingDialogHubID == 0 && distJudy <= 12.0 {
-        this.OpenJudyDialogHub(fbSys);
-      }
-    } else if judyState == 2 {
-      if castSys.CountAliveByRole(Edgerunners2078CastRole.Judy) == 0 && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Judy) {
-        this.OnJudyDeath();
-      } else if distJudy > Edgerunners2078Config.JudyRetreatDeaggroRadius() {
-        // Judy does not chase if V runs away (> 18m retreat -> clean de-aggro & bypass clear)
-        this.ResolveJudyRetreat(stateSys, castSys, fbSys);
+    if judyState == 0 || judyState == 2 {
+      let judyAnchor: Vector4 = Edgerunners2078Config.JudyApartmentPosition();
+      let distJudy: Float = Vector4.Distance(playerPos, judyAnchor);
+      if judyState == 0 {
+        if !this.m_judySpawned && !castSys.IsTeleportSettling() && distJudy <= Edgerunners2078Config.JudySafeZoneBypassRadius() {
+          this.SpawnJudyEncounter(castSys, fbSys, judyAnchor);
+        } else if this.m_judySpawned && this.m_activeDialogHubID == 0 && this.m_pendingDialogHubID == 0 && distJudy <= 12.0 {
+          this.OpenJudyDialogHub(fbSys);
+        }
+      } else {
+        if castSys.CountAliveByRole(Edgerunners2078CastRole.Judy) == 0 && !castSys.HasPendingSpawnsForRole(Edgerunners2078CastRole.Judy) {
+          this.OnJudyDeath();
+        } else if distJudy > Edgerunners2078Config.JudyRetreatDeaggroRadius() {
+          // Judy does not chase if V runs away (> 18m retreat -> clean de-aggro & bypass clear)
+          this.ResolveJudyRetreat(stateSys, castSys, fbSys);
+        }
       }
     }
   }
@@ -1618,23 +1673,12 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   // ---------------------------------------------------------------------------
 
   public static func IsPlayerInSafeZoneBypassAreaCached(gi: GameInstance, owner: ref<GameObject>) -> Bool {
-    let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(gi);
-    if !IsDefined(encSys) || !encSys.IsSafeZoneBypassActive() {
-      return false;
-    }
     let player: ref<PlayerPuppet> = owner as PlayerPuppet;
-    if !IsDefined(player) || PlayerPuppet.GetSceneTier(player) > 2 {
+    if !IsDefined(player) {
       return false;
     }
-    if StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.Braindance")
-      || StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.CyberspacePresence")
-      || StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.VehicleScene")
-      || StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"VehicleScene")
-      || StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.Berserk")
-      || StatusEffectSystem.ObjectHasStatusEffectWithTag(player, n"Berserk") {
-      return false;
-    }
-    return true;
+    let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(gi);
+    return IsDefined(encSys) && encSys.IsSafeZoneBypassActive();
   }
 
   public static func IsModWeaponLockoutActive(gi: GameInstance) -> Bool {
@@ -1728,38 +1772,17 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   }
 
   public func DebugResetRuntimeState() -> Void {
-    this.m_warmup1Spawned = false;
-    this.m_warmup2Spawned = false;
-    this.m_lucyConfrontationSpawned = false;
-    this.m_allFoodsSpawned = false;
-    this.m_allFoodsFighting = false;
-    this.m_meredithSpawned = false;
-    this.m_judySpawned = false;
-    this.m_judySafeZoneBypassActive = false;
-    this.m_lucyWait2ConfrontationSpawned = false;
-    this.m_konpekiLobbySpawned = false;
-    this.m_konpekiPenthouseSpawned = false;
-    this.m_konpekiEscapeSpawned = false;
-    this.m_motelRoomSpawned = false;
-    this.m_rebeccaFighting = false;
-    this.m_takemuraFighting = false;
-    this.m_kiwiFinalSpawned = false;
-    this.m_penthouseBeatGen += 1;
-    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(this.GetGameInstance());
-    if IsDefined(ds) && this.m_penthouseBeatDelayID != GetInvalidDelayID() {
-      ds.CancelDelay(this.m_penthouseBeatDelayID);
-      this.m_penthouseBeatDelayID = GetInvalidDelayID();
-    }
-    this.ClearScrollableDialogHub(0);
-    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(this.GetGameInstance());
+    this.ResetRuntimeEncounterFlags();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if IsDefined(fbSys) {
       fbSys.ClearSubtitle();
       fbSys.DebugSetSuppressLethalKillForTest(false);
     }
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(this.GetGameInstance());
+    let castSys: ref<Edgerunners2078CastSystem> = this.GetCastSystem();
     if IsDefined(castSys) {
       castSys.DespawnAllActiveCast();
     }
+    this.RestartDirectorLoop();
   }
 
   public func DebugExpireActiveWaitClock() -> Bool {
@@ -2175,11 +2198,13 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 protected cb func OnDialogsData(value: Variant) -> Bool {
   let playerObj: ref<GameObject> = this.GetPlayerControlledObject();
   if IsDefined(playerObj) {
-    let incoming: DialogChoiceHubs = FromVariant<DialogChoiceHubs>(value);
     let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(playerObj.GetGame());
-    if IsDefined(encSys) && encSys.HasActiveCustomDialogHub() && ArraySize(incoming.choiceHubs) == 0 {
-      let customHubs: DialogChoiceHubs = encSys.GetActiveCustomDialogHubs();
-      value = ToVariant(customHubs);
+    if IsDefined(encSys) && encSys.HasActiveCustomDialogHub() {
+      let incoming: DialogChoiceHubs = FromVariant<DialogChoiceHubs>(value);
+      if ArraySize(incoming.choiceHubs) == 0 {
+        let customHubs: DialogChoiceHubs = encSys.GetActiveCustomDialogHubs();
+        value = ToVariant(customHubs);
+      }
     }
   }
   return wrappedMethod(value);
@@ -2275,10 +2300,10 @@ private func OnEnterSafeZone() -> Void {
 @wrapMethod(PlayerPuppet)
 protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Bool {
   let result: Bool = wrappedMethod(evt);
-  if IsDefined(evt) && IsDefined(evt.staticData) {
+  if IsDefined(evt) && IsDefined(evt.staticData)
+    && Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(this.GetGame(), this) {
     let rec: ref<StatusEffect_Record> = evt.staticData;
     let effID: TweakDBID = rec.GetID();
-    let gi: GameInstance = this.GetGame();
     let isExact: Bool = effID == t"GameplayRestriction.NoCombat" || effID == t"GameplayRestriction.NoWeapons";
     let isTaggedBlock: Bool = rec.GameplayTagsContains(n"GameplayRestriction")
       && (rec.GameplayTagsContains(n"NoWeapons") || rec.GameplayTagsContains(n"NoCombat"));
@@ -2286,10 +2311,7 @@ protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Boo
       && effID != t"BaseStatusEffect.Braindance"
       && effID != t"BaseStatusEffect.CyberspacePresence"
       && !rec.GameplayTagsContains(n"Berserk")
-      && !rec.GameplayTagsContains(n"VehicleScene")
-      && !VehicleComponent.IsMountedToVehicle(gi, this)
-      && !Edgerunners2078EncounterSystem.IsModWeaponLockoutActive(gi)
-      && Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, this) {
+      && !rec.GameplayTagsContains(n"VehicleScene") {
       StatusEffectHelper.RemoveStatusEffect(this, effID, 999u);
     }
   }
@@ -2301,16 +2323,12 @@ public func CheckWeaponAgainstGameplayRestrictions(weaponItem: ItemID, opt suppr
   let canBypass: Bool = false;
   if IsDefined(this.m_owner) {
     let gi: GameInstance = this.m_owner.GetGame();
-    let inBypass: Bool = Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, this.m_owner);
-    let lockout: Bool = Edgerunners2078EncounterSystem.IsModWeaponLockoutActive(gi);
-    let mounted: Bool = VehicleComponent.IsMountedToVehicle(gi, this.m_owner);
-    let hasBerserk: Bool = StatusEffectSystem.ObjectHasStatusEffectWithTag(this.m_owner, n"Berserk");
-    let hasProtectedScene: Bool = StatusEffectSystem.ObjectHasStatusEffect(this.m_owner, t"BaseStatusEffect.Braindance")
-      || StatusEffectSystem.ObjectHasStatusEffect(this.m_owner, t"BaseStatusEffect.CyberspacePresence")
-      || StatusEffectSystem.ObjectHasStatusEffectWithTag(this.m_owner, n"VehicleScene");
-    canBypass = inBypass && !lockout && !mounted && !hasBerserk && !hasProtectedScene;
-    if canBypass {
-      Edgerunners2078EncounterSystem.ClearSafeZoneRestrictions(gi, this.m_owner);
+    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, this.m_owner) {
+      canBypass = true;
+      if StatusEffectSystem.ObjectHasStatusEffect(this.m_owner, t"GameplayRestriction.NoCombat")
+        || StatusEffectSystem.ObjectHasStatusEffect(this.m_owner, t"GameplayRestriction.NoWeapons") {
+        Edgerunners2078EncounterSystem.ClearSafeZoneRestrictions(gi, this.m_owner);
+      }
     }
   }
   let allowed: Bool = wrappedMethod(weaponItem, suppressDriverWarnings, isLeftWeapon);
@@ -2325,14 +2343,11 @@ protected func QueueActionBlocked(scriptInterface: ref<StateGameScriptInterface>
   if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
     let owner: ref<GameObject> = scriptInterface.executionOwner;
     let gi: GameInstance = owner.GetGame();
-    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, owner)
-      && !Edgerunners2078EncounterSystem.IsModWeaponLockoutActive(gi)
-      && !VehicleComponent.IsMountedToVehicle(gi, owner)
-      && !StatusEffectSystem.ObjectHasStatusEffectWithTag(owner, n"Berserk")
-      && !StatusEffectSystem.ObjectHasStatusEffect(owner, t"BaseStatusEffect.Braindance")
-      && !StatusEffectSystem.ObjectHasStatusEffect(owner, t"BaseStatusEffect.CyberspacePresence")
-      && !StatusEffectSystem.ObjectHasStatusEffectWithTag(owner, n"VehicleScene") {
-      Edgerunners2078EncounterSystem.ClearSafeZoneRestrictions(gi, owner);
+    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, owner) {
+      if StatusEffectSystem.ObjectHasStatusEffect(owner, t"GameplayRestriction.NoCombat")
+        || StatusEffectSystem.ObjectHasStatusEffect(owner, t"GameplayRestriction.NoWeapons") {
+        Edgerunners2078EncounterSystem.ClearSafeZoneRestrictions(gi, owner);
+      }
       return;
     }
   }
@@ -2344,11 +2359,6 @@ protected const func IsNoCombatActionsForced(const scriptInterface: ref<StateGam
   if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
     let owner: ref<GameObject> = scriptInterface.executionOwner;
     if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(owner.GetGame(), owner) {
-      if StatusEffectSystem.ObjectHasStatusEffect(owner, t"BaseStatusEffect.Braindance")
-        || StatusEffectSystem.ObjectHasStatusEffect(owner, t"BaseStatusEffect.CyberspacePresence")
-        || StatusEffectSystem.ObjectHasStatusEffectWithTag(owner, n"VehicleScene") {
-        return wrappedMethod(scriptInterface);
-      }
       return false;
     }
   }
@@ -2367,17 +2377,9 @@ protected func UpdateWeaponReadyListenerReturnValue() -> Void {
       || this.m_isUsingCombatGadget
       || this.m_hasJamStatusEffect
       || (!this.m_canWeaponShootWhileSliding && this.m_isSliding);
-    if !hasNonSafeBlocker {
-      let gi: GameInstance = this.m_executionOwner.GetGame();
-      let playerPuppet: ref<PlayerPuppet> = this.m_executionOwner as PlayerPuppet;
-      if IsDefined(playerPuppet)
-        && PlayerPuppet.GetSceneTier(playerPuppet) <= 2
-        && Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, this.m_executionOwner)
-        && !Edgerunners2078EncounterSystem.IsModWeaponLockoutActive(gi)
-        && !StatusEffectSystem.ObjectHasStatusEffect(this.m_executionOwner, t"BaseStatusEffect.Braindance")
-        && !StatusEffectSystem.ObjectHasStatusEffect(this.m_executionOwner, t"BaseStatusEffect.CyberspacePresence") {
-        this.m_weaponReadyListenerReturnValue = true;
-      }
+    if !hasNonSafeBlocker
+      && Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(this.m_executionOwner.GetGame(), this.m_executionOwner) {
+      this.m_weaponReadyListenerReturnValue = true;
     }
   }
 }
@@ -2386,15 +2388,7 @@ protected func UpdateWeaponReadyListenerReturnValue() -> Void {
 protected const func IsInSafeSceneTier(const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
   if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
     let owner: ref<GameObject> = scriptInterface.executionOwner;
-    let gi: GameInstance = owner.GetGame();
-    let playerPuppet: ref<PlayerPuppet> = owner as PlayerPuppet;
-    if IsDefined(playerPuppet)
-      && PlayerPuppet.GetSceneTier(playerPuppet) <= 2
-      && Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(gi, owner)
-      && !Edgerunners2078EncounterSystem.IsModWeaponLockoutActive(gi)
-      && !StatusEffectSystem.ObjectHasStatusEffect(owner, t"BaseStatusEffect.Braindance")
-      && !StatusEffectSystem.ObjectHasStatusEffect(owner, t"BaseStatusEffect.CyberspacePresence")
-      && !StatusEffectSystem.ObjectHasStatusEffectWithTag(owner, n"VehicleScene") {
+    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(owner.GetGame(), owner) {
       return false;
     }
   }
@@ -2405,8 +2399,7 @@ protected const func IsInSafeSceneTier(const scriptInterface: ref<StateGameScrip
 public const func IsEmptyHandsForced(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
   if IsDefined(scriptInterface) && IsDefined(scriptInterface.executionOwner) {
     let owner: ref<GameObject> = scriptInterface.executionOwner;
-    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(owner.GetGame(), owner)
-      && !this.IsNoCombatActionsForced(scriptInterface) {
+    if Edgerunners2078EncounterSystem.IsPlayerInSafeZoneBypassAreaCached(owner.GetGame(), owner) {
       return false;
     }
   }

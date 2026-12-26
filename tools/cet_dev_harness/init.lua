@@ -670,6 +670,24 @@ local function damageNpcHealthPct(npc, deltaPct)
   return ok
 end
 
+local function hitNpcByPlayer(npc)
+  if not npc then return false end
+  local ok = pcall(function()
+    local player = Game.GetPlayer()
+    local hitEvt = gameHitEvent.new()
+    local attackData = AttackData.new()
+    attackData:SetInstigator(player)
+    attackData:SetSource(player)
+    attackData:SetAttackType(gamedataAttackType.Melee)
+    hitEvt.attackData = attackData
+    hitEvt.target = npc
+    hitEvt.hitPosition = npc:GetWorldPosition()
+    hitEvt.hitDirection = Vector4.new(0.0, 0.0, 1.0, 0.0)
+    npc:QueueEvent(hitEvt)
+  end)
+  return ok
+end
+
 local function pushForeignDialogHub(foreignId, title)
   local ok, err = pcall(function()
     local bbSys = Game.GetBlackboardSystem()
@@ -850,6 +868,7 @@ local scenarioHelpers = {
   triggerSmsReply = triggerSmsReply,
   killNpcByPlayer = killNpcByPlayer,
   damageNpcHealthPct = damageNpcHealthPct,
+  hitNpcByPlayer = hitNpcByPlayer,
   pushForeignDialogHub = pushForeignDialogHub,
   clearForeignDialogHub = clearForeignDialogHub,
   setFreeRoamSceneTier1 = setFreeRoamSceneTier1,

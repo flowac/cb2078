@@ -185,17 +185,6 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
   // Main-Thread Handlers for Global-Namespace ScriptableSystemRequests
   // ---------------------------------------------------------------------------
 
-  private final func OnEdgerunners2078PuppetAttachedRequest(request: ref<Edgerunners2078PuppetAttachedRequest>) -> Void {
-    if !IsDefined(request) {
-      return;
-    }
-    let npc: ref<NPCPuppet> = request.puppet;
-    if !IsDefined(npc) || !npc.IsAttached() {
-      return;
-    }
-    // Preserve WeakKing's 1.5s Edgerunners2078_SpawnGrace until EndWeakKingSpawnGrace expires it.
-  }
-
   private final func OnEdgerunners2078KiwiHitRequest(request: ref<Edgerunners2078KiwiHitRequest>) -> Void {
     if !IsDefined(request) {
       return;
@@ -581,6 +570,17 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     ArrayClear(this.m_spawnedCast);
     ArrayClear(this.m_pendingSpawns);
     ArrayClear(this.m_silentKilledRoles);
+    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(this.GetGameInstance());
+    if IsDefined(ds) {
+      let d: Int32 = 0;
+      while d < ArraySize(this.m_trackedDelays) {
+        if this.m_trackedDelays[d] != GetInvalidDelayID() {
+          ds.CancelDelay(this.m_trackedDelays[d]);
+        }
+        d += 1;
+      }
+    }
+    ArrayClear(this.m_trackedDelays);
   }
 
   // ---------------------------------------------------------------------------
@@ -1074,22 +1074,6 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
 // -----------------------------------------------------------------------------
 // Worker-Thread-Safe NPCPuppet Hooks & PreventionSpawnSystem Wraps
 // -----------------------------------------------------------------------------
-
-@wrapMethod(NPCPuppet)
-protected cb func OnGameAttached() -> Bool {
-  let res: Bool = wrappedMethod();
-  // Pure read-only fast filter on worker thread; marshal mutations via global request
-  let recID: TweakDBID = this.GetRecordID();
-  if recID == Edgerunners2078Config.RecordWeakKing() {
-    let castSys: ref<Edgerunners2078CastSystem> = Edgerunners2078CastSystem.GetInstance(this.GetGame());
-    if IsDefined(castSys) {
-      let req: ref<Edgerunners2078PuppetAttachedRequest> = new Edgerunners2078PuppetAttachedRequest();
-      req.puppet = this;
-      castSys.QueueRequest(req);
-    }
-  }
-  return res;
-}
 
 @wrapMethod(NPCPuppet)
 protected cb func OnDeath(evt: ref<gameDeathEvent>) -> Bool {

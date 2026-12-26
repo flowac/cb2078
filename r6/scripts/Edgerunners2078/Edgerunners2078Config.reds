@@ -330,7 +330,7 @@ public abstract class Edgerunners2078Config {
   }
 
   public static func KonpekiIgnorePushRadius() -> Float {
-    return 28.0;
+    return 12.0;
   }
 
   public static func WeakKingSpawnGraceSeconds() -> Float {

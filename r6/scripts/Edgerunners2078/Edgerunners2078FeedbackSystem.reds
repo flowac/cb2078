@@ -106,6 +106,10 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
   // Full-Screen HUD Root Registration (never overwrite valid root with hops==0)
   // ---------------------------------------------------------------------------
 
+  public const func HasValidHudRoot() -> Bool {
+    return IsDefined(this.m_hudRoot) && this.m_hudRootHops > 0;
+  }
+
   public func RegisterHudRoot(candidate: wref<inkCompoundWidget>) -> Void {
     let current: ref<inkCompoundWidget> = candidate;
     if !IsDefined(current) {
@@ -855,7 +859,7 @@ protected cb func OnUpdateHealthBarVisibility() -> Bool {
   let playerObj: ref<GameObject> = this.GetPlayerControlledObject();
   if IsDefined(playerObj) {
     let fb: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(playerObj.GetGame());
-    if IsDefined(fb) {
+    if IsDefined(fb) && !fb.HasValidHudRoot() {
       fb.RegisterHudRoot(this.GetRootCompoundWidget());
     }
   }
