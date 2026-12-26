@@ -55,6 +55,9 @@ public static class Cb2078GitlNative {
     public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     [DllImport("user32.dll")]
+    public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
     public static extern bool IsIconic(IntPtr hWnd);
 
     [DllImport("user32.dll")]
@@ -74,6 +77,20 @@ public static class Cb2078GitlNative {
 
     [DllImport("user32.dll")]
     public static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint Msg, UIntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
     [DllImport("kernel32.dll")]
     public static extern uint GetCurrentThreadId();
@@ -106,11 +123,33 @@ public static class Cb2078GitlNative {
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
+    public static bool TryGetWindowBounds(IntPtr hWnd, out int x, out int y, out int w, out int h) {
+        x = 0; y = 0; w = 0; h = 0;
+        if (hWnd == IntPtr.Zero) return false;
+        RECT r;
+        if (!GetWindowRect(hWnd, out r)) return false;
+        int rw = r.Right - r.Left;
+        int rh = r.Bottom - r.Top;
+        if (rw < 100 || rh < 100) return false;
+        x = r.Left;
+        y = r.Top;
+        w = rw;
+        h = rh;
+        return true;
+    }
+
     public static bool ForceForegroundWindow(IntPtr hWnd) {
         if (hWnd == IntPtr.Zero) return false;
         if (GetForegroundWindow() == hWnd) return true;
 
-        ShowWindow(hWnd, IsIconic(hWnd) ? 9 : 5);
+        ShowWindowAsync(hWnd, IsIconic(hWnd) ? 9 : 5);
+
+        const uint SMTO_ABORTIFHUNG = 0x0002;
+        UIntPtr pingResult;
+        bool responsive = (SendMessageTimeoutW(hWnd, 0u, UIntPtr.Zero, IntPtr.Zero, SMTO_ABORTIFHUNG, 150u, out pingResult) != IntPtr.Zero);
+        if (!responsive) {
+            return GetForegroundWindow() == hWnd;
+        }
 
         uint curTid = GetCurrentThreadId();
         uint dummyPid = 0;
@@ -141,18 +180,6 @@ public static class Cb2078GitlNative {
         System.Threading.Thread.Sleep(50);
         if (GetForegroundWindow() != hWnd) {
             SwitchToThisWindow(hWnd, true);
-            const uint INPUT_KEYBOARD = 1;
-            const uint KEYEVENTF_KEYUP = 0x0002;
-            INPUT[] altTap = new INPUT[2];
-            altTap[0].type = INPUT_KEYBOARD;
-            altTap[0].u.ki.wVk = 0x12;
-            altTap[0].u.ki.wScan = 0x38;
-            altTap[0].u.ki.dwFlags = 0u;
-            altTap[1].type = INPUT_KEYBOARD;
-            altTap[1].u.ki.wVk = 0x12;
-            altTap[1].u.ki.wScan = 0x38;
-            altTap[1].u.ki.dwFlags = KEYEVENTF_KEYUP;
-            SendInput(2, altTap, Marshal.SizeOf(typeof(INPUT)));
             BringWindowToTop(hWnd);
             SetForegroundWindow(hWnd);
             System.Threading.Thread.Sleep(50);
@@ -180,7 +207,7 @@ public static class Cb2078GitlNative {
         down[0].u.ki.wVk = vk;
         down[0].u.ki.wScan = scan;
         down[0].u.ki.dwFlags = KEYEVENTF_SCANCODE | extFlag;
-        SendInput(1, down, Marshal.SizeOf(typeof(INPUT)));
+        uint sentDown = SendInput(1, down, Marshal.SizeOf(typeof(INPUT)));
 
         System.Threading.Thread.Sleep(50);
 
@@ -189,8 +216,8 @@ public static class Cb2078GitlNative {
         up[0].u.ki.wVk = vk;
         up[0].u.ki.wScan = scan;
         up[0].u.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP | extFlag;
-        SendInput(1, up, Marshal.SizeOf(typeof(INPUT)));
-        return true;
+        uint sentUp = SendInput(1, up, Marshal.SizeOf(typeof(INPUT)));
+        return (sentDown == 1u && sentUp == 1u);
     }
 
     public static bool SendSpacePulse(IntPtr hWnd) {
@@ -766,25 +793,66 @@ function Capture-ScreenPng {
     if ($TargetHwnd -ne [IntPtr]::Zero) {
         $null = [Cb2078GitlNative]::ForceForegroundWindow($TargetHwnd)
     }
-    $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $bmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
-    try {
-        $g = [System.Drawing.Graphics]::FromImage($bmp)
-        try {
-            $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
-        } finally {
-            $g.Dispose()
+
+    $screenBounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $capX = $screenBounds.X
+    $capY = $screenBounds.Y
+    $capW = $screenBounds.Width
+    $capH = $screenBounds.Height
+
+    if ($TargetHwnd -ne [IntPtr]::Zero) {
+        $wx = 0; $wy = 0; $ww = 0; $wh = 0
+        if ([Cb2078GitlNative]::TryGetWindowBounds($TargetHwnd, [ref]$wx, [ref]$wy, [ref]$ww, [ref]$wh)) {
+            $virt = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $left = [Math]::Max($virt.Left, $wx)
+            $top = [Math]::Max($virt.Top, $wy)
+            $right = [Math]::Min($virt.Right, $wx + $ww)
+            $bottom = [Math]::Min($virt.Bottom, $wy + $wh)
+            if (($right - $left) -ge 100 -and ($bottom - $top) -ge 100) {
+                $capX = $left
+                $capY = $top
+                $capW = $right - $left
+                $capH = $bottom - $top
+            }
         }
-        $litRatio = Get-BitmapInteriorLitRatio -Bitmap $bmp
-        $isBlack = ($litRatio -lt 0.15)
-        $bmp.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png)
-        return [ordered]@{
-            ok = (-not $isBlack)
-            interiorLitPct = [Math]::Round($litRatio * 100.0, 1)
-        }
-    } finally {
-        $bmp.Dispose()
     }
+
+    $litRatio = 0.0
+    $isBlack = $true
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        $bmp = New-Object System.Drawing.Bitmap($capW, $capH)
+        try {
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            try {
+                $g.CopyFromScreen($capX, $capY, 0, 0, (New-Object System.Drawing.Size($capW, $capH)))
+            } finally {
+                $g.Dispose()
+            }
+            $litRatio = Get-BitmapInteriorLitRatio -Bitmap $bmp
+            $isBlack = ($litRatio -lt 0.15)
+            $bmp.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png)
+            if (-not $isBlack -or $attempt -eq 2) {
+                break
+            }
+        } finally {
+            $bmp.Dispose()
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    return [ordered]@{
+        ok = (-not $isBlack)
+        interiorLitPct = [Math]::Round($litRatio * 100.0, 1)
+    }
+}
+
+function Test-RunDeadlineExceeded {
+    param(
+        [datetime]$StartUtc,
+        [int]$MaxSec,
+        [datetime]$NowUtc = [DateTime]::UtcNow
+    )
+    if ($MaxSec -le 0) { return $false }
+    return (($NowUtc - $StartUtc).TotalSeconds -ge $MaxSec)
 }
 
 function Test-ProcessHangState {
@@ -1125,9 +1193,23 @@ if ($SelfTest) {
             }
         }
 
-        Run-UnitTest 'ForceForegroundWindow([IntPtr]::Zero) returns false' {
+        Run-UnitTest 'ForceForegroundWindow & TryGetWindowBounds([IntPtr]::Zero) + Test-RunDeadlineExceeded' {
             if ([Cb2078GitlNative]::ForceForegroundWindow([IntPtr]::Zero)) {
                 throw 'Expected ForceForegroundWindow(IntPtr.Zero) to return false'
+            }
+            $bx = 0; $by = 0; $bw = 0; $bh = 0
+            if ([Cb2078GitlNative]::TryGetWindowBounds([IntPtr]::Zero, [ref]$bx, [ref]$by, [ref]$bw, [ref]$bh)) {
+                throw 'Expected TryGetWindowBounds(IntPtr.Zero) to return false'
+            }
+            $nowDl = [DateTime]::UtcNow
+            if (Test-RunDeadlineExceeded -StartUtc $nowDl.AddSeconds(-30) -MaxSec 60 -NowUtc $nowDl) {
+                throw 'False positive deadline expiry at 30s/60s'
+            }
+            if (-not (Test-RunDeadlineExceeded -StartUtc $nowDl.AddSeconds(-65) -MaxSec 60 -NowUtc $nowDl)) {
+                throw 'Failed to detect expired MaxRunSeconds deadline at 65s/60s'
+            }
+            if (Test-RunDeadlineExceeded -StartUtc $nowDl.AddSeconds(-999) -MaxSec 0 -NowUtc $nowDl) {
+                throw 'MaxSec=0 should disable deadline check'
             }
         }
 
@@ -1332,7 +1414,11 @@ try {
         Write-TextAtomic -Path $cmdFile -Content ($Payload | ConvertTo-Json -Depth 10)
         $deadline = [DateTime]::UtcNow.AddSeconds($RpcTimeoutSec)
         $isLoadCmd = ([string]$Payload['cmd'] -eq 'load_save' -or ($Payload.ContainsKey('scenario') -and ([string]$Payload['scenario'] -eq 'gp5_edge_cases_weakking_precombat_and_reload' -or [string]$Payload['scenario'] -eq 'gp7_real_lethal_flatline')))
+        $effectiveHangThreshold = if ($isLoadCmd) { [Math]::Max($HangThresholdSec, 90) } else { $HangThresholdSec }
         while ([DateTime]::UtcNow -lt $deadline) {
+            if (Test-RunDeadlineExceeded -StartUtc $runStartUtc -MaxSec $MaxRunSeconds) {
+                throw "Global -MaxRunSeconds ($MaxRunSeconds s) exceeded during RPC '$($Payload['cmd'])'."
+            }
             if ($managedProc.HasExited) {
                 throw "Cyberpunk2077.exe exited unexpectedly during RPC '$($Payload['cmd'])' (exit=$($managedProc.ExitCode))."
             }
@@ -1377,7 +1463,8 @@ try {
                 $rItem = Get-Item -LiteralPath $readyFile -ErrorAction SilentlyContinue
                 if ($null -ne $rItem) {
                     $lwUtc = $rItem.LastWriteTimeUtc
-                    if ($lwUtc.Year -ge 2020 -and (Test-ProcessHangState -ProcessResponding $managedProc.Responding -ReadyFileLastWriteUtc $lwUtc -NowUtc ([DateTime]::UtcNow) -ThresholdSec $HangThresholdSec)) {
+                    $managedProc.Refresh()
+                    if ($lwUtc.Year -ge 2020 -and (Test-ProcessHangState -ProcessResponding $managedProc.Responding -ReadyFileLastWriteUtc $lwUtc -NowUtc ([DateTime]::UtcNow) -ThresholdSec $effectiveHangThreshold)) {
                         throw "Process hang detected during RPC '$($Payload['cmd'])'."
                     }
                 }
@@ -1406,6 +1493,9 @@ try {
     $bootDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSec)
     $booted = $false
     while ([DateTime]::UtcNow -lt $bootDeadline) {
+        if (Test-RunDeadlineExceeded -StartUtc $runStartUtc -MaxSec $MaxRunSeconds) {
+            throw "Global -MaxRunSeconds ($MaxRunSeconds s) exceeded while waiting for CET File-RPC v2 boot."
+        }
         if ($managedProc.HasExited) {
             throw "Cyberpunk2077.exe exited during boot (exit=$($managedProc.ExitCode))."
         }
@@ -1458,6 +1548,9 @@ try {
     $scenarioResults = New-Object System.Collections.ArrayList
     $scenarioFailures = 0
     foreach ($scName in $Scenarios) {
+        if (Test-RunDeadlineExceeded -StartUtc $runStartUtc -MaxSec $MaxRunSeconds) {
+            throw "Global -MaxRunSeconds ($MaxRunSeconds s) exceeded before scenario '$scName'."
+        }
         Write-Host "Running scenario: $scName ..."
         $scTimeout = if ($scName -like 'gp*') { [Math]::Max($TimeoutSec, 180) } else { $TimeoutSec }
         $rpcPayload = @{ cmd = 'run_scenario'; scenario = $scName }

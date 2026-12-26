@@ -229,15 +229,27 @@ $SrcCetDir     = Join-Path (Join-Path $SourceFull 'tools') 'cet_dev_harness'
 if ($ModFolderName -ine 'Edgerunners2079') {
     $incompatDirs = New-Object System.Collections.ArrayList
     $incompatFiles = New-Object System.Collections.ArrayList
+    $incompatCetFiles = New-Object System.Collections.ArrayList
+    $incompatMarker = Join-Path $GameFull '.cp_deployed_marker_Edgerunners2079.json'
+    $hasIncompatMarker = [System.IO.File]::Exists($incompatMarker)
 
     $candDirs = @(
         @{ Parent = $DstScriptsParent; Path = (Join-Path $DstScriptsParent 'Edgerunners2079'); Label = 'incompatible r6/scripts/Edgerunners2079' },
-        @{ Parent = $DstTweaksParent;  Path = (Join-Path $DstTweaksParent 'Edgerunners2079');  Label = 'incompatible r6/tweaks/Edgerunners2079' },
-        @{ Parent = $DstCetParent;     Path = (Join-Path $DstCetParent 'Edgerunners2079Dev');   Label = 'incompatible CET mods/Edgerunners2079Dev' }
+        @{ Parent = $DstTweaksParent;  Path = (Join-Path $DstTweaksParent 'Edgerunners2079');  Label = 'incompatible r6/tweaks/Edgerunners2079' }
     )
     foreach ($cd in $candDirs) {
         if ([System.IO.Directory]::Exists($cd.Path)) {
             [void]$incompatDirs.Add($cd)
+        }
+    }
+
+    $incompatCetDir = Join-Path $DstCetParent 'Edgerunners2079Dev'
+    if ([System.IO.Directory]::Exists($incompatCetDir)) {
+        foreach ($cetScript in @('init.lua', 'scenarios.lua')) {
+            $cfp = Join-Path $incompatCetDir $cetScript
+            if ([System.IO.File]::Exists($cfp)) {
+                [void]$incompatCetFiles.Add($cfp)
+            }
         }
     }
 
@@ -250,10 +262,12 @@ if ($ModFolderName -ine 'Edgerunners2079') {
         }
     }
 
-    if ($incompatDirs.Count -gt 0 -or $incompatFiles.Count -gt 0) {
+    if ($incompatDirs.Count -gt 0 -or $incompatFiles.Count -gt 0 -or $incompatCetFiles.Count -gt 0 -or $hasIncompatMarker) {
         $detectedPaths = New-Object System.Collections.ArrayList
         foreach ($d in $incompatDirs) { [void]$detectedPaths.Add($d.Path) }
+        foreach ($cf in $incompatCetFiles) { [void]$detectedPaths.Add($cf) }
         foreach ($f in $incompatFiles) { [void]$detectedPaths.Add($f.FullName) }
+        if ($hasIncompatMarker) { [void]$detectedPaths.Add($incompatMarker) }
         [Console]::Error.WriteLine(("INCOMPATIBLE_MOD_WARNING: Detected Edgerunners2079 artifacts in '{0}' ({1} item(s)): {2}. Pass -RemoveIncompatibleMods to remove them." -f $GameFull, $detectedPaths.Count, ($detectedPaths -join '; ')))
 
         if ($RemoveIncompatibleMods -and -not $DryRun) {
@@ -264,6 +278,13 @@ if ($ModFolderName -ine 'Edgerunners2079') {
                 Remove-Item -LiteralPath $d.Path -Recurse -Force
                 $removedCount++
             }
+            if ($incompatCetFiles.Count -gt 0) {
+                Assert-StrictChildDir -ParentDir $DstCetParent -ChildDir $incompatCetDir -Label 'incompatible CET mods/Edgerunners2079Dev'
+                foreach ($cf in $incompatCetFiles) {
+                    [System.IO.File]::Delete($cf)
+                    $removedCount++
+                }
+            }
             foreach ($f in $incompatFiles) {
                 $fParent = Normalize-FullDir ([System.IO.Path]::GetDirectoryName($f.FullName))
                 if (-not $fParent.Equals($dstArchiveNorm, [StringComparison]::OrdinalIgnoreCase)) {
@@ -273,6 +294,14 @@ if ($ModFolderName -ine 'Edgerunners2079') {
                     throw "Filename safety violation for incompatible archive: '$($f.Name)'."
                 }
                 [System.IO.File]::Delete($f.FullName)
+                $removedCount++
+            }
+            if ($hasIncompatMarker) {
+                $mParent = Normalize-FullDir ([System.IO.Path]::GetDirectoryName($incompatMarker))
+                if (-not $mParent.Equals($GameFull, [StringComparison]::OrdinalIgnoreCase)) {
+                    throw "Path safety violation for incompatible marker: '$incompatMarker'."
+                }
+                [System.IO.File]::Delete($incompatMarker)
                 $removedCount++
             }
             [Console]::Error.WriteLine(("INCOMPATIBLE_MOD_REMOVED: Removed {0} Edgerunners2079 artifact(s) from '{1}'." -f $removedCount, $GameFull))
@@ -286,6 +315,8 @@ if ($ModFolderName -ine 'Edgerunners2079') {
 $manifestLines = New-Object System.Collections.ArrayList
 $expectedDstDirs = New-Object System.Collections.ArrayList
 $expectedDstFiles = New-Object System.Collections.ArrayList
+$expectedMirrorCounts = @{}
+$allowNameSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
 
 foreach ($pair in @(
     @{ Root = $SrcScriptsDir; DstRoot = $DstScriptsDir; Tag = "scripts/$ModFolderName" },
@@ -295,12 +326,13 @@ foreach ($pair in @(
         [void]$expectedDstDirs.Add($pair.DstRoot)
         $rootPrefix = (Normalize-FullDir $pair.Root) + '\'
         $files = @(Get-ChildItem -LiteralPath $pair.Root -Recurse -File | Sort-Object FullName)
+        $expectedMirrorCounts[$pair.DstRoot] = $files.Count
         foreach ($f in $files) {
             $relWin = $f.FullName.Substring($rootPrefix.Length)
             $rel = $relWin.Replace('\', '/')
             $h = Get-FileSha256Hex $f.FullName
             [void]$manifestLines.Add(("{0}/{1}:{2}" -f $pair.Tag, $rel, $h))
-            [void]$expectedDstFiles.Add((Join-Path $pair.DstRoot $relWin))
+            [void]$expectedDstFiles.Add(@{ Dst = (Join-Path $pair.DstRoot $relWin); Sha256 = $h; Length = [long]$f.Length })
         }
     }
 }
@@ -317,9 +349,10 @@ if ([System.IO.Directory]::Exists($SrcArchiveDir)) {
                 [void]$voicePackArchives.Add($af.Name)
             }
             [void]$allowlistedArchives.Add($af)
+            [void]$allowNameSet.Add($af.Name)
             $h = Get-FileSha256Hex $af.FullName
             [void]$manifestLines.Add(("archive/{0}:{1}" -f $af.Name.ToLowerInvariant(), $h))
-            [void]$expectedDstFiles.Add((Join-Path $DstArchiveDir $af.Name))
+            [void]$expectedDstFiles.Add(@{ Dst = (Join-Path $DstArchiveDir $af.Name); Sha256 = $h; Length = [long]$af.Length })
         }
     }
 }
@@ -337,8 +370,9 @@ if ([System.IO.Directory]::Exists($SrcCetDir)) {
         if ([System.IO.File]::Exists($cfPath)) {
             [void]$cetFilesToCopy.Add($cfPath)
             $h = Get-FileSha256Hex $cfPath
+            $cfLen = (New-Object System.IO.FileInfo($cfPath)).Length
             [void]$manifestLines.Add(("cet/{0}:{1}" -f $cfName, $h))
-            [void]$expectedDstFiles.Add((Join-Path $DstCetDir $cfName))
+            [void]$expectedDstFiles.Add(@{ Dst = (Join-Path $DstCetDir $cfName); Sha256 = $h; Length = [long]$cfLen })
         }
     }
 }
@@ -350,24 +384,53 @@ $manifestArray = @($manifestLines)
 [Array]::Sort($manifestArray, [StringComparer]::Ordinal)
 $contentHash = Get-StringSha256Hex ($manifestArray -join "`n")
 
-$allDestinationsPresent = $true
+$allDestinationsValid = $true
 foreach ($ed in $expectedDstDirs) {
     if (-not [System.IO.Directory]::Exists($ed)) {
-        $allDestinationsPresent = $false
+        $allDestinationsValid = $false
         break
     }
 }
-if ($allDestinationsPresent) {
-    foreach ($efp in $expectedDstFiles) {
-        if (-not [System.IO.File]::Exists($efp)) {
-            $allDestinationsPresent = $false
+if ($allDestinationsValid) {
+    foreach ($mk in $expectedMirrorCounts.Keys) {
+        $dstMirrorFiles = @(Get-ChildItem -LiteralPath $mk -Recurse -File -ErrorAction SilentlyContinue)
+        if ($dstMirrorFiles.Count -ne $expectedMirrorCounts[$mk]) {
+            $allDestinationsValid = $false
+            break
+        }
+    }
+}
+if ($allDestinationsValid -and [System.IO.Directory]::Exists($DstArchiveDir)) {
+    foreach ($stalePat in @(($ArchivePrefix + '*.archive'), ($ArchivePrefix + '*.xl'))) {
+        foreach ($ef in @(Get-ChildItem -LiteralPath $DstArchiveDir -Filter $stalePat -File -ErrorAction SilentlyContinue)) {
+            if (-not $allowNameSet.Contains($ef.Name)) {
+                $allDestinationsValid = $false
+                break
+            }
+        }
+        if (-not $allDestinationsValid) { break }
+    }
+}
+if ($allDestinationsValid) {
+    foreach ($efEntry in $expectedDstFiles) {
+        if (-not [System.IO.File]::Exists($efEntry.Dst)) {
+            $allDestinationsValid = $false
+            break
+        }
+        $dstInfo = New-Object System.IO.FileInfo($efEntry.Dst)
+        if ($dstInfo.Length -ne $efEntry.Length) {
+            $allDestinationsValid = $false
+            break
+        }
+        if (-not (Get-FileSha256Hex $efEntry.Dst).Equals($efEntry.Sha256, [StringComparison]::OrdinalIgnoreCase)) {
+            $allDestinationsValid = $false
             break
         }
     }
 }
 
 $markerPath = Join-Path $GameFull (".cp_deployed_marker_{0}.json" -f $ModFolderName)
-if (-not $Force -and $allDestinationsPresent -and [System.IO.File]::Exists($markerPath)) {
+if (-not $Force -and $allDestinationsValid -and [System.IO.File]::Exists($markerPath)) {
     try {
         $existingMarker = Get-Content -Path $markerPath -Raw | ConvertFrom-Json
         $prevHash = [string](Get-JsonProp $existingMarker 'content_sha256' '')
@@ -387,6 +450,11 @@ if (-not $Force -and $allDestinationsPresent -and [System.IO.File]::Exists($mark
 if ($DryRun) {
     Write-Output "DEPLOY_DRYRUN content_sha256=$contentHash archives=$($allowlistedArchives.Count) cet_files=$($cetFilesToCopy.Count)"
     exit 0
+}
+
+# Invalidate marker BEFORE mutating GameDir so an interrupted deploy never leaves a stale valid marker
+if ([System.IO.File]::Exists($markerPath)) {
+    [System.IO.File]::Delete($markerPath)
 }
 
 # ---------------------------------------------------------------------------

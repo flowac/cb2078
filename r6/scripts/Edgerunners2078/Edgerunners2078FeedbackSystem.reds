@@ -95,10 +95,12 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
         this.m_knockoutDelayID = GetInvalidDelayID();
       }
     }
-    this.StopActiveVoiceLine();
-    this.ClearSubtitle();
+    this.m_subtitleGen += 1;
+    this.m_knockoutGen += 1;
+    this.m_subtitleRoot = null;
     this.m_hudRoot = null;
     this.m_hudRootHops = 0;
+    this.m_lastVoiceEvent = n"None";
   }
 
   private func GetLocalPlayer() -> ref<GameObject> {
@@ -495,9 +497,25 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
       jm.ChangeEntryState(pinPath, "gameJournalQuestMultiMapPin", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
     }
     if trackObjective {
-      let entry: wref<JournalEntry> = jm.GetEntryByString(objPath, "gameJournalQuestObjective");
-      if IsDefined(entry) {
-        jm.TrackEntry(entry);
+      let tracked: wref<JournalEntry> = jm.GetTrackedEntry();
+      let canTrack: Bool = !IsDefined(tracked);
+      if !canTrack {
+        let cur: wref<JournalEntry> = tracked;
+        let hops: Int32 = 0;
+        while IsDefined(cur) && hops < 6 {
+          if Equals(cur.GetId(), "edgerunners_2078") {
+            canTrack = true;
+            break;
+          }
+          cur = jm.GetParentEntry(cur);
+          hops += 1;
+        }
+      }
+      if canTrack {
+        let entry: wref<JournalEntry> = jm.GetEntryByString(objPath, "gameJournalQuestObjective");
+        if IsDefined(entry) {
+          jm.TrackEntry(entry);
+        }
       }
     }
   }
@@ -612,7 +630,10 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
     }
     this.ClearSystemCollapseKnockoutEffects();
     this.SendLucySms("msg_lucy_called_off_vik", false);
-    this.PlayVoiceLine("Viktor", "viktor_001", n"Edgerunners2078_Sub_VikWakeup", "Easy there, V... Lucy had you dropped off with a fried neural port. Heist's off.", 5.5);
+    let qs: ref<QuestsSystem> = GameInstance.GetQuestsSystem(gi);
+    if !IsDefined(qs) || qs.GetFact(n"edgerunners_viktor_dead") == 0 {
+      this.PlayVoiceLine("Viktor", "viktor_001", n"Edgerunners2078_Sub_VikWakeup", "Easy there, V... Lucy had you dropped off with a fried neural port. Heist's off.", 5.5);
+    }
     this.ShowWarningBanner(n"Edgerunners2078_Banner_HeistCalledOff", "KONPEKI 2.0 CALLED OFF", 4.0, SimpleMessageType.Neutral, true);
   }
 

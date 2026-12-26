@@ -138,7 +138,13 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
         this.m_penthouseBeatDelayID = GetInvalidDelayID();
       }
     }
-    this.ClearScrollableDialogHub(0);
+    this.m_activeDialogHubID = 0;
+    this.m_dialogChoiceCount = 0;
+    this.m_dialogSelectedIndex = 0;
+    this.m_dialogInputRegistered = false;
+    this.m_pendingDialogHubID = 0;
+    this.m_pendingDialogTitle = "";
+    ArrayClear(this.m_pendingDialogChoices);
   }
 
   private func GetStateSystem() -> ref<Edgerunners2078StateSystem> {
@@ -241,6 +247,25 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     if distToQ204 < Edgerunners2078Config.Q204ExclusionRadius() {
       return false;
     }
+    let qs: ref<QuestsSystem> = GameInstance.GetQuestsSystem(this.GetGameInstance());
+    if IsDefined(qs) {
+      // Cross-mod co-install gate (cb2076): defer kickoff while cb2076 story is active and unresolved
+      let cb2076Active: Bool = qs.GetFact(n"edgerunners_act1_path") > 0
+        || qs.GetFact(n"edgerunners_badlands_extraction_active") == 1
+        || qs.GetFact(n"edgerunners_triage_active") == 1
+        || qs.GetFact(n"edgerunners_mikoshi_raid_phase") > 0
+        || qs.GetFact(n"edgerunners_first_escape_phase") > 0
+        || qs.GetFact(n"edgerunners_q116_cyberspace_active") == 1;
+      let cb2076Completed: Bool = qs.GetFact(n"edgerunners_corpo_plaza_resolved") > 0
+        || qs.GetFact(n"edgerunners_quest_failed") > 0;
+      if cb2076Active && !cb2076Completed {
+        return false;
+      }
+      // Never resurrect core cb2076 characters who died in the prequel save
+      if qs.GetFact(n"edgerunners_rebecca_dead") == 1 || qs.GetFact(n"edgerunners_lucy_dead") == 1 {
+        return false;
+      }
+    }
     return true;
   }
 
@@ -250,11 +275,16 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       return;
     }
     let shouldBypass: Bool = false;
-    // Extend scoped safe-zone firearm unlock to Konpeki Plaza 2.0 interior stages (7, 8, 9)
+    // Extend scoped safe-zone firearm unlock strictly to Konpeki Plaza cylinder during stages 7-9 (never worldwide)
     if stage == EnumInt(Edgerunners2078Stage.KonpekiLobby)
       || stage == EnumInt(Edgerunners2078Stage.KonpekiPenthouse)
       || stage == EnumInt(Edgerunners2078Stage.KonpekiEscape) {
-      shouldBypass = true;
+      let kdx: Float = playerPos.X - (-2230.0);
+      let kdy: Float = playerPos.Y - 1740.0;
+      let inKonpekiCylinder: Bool = (kdx * kdx + kdy * kdy) <= (140.0 * 140.0)
+        && playerPos.Z >= 5.0
+        && playerPos.Z <= 340.0;
+      shouldBypass = inKonpekiCylinder;
     } else if stage == EnumInt(Edgerunners2078Stage.NoTellMotel) {
       // Extend scoped safe-zone combat bypass strictly to No-Tell Motel Room 204 during NoTellMotel (12)
       let distMotel: Float = Vector4.Distance(playerPos, Edgerunners2078Config.NoTellRoom204CenterPosition());
@@ -269,7 +299,14 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     }
     if shouldBypass {
       let gi: GameInstance = this.GetGameInstance();
-      if stateSys.IsKnockoutPending()
+      let qs: ref<QuestsSystem> = GameInstance.GetQuestsSystem(gi);
+      let cb2076WeaponLocked: Bool = IsDefined(qs) && (
+        qs.GetFact(n"edgerunners_relic_seizure_active") == 1
+        || qs.GetFact(n"edgerunners_faraday_trace_lock_active") == 1
+        || qs.GetFact(n"edgerunners_spiked_bd_lock_active") == 1
+      );
+      if cb2076WeaponLocked
+        || stateSys.IsKnockoutPending()
         || PlayerPuppet.GetSceneTier(player) > 2
         || VehicleComponent.IsMountedToVehicle(gi, player)
         || StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.Braindance")

@@ -390,6 +390,7 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
               Edgerunners2078Config.WeakKingSpawnGraceSeconds(),
               false
             );
+            this.PruneTrackedDelays();
             ArrayPush(this.m_trackedDelays, graceId);
           }
         }
@@ -406,6 +407,7 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
             Edgerunners2078Config.EquipmentGrantDelaySeconds(),
             false
           );
+          this.PruneTrackedDelays();
           ArrayPush(this.m_trackedDelays, equipId);
         }
       }
@@ -423,7 +425,23 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     return true;
   }
 
+  private func PruneTrackedDelays() -> Void {
+    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(this.GetGameInstance());
+    if !IsDefined(ds) {
+      return;
+    }
+    let idx: Int32 = ArraySize(this.m_trackedDelays) - 1;
+    while idx >= 0 {
+      let did: DelayID = this.m_trackedDelays[idx];
+      if did == GetInvalidDelayID() || ds.GetRemainingDelayTime(did) <= 0.0 {
+        ArrayErase(this.m_trackedDelays, idx);
+      }
+      idx -= 1;
+    }
+  }
+
   public func ExecuteDeferredEquip(npc: ref<NPCPuppet>, weaponTdbid: TweakDBID) -> Void {
+    this.PruneTrackedDelays();
     if !IsDefined(npc) || !npc.IsAttached() || npc.IsDead() || !TDBID.IsValid(weaponTdbid) {
       return;
     }
@@ -439,6 +457,7 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
   }
 
   public func EndWeakKingSpawnGrace(npc: ref<NPCPuppet>) -> Void {
+    this.PruneTrackedDelays();
     if !IsDefined(npc) || !npc.IsAttached() {
       return;
     }
@@ -520,6 +539,14 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
           pss.RequestDespawn(member.entityID);
         }
         i += 1;
+      }
+      let pIdx: Int32 = 0;
+      while pIdx < ArraySize(this.m_pendingSpawns) {
+        let pending: ref<Edgerunners2078PendingSpawn> = this.m_pendingSpawns[pIdx];
+        if IsDefined(pending) && pending.requestID != 0u {
+          pss.CancelSpawnRequest(pending.requestID);
+        }
+        pIdx += 1;
       }
     }
     ArrayClear(this.m_spawnedCast);
@@ -727,6 +754,9 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     while j >= 0 {
       let p: ref<Edgerunners2078PendingSpawn> = this.m_pendingSpawns[j];
       if IsDefined(p) && Equals(p.role, role) {
+        if IsDefined(pss) && p.requestID != 0u {
+          pss.CancelSpawnRequest(p.requestID);
+        }
         ArrayErase(this.m_pendingSpawns, j);
       }
       j -= 1;

@@ -11,6 +11,19 @@ public abstract class Edgerunners2078SafeZone {
     if !IsDefined(player) {
       return false;
     }
+    if PlayerPuppet.GetSceneTier(player) > 2
+      || StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.Braindance")
+      || StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.CyberspacePresence") {
+      return false;
+    }
+    let qs: ref<QuestsSystem> = GameInstance.GetQuestsSystem(gi);
+    if IsDefined(qs) {
+      if qs.GetFact(n"edgerunners_relic_seizure_active") == 1
+        || qs.GetFact(n"edgerunners_faraday_trace_lock_active") == 1
+        || qs.GetFact(n"edgerunners_spiked_bd_lock_active") == 1 {
+        return false;
+      }
+    }
     let encSys: ref<Edgerunners2078EncounterSystem> = Edgerunners2078EncounterSystem.GetInstance(gi);
     return IsDefined(encSys) && encSys.IsSafeZoneBypassActive();
   }
@@ -46,27 +59,25 @@ public abstract class Edgerunners2078SafeZone {
 
 @wrapMethod(PlayerPuppet)
 public func OnZoneFactChanged(val: Int32) -> Void {
+  wrappedMethod(val);
   let gi: GameInstance = this.GetGame();
   if Edgerunners2078SafeZone.IsPlayerInSafeZoneBypassAreaCached(gi, this)
     && Equals(this.GetCurrentZoneType(val), gameCityAreaType.SafeZone) {
     this.OnExitSafeZone();
     this.OnEnterPublicZone();
     Edgerunners2078SafeZone.ClearSafeZoneRestrictions(gi, this);
-    return;
   }
-  wrappedMethod(val);
 }
 
 @wrapMethod(PlayerPuppet)
 private func OnEnterSafeZone() -> Void {
+  wrappedMethod();
   let gi: GameInstance = this.GetGame();
   if Edgerunners2078SafeZone.IsPlayerInSafeZoneBypassAreaCached(gi, this) {
     this.OnExitSafeZone();
     this.OnEnterPublicZone();
     Edgerunners2078SafeZone.ClearSafeZoneRestrictions(gi, this);
-    return;
   }
-  wrappedMethod();
 }
 
 @wrapMethod(PlayerPuppet)

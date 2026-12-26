@@ -419,6 +419,25 @@ Start-Sleep -Seconds 60
         Assert-Equal $resStdin.ExitCode 0 "Stdin EOF test failed (exit=$($resStdin.ExitCode), stderr=$($resStdin.Stderr))"
         Assert-True ($resStdin.Stdout -match 'STDIN_EOF_OK') "Expected STDIN_EOF_OK on NUL stdin, got: $($resStdin.Stdout)"
         Assert-True ($stdinSw.Elapsed.TotalSeconds -lt 8.0) "Stdin EOF test took too long ($($stdinSw.Elapsed.TotalSeconds)s); NUL stdin binding may not be active"
+
+        # 6c. IOCP JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO drains background grandchild before cp_lock run returns
+        $iocpDoneFile = Assert-InSandbox (Join-Path $SandboxRoot 't6_iocp_grandchild_done.txt')
+        $iocpParent = Assert-InSandbox (Join-Path $SandboxRoot 't6_iocp_parent.ps1')
+        $iocpChild = Assert-InSandbox (Join-Path $SandboxRoot 't6_iocp_child.ps1')
+        [System.IO.File]::WriteAllText($iocpChild, "Start-Sleep -Milliseconds 1200; Set-Content -Path '$iocpDoneFile' -Value 'DRAINED_OK'")
+        [System.IO.File]::WriteAllText($iocpParent, "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','$iocpChild') -WindowStyle Hidden | Out-Null; exit 0")
+        $resIocp = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '10', '-MaxRunSeconds', '15', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $iocpParent)
+        Assert-Equal $resIocp.ExitCode 0 "IOCP drain test failed: $($resIocp.Stderr)"
+        Assert-True ([System.IO.File]::Exists($iocpDoneFile)) 'IOCP drain must wait for background grandchild before returning'
+
+        # 6d. -CommandBase64 execution and invalid-base64 rejection (exit 2)
+        $b64Json = ConvertTo-Json -InputObject @('cmd.exe', '/c', 'echo', 'B64_CMD_OK') -Compress
+        $b64Arg = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($b64Json))
+        $resB64 = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '10', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-CommandBase64', $b64Arg)
+        Assert-Equal $resB64.ExitCode 0 "-CommandBase64 run failed: $($resB64.Stderr)"
+        Assert-True ($resB64.Stdout -match 'B64_CMD_OK') "Expected B64_CMD_OK, got: $($resB64.Stdout)"
+        $resB64Bad = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '5', '-CommandBase64', '!!!not_valid_base64!!!')
+        Assert-Equal $resB64Bad.ExitCode 2 'Invalid -CommandBase64 must exit 2'
     }
 
     # -----------------------------------------------------------------------
@@ -481,16 +500,34 @@ Start-Sleep -Seconds 60
         $rVer = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
         Assert-Equal $rVer.ExitCode 23 'Version mismatch must return exit 23'
 
-        # 7e. Lock acquisition timeout -> exit 22
-        $pHold = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'hold', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '10', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog') -RedirectStdout
-        Assert-Equal ($pHold.StandardOutput.ReadLine()) 'LEASE_ACQUIRED' 'hold ready for timeout test'
+        # 7e. Lock acquisition timeout -> exit 22 (plus reconcile exit 22 while game_runtime.lock held, and nested run skips reconcile)
+        $pHold = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'hold', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog') -RedirectStdout
+        Assert-Equal ($pHold.StandardOutput.ReadLine()) 'LEASE_ACQUIRED' 'hold ready for timeout/reconcile test'
         try {
             $rTo = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '1', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
             Assert-Equal $rTo.ExitCode 22 'Acquire timeout must return exit 22'
+
+            $rRecBlocked = Invoke-CpLockSync -ArgList @('reconcile', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '1', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog')
+            Assert-Equal $rRecBlocked.ExitCode 22 'reconcile while game_runtime.lock is held must exit 22'
         } finally {
             $pHold.Kill()
             [void]$pHold.WaitForExit(5000)
         }
+
+        # 7f. Nested cp_lock run inside active gitl_live_test lease must skip reconcile and preserve parent managed_game.json
+        $nestedParentPs1 = Assert-InSandbox (Join-Path $SandboxRoot 't7_nested_parent.ps1')
+        $nestedMgPath = Assert-InSandbox (Join-Path (Join-Path $bRoot 'state') 'managed_game.json')
+        $nestedBody = @"
+Set-Content -Path '$nestedMgPath' -Value '{"pid":999998,"start_time_utc_ticks":12345}'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File '$CpLockPs1' run -LockProfile gitl_live_test -Worktree '$wt1' -BrokerRoot '$bRoot' -GameDir '$gDir' -SavedGamesDir '$sDir' -GameProcessName MockCyberpunk2077 -AcquireTimeoutSeconds 5 -Skip Desktop,Vram,Version,SteamDialog -Command cmd.exe /c echo NESTED_OK
+if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }
+if (-not (Test-Path -LiteralPath '$nestedMgPath')) { Write-Error 'Nested run wiped parent managed_game.json!'; exit 99 }
+Remove-Item -LiteralPath '$nestedMgPath' -Force
+exit 0
+"@
+        [System.IO.File]::WriteAllText($nestedParentPs1, $nestedBody)
+        $rNested = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $nestedParentPs1)
+        Assert-Equal $rNested.ExitCode 0 "Nested run should skip reconcile and preserve parent state (stderr=$($rNested.Stderr))"
     }
 
     # -----------------------------------------------------------------------
@@ -738,18 +775,27 @@ Start-Sleep -Seconds 60
         $mtimeAfter = (New-Object System.IO.FileInfo($dstMainArch)).LastWriteTimeUtc.Ticks
         Assert-Equal $mtimeAfter $mtimeBefore 'Unchanged archive mtime must remain identical on script-only edit'
 
-        # 9f. Incompatible Edgerunners2079 guard (warn on skip, no delete without switch or under -DryRun, remove with -RemoveIncompatibleMods)
+        # 9f. Incompatible Edgerunners2079 guard (warn on skip, no delete without switch or under -DryRun, remove with -RemoveIncompatibleMods while preserving CET state + deleting marker)
         $incScripts = Assert-InSandbox (Join-Path $gd 'r6\scripts\Edgerunners2079')
         $incTweaks  = Assert-InSandbox (Join-Path $gd 'r6\tweaks\Edgerunners2079')
         $incCet     = Assert-InSandbox (Join-Path $gd 'bin\x64\plugins\cyber_engine_tweaks\mods\Edgerunners2079Dev')
         foreach ($d in @($incScripts, $incTweaks, $incCet)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
         [System.IO.File]::WriteAllText((Join-Path $incScripts 'Main2079.reds'), '// 2079')
         [System.IO.File]::WriteAllText((Join-Path $incTweaks 'Main2079.yaml'), 'k: 1')
-        [System.IO.File]::WriteAllText((Join-Path $incCet 'init.lua'), '-- 2079')
-        $incArch = Join-Path $dstArch 'Edgerunners2079_Core.archive'
-        $incXl   = Join-Path $dstArch 'Edgerunners2079.xl'
+        $incCetInit = Join-Path $incCet 'init.lua'
+        $incCetScen = Join-Path $incCet 'scenarios.lua'
+        $incCetDb   = Join-Path $incCet 'db.sqlite3'
+        $incCetCfg  = Join-Path $incCet 'config.json'
+        [System.IO.File]::WriteAllText($incCetInit, '-- 2079')
+        [System.IO.File]::WriteAllText($incCetScen, '-- 2079 scen')
+        [System.IO.File]::WriteAllText($incCetDb, 'KEEP_2079_DB')
+        [System.IO.File]::WriteAllText($incCetCfg, '{"keep":true}')
+        $incArch   = Join-Path $dstArch 'Edgerunners2079_Core.archive'
+        $incXl     = Join-Path $dstArch 'Edgerunners2079.xl'
+        $incMarker = Join-Path $gd '.cp_deployed_marker_Edgerunners2079.json'
         [System.IO.File]::WriteAllText($incArch, 'ARCH_2079')
         [System.IO.File]::WriteAllText($incXl, 'XL_2079')
+        [System.IO.File]::WriteAllText($incMarker, '{"mod_folder_name":"Edgerunners2079"}')
 
         $rIncWarn = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
         Assert-Equal $rIncWarn.ExitCode 0 'Warn-only deploy should succeed'
@@ -769,13 +815,28 @@ Start-Sleep -Seconds 60
         Assert-True ($rIncRem.Stderr -match 'INCOMPATIBLE_MOD_REMOVED') 'Should log INCOMPATIBLE_MOD_REMOVED'
         Assert-True (-not [System.IO.Directory]::Exists($incScripts)) 'Edgerunners2079 scripts dir removed'
         Assert-True (-not [System.IO.Directory]::Exists($incTweaks)) 'Edgerunners2079 tweaks dir removed'
-        Assert-True (-not [System.IO.Directory]::Exists($incCet)) 'Edgerunners2079Dev CET dir removed'
+        Assert-True (-not [System.IO.File]::Exists($incCetInit)) 'Edgerunners2079Dev init.lua removed'
+        Assert-True (-not [System.IO.File]::Exists($incCetScen)) 'Edgerunners2079Dev scenarios.lua removed'
+        Assert-True ([System.IO.File]::Exists($incCetDb)) 'Edgerunners2079Dev db.sqlite3 preserved'
+        Assert-True ([System.IO.File]::Exists($incCetCfg)) 'Edgerunners2079Dev config.json preserved'
         Assert-True (-not [System.IO.File]::Exists($incArch)) 'Edgerunners2079 archive removed'
         Assert-True (-not [System.IO.File]::Exists($incXl)) 'Edgerunners2079 .xl removed'
+        Assert-True (-not [System.IO.File]::Exists($incMarker)) 'Edgerunners2079 deploy marker removed'
         Assert-True ([System.IO.File]::Exists($dstScriptMain)) 'Edgerunners2078 scripts untouched'
         Assert-True ([System.IO.File]::Exists($dstMainArch)) 'Edgerunners2078 archive untouched'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.archive'))) 'OtherMod.archive untouched'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.xl'))) 'OtherMod.xl untouched'
+
+        # 9f2. Tampered destination file hash or stale file in destination forces DEPLOY_OK instead of DEPLOY_SKIPPED
+        [System.IO.File]::WriteAllText($dstScriptMain, '// TAMPERED_CONTENT_SAME_OR_DIFF')
+        $rTamper = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
+        Assert-Equal $rTamper.ExitCode 0 'Tamper redeploy failed'
+        Assert-True ($rTamper.Stdout -match 'DEPLOY_OK') "Tampered destination file must force DEPLOY_OK, got: $($rTamper.Stdout)"
+        [System.IO.File]::WriteAllText((Join-Path $dstArch 'Edgerunners2078_Leftover.xl'), 'stale')
+        $rStaleCheck = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
+        Assert-Equal $rStaleCheck.ExitCode 0 'Stale archive check redeploy failed'
+        Assert-True ($rStaleCheck.Stdout -match 'DEPLOY_OK') "Stale Edgerunners2078*.xl must force DEPLOY_OK, got: $($rStaleCheck.Stdout)"
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $dstArch 'Edgerunners2078_Leftover.xl'))) 'Stale .xl cleaned'
 
         # 9g. Omitting -SourceDir defaults to repo root without interactive prompt
         $omitSw = [System.Diagnostics.Stopwatch]::StartNew()
