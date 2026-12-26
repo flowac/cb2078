@@ -17,6 +17,14 @@ public abstract class Edgerunners2078Facts {
   public static func MeredithAmbushed() -> CName { return n"edgerunners2078_meredith_ambushed"; }
   public static func JudyWarned() -> CName { return n"edgerunners2078_judy_warned"; }
 
+  // Step 3 Konpeki Plaza 2.0 State
+  public static func KonpekiBranch() -> CName { return n"edgerunners2078_konpeki_branch"; }
+  public static func KonpekiAlarm() -> CName { return n"edgerunners2078_konpeki_alarm"; }
+  public static func FlatheadFried() -> CName { return n"edgerunners2078_flathead_fried"; }
+  public static func HanakoMurderSeen() -> CName { return n"edgerunners2078_hanako_murder_seen"; }
+  public static func NetrunnerBailed() -> CName { return n"edgerunners2078_netrunner_bailed"; }
+  public static func KonpekiEscaped() -> CName { return n"edgerunners2078_konpeki_escaped"; }
+
   // Overflow-Safe In-Game Clock
   public static func WaitActive() -> CName { return n"edgerunners2078_wait_active"; }
   public static func WaitTargetDay() -> CName { return n"edgerunners2078_wait_target_day"; }
@@ -155,6 +163,54 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     this.SetFactValue(Edgerunners2078Facts.LucyWait2Ignored(), ignored ? 1 : 0);
   }
 
+  public func GetKonpekiBranch() -> Int32 {
+    return this.GetFactValue(Edgerunners2078Facts.KonpekiBranch());
+  }
+
+  public func SetKonpekiBranch(branch: Int32) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.KonpekiBranch(), branch);
+  }
+
+  public func IsKonpekiAlarmActive() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.KonpekiAlarm()) >= 1;
+  }
+
+  public func SetKonpekiAlarm(active: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.KonpekiAlarm(), active ? 1 : 0);
+  }
+
+  public func IsFlatheadFried() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.FlatheadFried()) >= 1;
+  }
+
+  public func SetFlatheadFried(fried: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.FlatheadFried(), fried ? 1 : 0);
+  }
+
+  public func GetHanakoMurderSeen() -> Int32 {
+    return this.GetFactValue(Edgerunners2078Facts.HanakoMurderSeen());
+  }
+
+  public func SetHanakoMurderSeen(state: Int32) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.HanakoMurderSeen(), state);
+  }
+
+  public func HasNetrunnerBailed() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.NetrunnerBailed()) >= 1;
+  }
+
+  public func SetNetrunnerBailed(bailed: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.NetrunnerBailed(), bailed ? 1 : 0);
+  }
+
+  public func HasKonpekiEscaped() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.KonpekiEscaped()) >= 1;
+  }
+
+  public func SetKonpekiEscaped(escaped: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.KonpekiEscaped(), escaped ? 1 : 0);
+  }
+
   // ---------------------------------------------------------------------------
   // Overflow-Safe Multi-Day GameTime Wait Clock (Days + SecondsOfDay)
   // ---------------------------------------------------------------------------
@@ -247,6 +303,12 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     this.SetFactValue(Edgerunners2078Facts.AllFoodsResolved(), 0);
     this.SetFactValue(Edgerunners2078Facts.MeredithAmbushed(), 0);
     this.SetFactValue(Edgerunners2078Facts.JudyWarned(), 0);
+    this.SetFactValue(Edgerunners2078Facts.KonpekiBranch(), 0);
+    this.SetFactValue(Edgerunners2078Facts.KonpekiAlarm(), 0);
+    this.SetFactValue(Edgerunners2078Facts.FlatheadFried(), 0);
+    this.SetFactValue(Edgerunners2078Facts.HanakoMurderSeen(), 0);
+    this.SetFactValue(Edgerunners2078Facts.NetrunnerBailed(), 0);
+    this.SetFactValue(Edgerunners2078Facts.KonpekiEscaped(), 0);
     this.ClearWaitClock();
   }
 }

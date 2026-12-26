@@ -725,6 +725,274 @@
                                         },
                                         "optional": 0
                                       }
+                                    },
+                                    {
+                                      "HandleId": "70",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_KonpekiLobby"
+                                        },
+                                        "districtID": "Districts.Watson",
+                                        "entries": [
+                                          {
+                                            "HandleId": "71",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_konpeki_lobby",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_KonpekiLobby",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_KonpekiLobby"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "ExclamationMarkVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -2228.35,
+                                                "Y": 1769.23,
+                                                "Z": 20.00
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "08_konpeki_lobby",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "72",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_KonpekiPenthouse"
+                                        },
+                                        "districtID": "Districts.Watson",
+                                        "entries": [
+                                          {
+                                            "HandleId": "73",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_konpeki_penthouse",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_KonpekiPenthouse",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_KonpekiPenthouse"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "ExclamationMarkVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -2202.11,
+                                                "Y": 1756.98,
+                                                "Z": 308.00
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "09_konpeki_penthouse",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "74",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_KonpekiEscape"
+                                        },
+                                        "districtID": "Districts.Watson",
+                                        "entries": [
+                                          {
+                                            "HandleId": "75",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_konpeki_escape",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_KonpekiEscape",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_KonpekiEscape"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "ExclamationMarkVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -2287.89,
+                                                "Y": 1690.35,
+                                                "Z": 18.34
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "10_konpeki_escape",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
+                                    },
+                                    {
+                                      "HandleId": "76",
+                                      "Data": {
+                                        "$type": "gameJournalQuestObjective",
+                                        "counter": 0,
+                                        "description": {
+                                          "unk1": "0",
+                                          "value": "Edgerunners2078_Journal_Obj_NoTellReady"
+                                        },
+                                        "districtID": "Districts.Watson",
+                                        "entries": [
+                                          {
+                                            "HandleId": "77",
+                                            "Data": {
+                                              "$type": "gameJournalQuestMultiMapPin",
+                                              "enableGPS": 1,
+                                              "entries": [],
+                                              "id": "pin_notell_ready",
+                                              "journalEntryOverrideDataList": [],
+                                              "mappinData": {
+                                                "$type": "gamemappinsMappinData",
+                                                "active": 1,
+                                                "debugCaption": "Edgerunners2078_Journal_Obj_NoTellReady",
+                                                "localizedCaption": {
+                                                  "unk1": "0",
+                                                  "value": "Edgerunners2078_Journal_Obj_NoTellReady"
+                                                },
+                                                "mappinType": {
+                                                  "$type": "TweakDBID",
+                                                  "$storage": "string",
+                                                  "$value": "Mappins.QuestStaticMappinDefinition"
+                                                },
+                                                "scriptData": null,
+                                                "variant": "DefaultQuestVariant",
+                                                "visibleThroughWalls": 1
+                                              },
+                                              "offset": {
+                                                "$type": "Vector3",
+                                                "X": -1542.10,
+                                                "Y": 993.00,
+                                                "Z": 23.80
+                                              },
+                                              "references": [
+                                                {
+                                                  "$type": "NodeRef",
+                                                  "$storage": "string",
+                                                  "$value": "#mq033_the_star"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ],
+                                        "id": "11_notell_ready",
+                                        "itemID": {
+                                          "$type": "TweakDBID",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "journalEntryOverrideDataList": [],
+                                        "locationPrefabRef": {
+                                          "$type": "NodeRef",
+                                          "$storage": "uint64",
+                                          "$value": "0"
+                                        },
+                                        "optional": 0
+                                      }
                                     }
                                   ],
                                   "id": "phase_step1",

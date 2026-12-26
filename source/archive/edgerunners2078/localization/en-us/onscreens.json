@@ -588,6 +588,230 @@
               "maleVariant": "",
               "primaryKey": "0",
               "secondaryKey": "Edgerunners2078_Banner_KonpekiReady"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Yorinobu Arasaka",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_Yorinobu_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Hanako Arasaka",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_Hanako_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Flathead Bot",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_FlatheadProxy_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Arasaka Security",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_ArasakaGuard_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Arasaka Kill-Squad",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_ArasakaElite_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Push through Konpeki Plaza Lobby to the penthouse lift",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_KonpekiLobby"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Search Yorinobu's Penthouse (Z=308) for loot",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_KonpekiPenthouse"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Netrunner bailed -- fight your way out of Konpeki Plaza!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_KonpekiEscape"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Regroup at the No-Tell Motel hideout (Step 4 Ready)",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_NoTellReady"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Konpeki Plaza Entrance",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_KonpekiEnter_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Enter Konpeki Plaza] Start the infiltration.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_KonpekiEnter_Go"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Konpeki Lobby Lift",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_LobbyLift_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Override Lift] Head up to Yorinobu's Penthouse (Z=308).",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_LobbyLift_Go"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Yorinobu's Penthouse Safe",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_Penthouse_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Check Safe & Hide Behind Screen]",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_Penthouse_Hide"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Check Safe & Inspect Body]",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_Penthouse_Inspect"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Penthouse Escape Lift",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_EscapeLift_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Take Lift Down to Lobby] Hard escape!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_EscapeLift_Go"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Konpeki Lobby Exit",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_EscapeExit_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Breach Exit to Waterfront] Escape Konpeki Plaza.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_EscapeExit_Go"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Whoops! Metal detector tripped -- guns hot, V!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Konpeki_MetalDetector"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Security EMP'd the Flathead! Alarm's live -- push for the penthouse lift!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Konpeki_FlatheadFried"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "No Flathead, no subtlety -- blast straight to the lift, V!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Konpeki_LoudPush"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Safe's completely empty! Shh -- someone's coming, behind the screen!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Penthouse_Hide"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "You clung to Father's ghosts too long, sister. Arasaka dies with you.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Yorinobu_Confront"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Yorinobu -- stop! What have you done?!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Hanako_Plea"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Safe's bone dry and Hanako's already flatlined! Whole tower's locking down!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Penthouse_AlreadyDead"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Code Red! Arasaka ICE is burning my deck -- I'm jacking out! You're on your own!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Netrunner_Bailed"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Made it out! Zero eddies, zero loot -- regroup at the No-Tell Motel!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Konpeki_Escaped"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "KONPEKI LOCKDOWN - ALARM ACTIVE",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Banner_KonpekiAlarm"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "NETRUNNER BAILED - HARD ESCAPE",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Banner_NetrunnerBailed"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "ESCAPED KONPEKI - NO-TELL MOTEL NEXT",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Banner_KonpekiEscaped"
             }
           ]
         }

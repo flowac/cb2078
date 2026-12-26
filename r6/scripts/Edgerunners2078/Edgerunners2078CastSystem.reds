@@ -774,6 +774,53 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
   public func TryForceOpenDoorByRef(nodeRefStr: String) -> Bool {
     return this.TryForceOpenDoorByNodeRef(this.GetGameInstance(), nodeRefStr);
   }
+
+  // Tight indoor-only (+2.0m..-3.0m) floor probe returning AbsF(hitZ - approxZ), or -1.0 if no hit
+  public func ProbeIndoorFloorDelta(x: Float, y: Float, approxZ: Float) -> Float {
+    let top: Vector4;
+    top.X = x;
+    top.Y = y;
+    top.Z = approxZ + 2.0;
+    top.W = 1.0;
+
+    let bottom: Vector4;
+    bottom.X = x;
+    bottom.Y = y;
+    bottom.Z = approxZ - 3.0;
+    bottom.W = 1.0;
+
+    let trace: TraceResult;
+    if this.RaycastIndoorGround(top, bottom, trace) {
+      return AbsF(trace.position.Z - approxZ);
+    }
+    return -1.0;
+  }
+
+  // Patch 2.51 Silent Corpse transition (zero XP, zero wanted stars, zero civilian panic)
+  public func SilentKillRole(role: Edgerunners2078CastRole, hideVisible: Bool) -> Int32 {
+    let killed: Int32 = 0;
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_spawnedCast) {
+      let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
+      if IsDefined(member) && Equals(member.role, role) {
+        let npc: ref<NPCPuppet> = member.puppet;
+        if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() {
+          npc.DisableKillReward(true);
+          npc.SetIsDefeatMechanicActive(false);
+          npc.Kill(null, true, false);
+          if hideVisible {
+            let vis: ref<VisibleObjectComponent> = npc.GetVisibleObjectComponent();
+            if IsDefined(vis) {
+              vis.Toggle(false);
+            }
+          }
+          killed += 1;
+        }
+      }
+      i += 1;
+    }
+    return killed;
+  }
 }
 
 // -----------------------------------------------------------------------------

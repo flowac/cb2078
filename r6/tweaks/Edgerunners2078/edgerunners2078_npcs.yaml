@@ -212,3 +212,81 @@ Character.Edgerunners2078_Judy:
     - !remove Invulnerable
     - !remove Immortal
     - !append-once DoNotTriggerPrevention
+
+# =============================================================================
+# Step 3 Konpeki Plaza 2.0: Yorinobu, Hanako, Flathead Proxy, Arasaka Security
+# =============================================================================
+
+Character.Edgerunners2078_Yorinobu:
+  $base: Character.Yorinobu
+  displayName: LocKey#Edgerunners2078_NPC_Yorinobu_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_Yorinobu_Name
+  alternativeDisplayName: LocKey#Edgerunners2078_NPC_Yorinobu_Name
+  uiNameplate: UINameplate.QuestSettings
+  baseAttitudeGroup: neutral
+  reactionPreset: ReactionPresets.NoReaction
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_Hanako:
+  $base: Character.Hanako
+  displayName: LocKey#Edgerunners2078_NPC_Hanako_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_Hanako_Name
+  alternativeDisplayName: LocKey#Edgerunners2078_NPC_Hanako_Name
+  uiNameplate: UINameplate.QuestSettings
+  baseAttitudeGroup: neutral
+  reactionPreset: ReactionPresets.NoReaction
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_FlatheadProxy:
+  $base: Character.q003_spiderbot
+  displayName: LocKey#Edgerunners2078_NPC_FlatheadProxy_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_FlatheadProxy_Name
+  baseAttitudeGroup: follower
+  reactionPreset: ReactionPresets.NoReaction
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_Arasaka_Guard:
+  $base: Character.arasaka_guard2_ranged1_yukimura_ma
+  displayName: LocKey#Edgerunners2078_NPC_ArasakaGuard_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_ArasakaGuard_Name
+  baseAttitudeGroup: enemyHostile
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_Arasaka_Elite:
+  $base: Character.arasaka_soldier1_ranged3_masamune_mah_rare
+  displayName: LocKey#Edgerunners2078_NPC_ArasakaElite_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_ArasakaElite_Name
+  baseAttitudeGroup: enemyHostile
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention

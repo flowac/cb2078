@@ -40,7 +40,7 @@ Every `edgerunners2078_*` fact referenced in `r6/scripts/Edgerunners2078/*.reds`
 
 | Fact Name | Values | Description |
 | --- | --- | --- |
-| `edgerunners2078_stage` | `0` idle, `1` warmup1, `2` warmup2, `3` lucy_wait1, `4` step2_prep_ready, `5` lucy_wait2, `6` konpeki_ready, `10` heist_called_off_end | Primary Step 1-2 vertical-slice progression stage. |
+| `edgerunners2078_stage` | `0` idle, `1` warmup1, `2` warmup2, `3` lucy_wait1, `4` step2_prep_ready, `5` lucy_wait2, `6` konpeki_ready, `7` konpeki_lobby, `8` konpeki_penthouse, `9` konpeki_escape, `10` heist_called_off_end, `11` notell_ready | Primary progression stage across Steps 1-3 (Step 4 hands off at `11`). |
 | `edgerunners2078_warmup_count` | `0..2` | Number of completed warm-up heists (Little China + Northside Crane Dockyard). |
 | `edgerunners2078_heist_called_off` | `0` active, `1` called_off_wait1, `2` called_off_wait2 | Latched when Lucy calls off Konpeki 2.0 (either by agreement or System Collapse). |
 | `edgerunners2078_lucy_wait1_ignored` | `0` / `1` | Latched when V ignores Lucy's first 30-minute wait (spatially at All Foods or via SMS reply). |
@@ -57,6 +57,12 @@ Every `edgerunners2078_*` fact referenced in `r6/scripts/Edgerunners2078/*.reds`
 | `edgerunners2078_allfoods_resolved` | `0` pending, `1` grabbed, `2` skipped | Resolution state of the All Foods Royce/Flathead prep beat. |
 | `edgerunners2078_meredith_ambushed` | `0` pending, `1` triggered, `2` resolved | State of the optional Meredith Stout convoy ambush encounter. |
 | `edgerunners2078_judy_warned` | `0` pending, `1` left peacefully, `2` refused & shot, `3` retreated & de-aggroed | State of the optional Judy Alvarez intel visit in Kabuki. |
+| `edgerunners2078_konpeki_branch` | `0` unset, `1` king_dead_metal_detector, `2` king_flathead_alarm_push, `3` no_flathead_loud_push | Active Konpeki Plaza 2.0 infiltration branch determined by King/Flathead state. |
+| `edgerunners2078_konpeki_alarm` | `0` quiet, `1` alarm active | Latched when metal detector, fried Flathead, or loud push triggers Konpeki lockdown. |
+| `edgerunners2078_flathead_fried` | `0` / `1` | Latched when Konpeki security stops & EMP-fries the Flathead proxy in Branch 2. |
+| `edgerunners2078_hanako_murder_seen` | `0` none, `1` watched live (Branch 2), `2` discovered already dead (Branches 1/3) | Resolution state of the `Z=308` penthouse confrontation setpiece. |
+| `edgerunners2078_netrunner_bailed` | `0` / `1` | Latched when V's netrunner cuts comms before the hard escape from Konpeki. |
+| `edgerunners2078_konpeki_escaped` | `0` / `1` | Latched on completing Konpeki Hard Escape -> `NoTellReady (11)`. |
 
 ### Overflow-Safe In-Game Clock Facts
 
@@ -89,6 +95,11 @@ Reserved range: **`207801..207820`** (disjoint from `cb2076`'s `207601..` IDs an
 | `207806` | Lucy Wait #2 Confrontation (`[Back down - call off heist]` / `[Refuse - push anyway]` -> System Collapse -> Vik's Clinic). |
 | `207807` | Pre-Konpeki Ignore-Wait #2 / Push-In prompt (`[Ignore Lucy - head to Konpeki]`). |
 | `207808` | Reserved for optional Step 2 prep routing prompt. |
+| `207809` | Konpeki Entrance Launch (`[Enter Konpeki Plaza]`). |
+| `207810` | Lobby Lift Override (`[Take Lift to Yorinobu's Penthouse (Z=308)]`). |
+| `207811` | Penthouse Safe & Setpiece (`[Check Safe & Hide Behind Screen]` / `[Check Safe & Inspect Body]`). |
+| `207812` | Penthouse Escape Lift (`[Take Lift Down to Lobby - Hard Escape]`). |
+| `207813` | Lobby Exit Door Override (`[Breach Exit to Waterfront]`). |
 
 ## 5. `q204_reborn` Post-Ending Compatibility Contract
 
@@ -112,5 +123,8 @@ To guarantee zero interference with `q204_reborn` or any other epilogue/scene:
 | Meredith Stout Convoy Meet (Northside Lot) | `(-920.0, 2180.0, 53.0)` | 92.1m from nearest POI, 152.4m from nearest `ma_*`. |
 | Judy's Apartment (Kabuki) | `(-895.13, 1859.91, 43.12)` | Vanilla `points_of_interest/safehouses/judys_apartment`; indoor-safe probes + scoped safe-zone bypass (`< 28m`, retreat `> 18m` de-aggro). |
 | Konpeki Plaza Waterfront Approach | `(-2106.88, 1771.07, 22.0)` | Vanilla `mq033_the_emperor` approach; 258.3m from nearest `ma_*`. |
+| Konpeki Entrance / Metal Detector / Lobby Lift | `(-2264.84, 1703.43, 18.64)` / `(-2249.72, 1708.18, 18.43)` / `(-2228.35, 1769.23, 20.00)` | Verified `q005` lobby checkpoints; indoor-safe `+2.0m..-3.0m` probes only. |
+| Konpeki Yorinobu Penthouse (`Z=308.0`) | Lift `(-2228.48, 1768.08, 308.00)`, Safe `(-2202.11, 1756.98, 308.00)`, Alcove `(-2212.38, 1756.80, 307.64)`, Murder `(-2214.47, 1757.85, 307.61)` | Distinct from `Z=267` upper shaft; despawn lobby cast BEFORE lift and spawn penthouse cast AFTER arrival. |
+| Konpeki Escape Lobby / Waterfront Exit | `(-2222.89, 1727.86, 20.00)` -> `(-2287.89, 1690.35, 18.34)` | Hard escape gauntlet back to Waterfront -> `NoTellReady (11)`. |
 | Vik's Clinic Basement Wakeup | `(-1544.5, 1231.0, 11.65)` | Yaw `45.0`; strictly indoor-safe `+2.0m..-3.0m` raycast, zero `+40m` sky ray. |
 | `q204` Pacifica Apartment Exclusion | `(-2477.21, -2440.08, 17.59)` | `120.0m` exclusion radius for `stage 0 -> 1` kickoff. |

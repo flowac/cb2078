@@ -248,6 +248,180 @@ local function buildStep2PrepAndLucyWait2(h)
   }
 end
 
+-- ---------------------------------------------------------------------------
+-- Step 3: Konpeki Plaza 2.0 (All 3 Branches, Z=308 Penthouse, Hard Escape)
+-- ---------------------------------------------------------------------------
+
+local function buildStep3Branch2FlatheadPenthouseMurder(h)
+  return {
+    {
+      name = "branch2_enter_lobby",
+      timeout = 18.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.started then
+          ctx.data.started = true
+          sys.encounter:DebugSetTestKickoffBypass(true)
+          sys.encounter:DebugResetRuntimeState()
+          sys.state:Reset2078StoryFacts()
+          sys.state:SetKingDead(false)
+          sys.state:SetHasFlathead(true)
+          sys.state:SetStageInt(6)
+          sys.encounter:DebugTriggerStep3Beat(1)
+          return "wait", "entering_konpeki_lobby"
+        end
+        if sys.cast:IsIndoorTeleportSettling() then
+          return "wait", "lobby_tp_settling"
+        end
+        local enemies = sys.cast:GetActiveEnemyCount()
+        if enemies < 1 and elapsed < 8.0 then
+          return "wait", "waiting_lobby_enemies"
+        end
+        if elapsed < 2.0 then
+          return "wait", "settling_lobby_visual"
+        end
+        local branch = sys.state:GetKonpekiBranch()
+        local fried = sys.state:IsFlatheadFried()
+        local alarm = sys.state:IsKonpekiAlarmActive()
+        h.addCheck(ctx, "branch2_selected", branch == 2, "branch=" .. tostring(branch))
+        h.addCheck(ctx, "flathead_fried_and_alarm", fried and alarm, string.format("fried=%s alarm=%s", tostring(fried), tostring(alarm)))
+        h.addCheck(ctx, "lobby_enemies_active", enemies >= 1, "enemies=" .. tostring(enemies))
+        return "done"
+      end
+    },
+    h.makeScreenshotStep("konpeki_lobby"),
+    {
+      name = "branch2_penthouse_z308_and_murder",
+      timeout = 20.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.lifted then
+          ctx.data.lifted = true
+          sys.encounter:DebugTriggerStep3Beat(2)
+          return "wait", "lifting_to_z308"
+        end
+        if sys.cast:IsIndoorTeleportSettling() then
+          return "wait", "penthouse_tp_settling"
+        end
+        if not ctx.data.floorChecked then
+          if elapsed < 1.5 then return "wait", "streaming_z308_floor" end
+          local p = Game.GetPlayer()
+          local pos = p and p:GetWorldPosition() or nil
+          local zDelta = pos and math.abs(pos.z - 308.0) or 999.0
+          local floorDelta = sys.cast:ProbeIndoorFloorDelta(-2214.47, 1757.85, 307.61)
+          h.addCheck(ctx, "penthouse_z308_pos", zDelta < 2.0, string.format("z=%.2f delta=%.2f", pos and pos.z or -1, zDelta))
+          h.addCheck(ctx, "penthouse_z308_floor_collision", floorDelta >= 0.0 and floorDelta < 1.5, string.format("floorDelta=%.3f", floorDelta))
+          ctx.data.floorChecked = true
+          sys.encounter:DebugTriggerStep3Beat(3)
+          return "wait", "running_murder_setpiece"
+        end
+        if sys.state:GetHanakoMurderSeen() == 1 and sys.state:HasNetrunnerBailed() then
+          h.addCheck(ctx, "hanako_murder_seen_live", true, "hanako_murder_seen=1 netrunner_bailed=true")
+          return "done"
+        end
+        return "wait", "waiting_murder_beats"
+      end
+    },
+    h.makeScreenshotStep("konpeki_penthouse"),
+    {
+      name = "branch2_hard_escape_to_notell",
+      timeout = 18.0,
+      abortOnTimeout = true,
+      run = function(ctx, elapsed)
+        local sys = h.getSystems()
+        if not ctx.data.escStarted then
+          ctx.data.escStarted = true
+          sys.encounter:DebugTriggerStep3Beat(4)
+          return "wait", "entering_escape_lobby"
+        end
+        if sys.cast:IsIndoorTeleportSettling() then
+          return "wait", "escape_lobby_settling"
+        end
+        if not ctx.data.escaped then
+          ctx.data.escaped = true
+          sys.encounter:DebugTriggerStep3Beat(5)
+          ctx.data.escDoneAt = elapsed
+          return "wait", "settling_waterfront_exit"
+        end
+        if (elapsed - (ctx.data.escDoneAt or 0.0)) < 2.0 then
+          return "wait", "settling_escape_visual"
+        end
+        local stageNow = sys.state:GetStageInt()
+        local escFlag = sys.state:HasKonpekiEscaped()
+        local remEnemies = sys.cast:GetActiveEnemyCount()
+        h.addCheck(ctx, "konpeki_escaped_to_notell", escFlag and stageNow == 11 and remEnemies == 0, string.format("escaped=%s stage=%d enemies=%d", tostring(escFlag), stageNow, remEnemies))
+        return "done"
+      end
+    },
+    h.makeScreenshotStep("konpeki_escape")
+  }
+end
+
+local function buildStep3NonFlatheadBranch(h, isKingDead, expectedBranch)
+  return {
+    {
+      name = "nonflathead_enter_lobby",
+      timeout = 18.0,
+      abortOnTimeout = true,
+      run = function(ctx)
+        local sys = h.getSystems()
+        if not ctx.data.started then
+          ctx.data.started = true
+          sys.encounter:DebugSetTestKickoffBypass(true)
+          sys.encounter:DebugResetRuntimeState()
+          sys.state:Reset2078StoryFacts()
+          sys.state:SetKingDead(isKingDead)
+          sys.state:SetHasFlathead(false)
+          sys.state:SetStageInt(6)
+          sys.encounter:DebugTriggerStep3Beat(1)
+          return "wait", "entering_lobby"
+        end
+        if sys.cast:IsIndoorTeleportSettling() then
+          return "wait", "lobby_settling"
+        end
+        local branch = sys.state:GetKonpekiBranch()
+        local alarm = sys.state:IsKonpekiAlarmActive()
+        local fried = sys.state:IsFlatheadFried()
+        h.addCheck(ctx, "branch_and_alarm_correct", branch == expectedBranch and alarm and not fried, string.format("branch=%d alarm=%s fried=%s", branch, tostring(alarm), tostring(fried)))
+        return "done"
+      end
+    },
+    {
+      name = "nonflathead_penthouse_and_escape",
+      timeout = 18.0,
+      abortOnTimeout = true,
+      run = function(ctx)
+        local sys = h.getSystems()
+        if not ctx.data.lifted then
+          ctx.data.lifted = true
+          sys.encounter:DebugTriggerStep3Beat(2)
+          return "wait", "lifting_to_z308"
+        end
+        if sys.cast:IsIndoorTeleportSettling() then
+          return "wait", "penthouse_settling"
+        end
+        if not ctx.data.inspected then
+          ctx.data.inspected = true
+          sys.encounter:DebugTriggerStep3Beat(3)
+          return "wait", "inspecting_penthouse"
+        end
+        local seen = sys.state:GetHanakoMurderSeen()
+        local bailed = sys.state:HasNetrunnerBailed()
+        h.addCheck(ctx, "hanako_already_dead_and_bailed", seen == 2 and bailed, string.format("seen=%d bailed=%s", seen, tostring(bailed)))
+
+        sys.encounter:DebugTriggerStep3Beat(4)
+        sys.encounter:DebugTriggerStep3Beat(5)
+        local stageNow = sys.state:GetStageInt()
+        local escFlag = sys.state:HasKonpekiEscaped()
+        h.addCheck(ctx, "escaped_to_notell_11", escFlag and stageNow == 11, string.format("escaped=%s stage=%d", tostring(escFlag), stageNow))
+        return "done"
+      end
+    }
+  }
+end
+
 function M.build(name, helpers, params)
   if name == "s0_q204_gate_and_boot" then
     return buildS0Q204GateAndBoot(helpers)
@@ -255,6 +429,12 @@ function M.build(name, helpers, params)
     return buildStep1LucyWait1VikWakeup(helpers)
   elseif name == "step2_prep_and_lucy_wait2" then
     return buildStep2PrepAndLucyWait2(helpers)
+  elseif name == "step3_branch2_flathead_penthouse_murder" then
+    return buildStep3Branch2FlatheadPenthouseMurder(helpers)
+  elseif name == "step3_branch1_king_dead_metal_detector" then
+    return buildStep3NonFlatheadBranch(helpers, true, 1)
+  elseif name == "step3_branch3_no_flathead_loud" then
+    return buildStep3NonFlatheadBranch(helpers, false, 3)
   end
   return nil
 end

@@ -8,7 +8,11 @@ public enum Edgerunners2078Stage {
   Step2PrepReady = 4,
   LucyWait2 = 5,
   KonpekiReady = 6,
-  HeistCalledOffEnd = 10
+  KonpekiLobby = 7,
+  KonpekiPenthouse = 8,
+  KonpekiEscape = 9,
+  HeistCalledOffEnd = 10,
+  NoTellReady = 11
 }
 
 public enum Edgerunners2078CastRole {
@@ -21,7 +25,12 @@ public enum Edgerunners2078CastRole {
   MaelstromGuard = 6,
   Meredith = 7,
   MilitechEscort = 8,
-  Judy = 9
+  Judy = 9,
+  Yorinobu = 10,
+  Hanako = 11,
+  FlatheadProxy = 12,
+  ArasakaGuard = 13,
+  ArasakaElite = 14
 }
 
 public abstract class Edgerunners2078Config {
@@ -102,6 +111,88 @@ public abstract class Edgerunners2078Config {
     v.X = -2106.88;
     v.Y = 1771.07;
     v.Z = 22.0;
+    v.W = 1.0;
+    return v;
+  }
+
+  // Verified q005 Konpeki Plaza Anchors (Z=18..20 Lobby, Z=308.0 Penthouse)
+  public static func KonpekiEntrancePosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -2264.84;
+    v.Y = 1703.43;
+    v.Z = 18.64;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func KonpekiMetalDetectorPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -2249.72;
+    v.Y = 1708.18;
+    v.Z = 18.43;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func KonpekiLobbyLiftPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -2228.35;
+    v.Y = 1769.23;
+    v.Z = 20.00;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func KonpekiPenthouseLiftPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -2228.48;
+    v.Y = 1768.08;
+    v.Z = 308.00;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func KonpekiPenthouseSafePosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -2202.11;
+    v.Y = 1756.98;
+    v.Z = 308.00;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func KonpekiPenthouseAlcovePosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -2212.38;
+    v.Y = 1756.80;
+    v.Z = 307.64;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func KonpekiPenthouseMurderPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -2214.47;
+    v.Y = 1757.85;
+    v.Z = 307.61;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func KonpekiEscapeLobbyPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -2222.89;
+    v.Y = 1727.86;
+    v.Z = 20.00;
+    v.W = 1.0;
+    return v;
+  }
+
+  public static func KonpekiWaterfrontExitPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -2287.89;
+    v.Y = 1690.35;
+    v.Z = 18.34;
     v.W = 1.0;
     return v;
   }
@@ -226,6 +317,26 @@ public abstract class Edgerunners2078Config {
     return 207808;
   }
 
+  public static func DialogHubKonpekiEnter() -> Int32 {
+    return 207809;
+  }
+
+  public static func DialogHubKonpekiLobbyLift() -> Int32 {
+    return 207810;
+  }
+
+  public static func DialogHubKonpekiPenthouse() -> Int32 {
+    return 207811;
+  }
+
+  public static func DialogHubKonpekiEscapeLift() -> Int32 {
+    return 207812;
+  }
+
+  public static func DialogHubKonpekiEscapeExit() -> Int32 {
+    return 207813;
+  }
+
   // ---------------------------------------------------------------------------
   // Standalone TweakDB Character Record IDs
   // ---------------------------------------------------------------------------
@@ -276,5 +387,25 @@ public abstract class Edgerunners2078Config {
 
   public static func RecordJudy() -> TweakDBID {
     return t"Character.Edgerunners2078_Judy";
+  }
+
+  public static func RecordYorinobu() -> TweakDBID {
+    return t"Character.Edgerunners2078_Yorinobu";
+  }
+
+  public static func RecordHanako() -> TweakDBID {
+    return t"Character.Edgerunners2078_Hanako";
+  }
+
+  public static func RecordFlatheadProxy() -> TweakDBID {
+    return t"Character.Edgerunners2078_FlatheadProxy";
+  }
+
+  public static func RecordArasakaGuard() -> TweakDBID {
+    return t"Character.Edgerunners2078_Arasaka_Guard";
+  }
+
+  public static func RecordArasakaElite() -> TweakDBID {
+    return t"Character.Edgerunners2078_Arasaka_Elite";
   }
 }

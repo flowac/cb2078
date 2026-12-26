@@ -781,6 +781,8 @@ $CetModsRoot = Join-Path $GameDir 'bin\x64\plugins\cyber_engine_tweaks\mods'
 if ($Scenarios.Count -eq 0) {
     if ($Suite -eq 'smoke') {
         $Scenarios = @('s0_q204_gate_and_boot', 'step1_lucy_wait1_vik_wakeup', 'step2_prep_and_lucy_wait2')
+    } elseif ($Suite -eq 'step3') {
+        $Scenarios = @('step3_branch2_flathead_penthouse_murder', 'step3_branch1_king_dead_metal_detector', 'step3_branch3_no_flathead_loud')
     } else {
         throw "Unknown -Suite '$Suite'."
     }
