@@ -10,3 +10,8 @@ public class Edgerunners2078PuppetDeathRequest extends ScriptableSystemRequest {
   public let puppet: wref<NPCPuppet>;
   public let entityID: EntityID;
 }
+
+public class Edgerunners2078KiwiHitRequest extends ScriptableSystemRequest {
+  public let puppet: wref<NPCPuppet>;
+  public let entityID: EntityID;
+}

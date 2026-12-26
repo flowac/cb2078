@@ -54,6 +54,9 @@ public static class Cb2078GitlNative {
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
     public static extern bool SetProcessDPIAware();
 
     [StructLayout(LayoutKind.Sequential)]
@@ -81,37 +84,80 @@ public static class Cb2078GitlNative {
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
-    public static bool SendSpacePulse(IntPtr hWnd) {
+    public static bool SendKeyPulse(IntPtr hWnd, ushort vk, ushort scan, bool isExtended) {
         if (hWnd == IntPtr.Zero) return false;
         ShowWindow(hWnd, 9);
         SetForegroundWindow(hWnd);
         System.Threading.Thread.Sleep(50);
+        if (GetForegroundWindow() != hWnd) {
+            ShowWindow(hWnd, 9);
+            SetForegroundWindow(hWnd);
+            System.Threading.Thread.Sleep(50);
+        }
         const uint INPUT_KEYBOARD = 1;
-        const ushort VK_SPACE = 0x20;
-        const ushort SCAN_SPACE = 0x39;
+        const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
         const uint KEYEVENTF_KEYUP = 0x0002;
         const uint KEYEVENTF_SCANCODE = 0x0008;
+        uint extFlag = isExtended ? KEYEVENTF_EXTENDEDKEY : 0u;
 
         INPUT[] down = new INPUT[1];
         down[0].type = INPUT_KEYBOARD;
-        down[0].u.ki.wVk = VK_SPACE;
-        down[0].u.ki.wScan = SCAN_SPACE;
-        down[0].u.ki.dwFlags = KEYEVENTF_SCANCODE;
+        down[0].u.ki.wVk = vk;
+        down[0].u.ki.wScan = scan;
+        down[0].u.ki.dwFlags = KEYEVENTF_SCANCODE | extFlag;
         SendInput(1, down, Marshal.SizeOf(typeof(INPUT)));
 
         System.Threading.Thread.Sleep(50);
 
         INPUT[] up = new INPUT[1];
         up[0].type = INPUT_KEYBOARD;
-        up[0].u.ki.wVk = VK_SPACE;
-        up[0].u.ki.wScan = SCAN_SPACE;
-        up[0].u.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP;
+        up[0].u.ki.wVk = vk;
+        up[0].u.ki.wScan = scan;
+        up[0].u.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP | extFlag;
         SendInput(1, up, Marshal.SizeOf(typeof(INPUT)));
         return true;
+    }
+
+    public static bool SendSpacePulse(IntPtr hWnd) {
+        return SendKeyPulse(hWnd, 0x20, 0x39, false);
     }
 }
 "@
     Add-Type -TypeDefinition $nativeCs -Language CSharp
+}
+
+function Invoke-GitlKeyPulse {
+    param(
+        [IntPtr]$Hwnd,
+        [string]$KeyName,
+        [int]$Count = 1
+    )
+    if ($Hwnd -eq [IntPtr]::Zero) { return $false }
+    $k = $KeyName.ToLowerInvariant()
+    $vk = [uint16]0
+    $scan = [uint16]0
+    $ext = $false
+    switch ($k) {
+        'space'  { $vk = 0x20; $scan = 0x39; $ext = $false }
+        'f'      { $vk = 0x46; $scan = 0x21; $ext = $false }
+        'down'   { $vk = 0x28; $scan = 0x50; $ext = $true  }
+        'up'     { $vk = 0x26; $scan = 0x48; $ext = $true  }
+        'enter'  { $vk = 0x0D; $scan = 0x1C; $ext = $false }
+        'escape' { $vk = 0x1B; $scan = 0x01; $ext = $false }
+        'e'      { $vk = 0x45; $scan = 0x12; $ext = $false }
+        'r'      { $vk = 0x52; $scan = 0x13; $ext = $false }
+        'f5'     { $vk = 0x74; $scan = 0x3F; $ext = $false }
+        default  { return $false }
+    }
+    $n = [Math]::Max(1, [Math]::Min(10, $Count))
+    for ($i = 0; $i -lt $n; $i++) {
+        $ok = [Cb2078GitlNative]::SendKeyPulse($Hwnd, $vk, $scan, $ext)
+        if (-not $ok) { return $false }
+        if ($i -lt ($n - 1)) {
+            Start-Sleep -Milliseconds 90
+        }
+    }
+    return $true
 }
 
 $script:LastSpacePulseUtc = [DateTime]::MinValue
@@ -538,27 +584,44 @@ function Get-LogNewLines {
 }
 
 # ---------------------------------------------------------------------------
-# Screenshot 64-Pixel Black-Frame Detector & Process Hang Check
+# Interior-Aware 12x12 Near-Black / Loading-Bar Detector & Process Hang Check
 # ---------------------------------------------------------------------------
+
+function Get-BitmapInteriorLitRatio {
+    param([System.Drawing.Bitmap]$Bitmap)
+    if ($null -eq $Bitmap -or $Bitmap.Width -le 0 -or $Bitmap.Height -le 0) {
+        return 0.0
+    }
+    $xStart = [int][Math]::Floor($Bitmap.Width * 0.15)
+    $xEnd = [int][Math]::Floor($Bitmap.Width * 0.80)
+    $yStart = [int][Math]::Floor($Bitmap.Height * 0.15)
+    $yEnd = [int][Math]::Floor($Bitmap.Height * 0.85)
+    $spanX = [Math]::Max(1, $xEnd - $xStart)
+    $spanY = [Math]::Max(1, $yEnd - $yStart)
+
+    $grid = 12
+    $lit = 0
+    $total = $grid * $grid
+    for ($gy = 0; $gy -lt $grid; $gy++) {
+        $py = [Math]::Min($Bitmap.Height - 1, $yStart + [int]((($gy + 0.5) * $spanY) / $grid))
+        for ($gx = 0; $gx -lt $grid; $gx++) {
+            $px = [Math]::Min($Bitmap.Width - 1, $xStart + [int]((($gx + 0.5) * $spanX) / $grid))
+            $c = $Bitmap.GetPixel($px, $py)
+            if ($c.R -ge 12 -or $c.G -ge 12 -or $c.B -ge 12) {
+                $lit += 1
+            }
+        }
+    }
+    return ([double]$lit / [double]$total)
+}
 
 function Test-BitmapIsNearBlack {
     param([System.Drawing.Bitmap]$Bitmap)
     if ($null -eq $Bitmap -or $Bitmap.Width -le 0 -or $Bitmap.Height -le 0) {
         return $true
     }
-    $stepX = [Math]::Max(1, [int]($Bitmap.Width / 8))
-    $stepY = [Math]::Max(1, [int]($Bitmap.Height / 8))
-    for ($gy = 0; $gy -lt 8; $gy++) {
-        $py = [Math]::Min($Bitmap.Height - 1, ($gy * $stepY) + [int]($stepY / 2))
-        for ($gx = 0; $gx -lt 8; $gx++) {
-            $px = [Math]::Min($Bitmap.Width - 1, ($gx * $stepX) + [int]($stepX / 2))
-            $c = $Bitmap.GetPixel($px, $py)
-            if ($c.R -ge 10 -or $c.G -ge 10 -or $c.B -ge 10) {
-                return $false
-            }
-        }
-    }
-    return $true
+    $litRatio = Get-BitmapInteriorLitRatio -Bitmap $Bitmap
+    return ($litRatio -lt 0.15)
 }
 
 function Capture-ScreenPng {
@@ -573,9 +636,13 @@ function Capture-ScreenPng {
         } finally {
             $g.Dispose()
         }
-        $isBlack = Test-BitmapIsNearBlack -Bitmap $bmp
+        $litRatio = Get-BitmapInteriorLitRatio -Bitmap $bmp
+        $isBlack = ($litRatio -lt 0.15)
         $bmp.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png)
-        return (-not $isBlack)
+        return [ordered]@{
+            ok = (-not $isBlack)
+            interiorLitPct = [Math]::Round($litRatio * 100.0, 1)
+        }
     } finally {
         $bmp.Dispose()
     }
@@ -608,6 +675,24 @@ function Assert-DestructiveAllowed {
 
 function Resolve-SuiteScenarios {
     param([string]$SuiteName)
+    $gameplaySc = @(
+        'gp1_act1_warmups_and_lucy_wait1',
+        'gp2_act2_sms_prep_attitudes_and_safezone',
+        'gp3_act3_konpeki_heist_real_triggers',
+        'gp4_act4_motel_combat_time_and_kiwi',
+        'gp5_edge_cases_weakking_precombat_and_reload'
+    )
+    $allSc = @(
+        's0_q204_gate_and_boot',
+        'step1_lucy_wait1_vik_wakeup',
+        'step2_prep_and_lucy_wait2',
+        'step3_branch2_flathead_penthouse_murder',
+        'step3_branch1_king_dead_metal_detector',
+        'step3_branch3_no_flathead_loud',
+        'step4_notell_motel_and_traps',
+        'step4_kiwi_alive_verdict_revoke_and_burnout',
+        'step4_kiwi_dead_branch_complete'
+    )
     if ($SuiteName -eq 'smoke') {
         return @('s0_q204_gate_and_boot', 'step1_lucy_wait1_vik_wakeup', 'step2_prep_and_lucy_wait2')
     } elseif ($SuiteName -eq 'step3') {
@@ -615,19 +700,13 @@ function Resolve-SuiteScenarios {
     } elseif ($SuiteName -eq 'step4') {
         return @('step4_notell_motel_and_traps', 'step4_kiwi_alive_verdict_revoke_and_burnout', 'step4_kiwi_dead_branch_complete')
     } elseif ($SuiteName -eq 'all') {
-        return @(
-            's0_q204_gate_and_boot',
-            'step1_lucy_wait1_vik_wakeup',
-            'step2_prep_and_lucy_wait2',
-            'step3_branch2_flathead_penthouse_murder',
-            'step3_branch1_king_dead_metal_detector',
-            'step3_branch3_no_flathead_loud',
-            'step4_notell_motel_and_traps',
-            'step4_kiwi_alive_verdict_revoke_and_burnout',
-            'step4_kiwi_dead_branch_complete'
-        )
+        return $allSc
+    } elseif ($SuiteName -eq 'gameplay') {
+        return $gameplaySc
+    } elseif ($SuiteName -eq 'full') {
+        return @($allSc + $gameplaySc)
     }
-    throw "Unknown -Suite '$SuiteName'. Valid suites: smoke, step3, step4, all."
+    throw "Unknown -Suite '$SuiteName'. Valid suites: smoke, step3, step4, all, gameplay, full."
 }
 
 # ---------------------------------------------------------------------------
@@ -753,17 +832,32 @@ if ($SelfTest) {
             Assert-DestructiveAllowed -ScenarioName 'full_reset_wipe' -AllowFlag $true
         }
 
-        Run-UnitTest '64-pixel near-black frame detector' {
-            $bBlack = New-Object System.Drawing.Bitmap(64, 64)
-            $bLit = New-Object System.Drawing.Bitmap(64, 64)
+        Run-UnitTest 'Interior-aware 12x12 near-black & loading-bar detector' {
+            $bBlack = New-Object System.Drawing.Bitmap(200, 120)
+            $bLoading = New-Object System.Drawing.Bitmap(200, 120)
+            $bLit = New-Object System.Drawing.Bitmap(200, 120)
             try {
+                # Simulate black loading frame with bright top-right loading bar + bottom-right OS toast
+                $gLoad = [System.Drawing.Graphics]::FromImage($bLoading)
+                $gLoad.Clear([System.Drawing.Color]::FromArgb(0, 0, 0))
+                $redBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(230, 40, 40))
+                $toastBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(210, 210, 210))
+                $gLoad.FillRectangle($redBrush, 166, 4, 30, 10)
+                $gLoad.FillRectangle($toastBrush, 166, 104, 30, 14)
+                $redBrush.Dispose()
+                $toastBrush.Dispose()
+                $gLoad.Dispose()
+
                 $g = [System.Drawing.Graphics]::FromImage($bLit)
                 $g.Clear([System.Drawing.Color]::FromArgb(40, 80, 120))
                 $g.Dispose()
-                if (-not (Test-BitmapIsNearBlack -Bitmap $bBlack)) { throw 'Failed to detect black frame' }
+
+                if (-not (Test-BitmapIsNearBlack -Bitmap $bBlack)) { throw 'Failed to detect pure black frame' }
+                if (-not (Test-BitmapIsNearBlack -Bitmap $bLoading)) { throw 'Failed to reject black-interior loading-bar/toast frame' }
                 if (Test-BitmapIsNearBlack -Bitmap $bLit) { throw 'False positive black frame on lit bitmap' }
             } finally {
                 $bBlack.Dispose()
+                $bLoading.Dispose()
                 $bLit.Dispose()
             }
         }
@@ -781,12 +875,19 @@ if ($SelfTest) {
             }
         }
 
-        Run-UnitTest 'Resolve-SuiteScenarios (-Suite all 9 scenarios + unknown fail-closed)' {
+        Run-UnitTest 'Resolve-SuiteScenarios (-Suite all/gameplay/full + unknown fail-closed)' {
             $allSc = Resolve-SuiteScenarios -SuiteName 'all'
             if ($allSc.Count -ne 9) { throw "Expected 9 scenarios for -Suite all, got $($allSc.Count)" }
             if ($allSc[0] -ne 's0_q204_gate_and_boot' -or $allSc[8] -ne 'step4_kiwi_dead_branch_complete') {
                 throw "Unexpected scenario ordering: $($allSc -join ', ')"
             }
+            $gpSc = Resolve-SuiteScenarios -SuiteName 'gameplay'
+            if ($gpSc.Count -ne 5) { throw "Expected 5 scenarios for -Suite gameplay, got $($gpSc.Count)" }
+            if ($gpSc[0] -ne 'gp1_act1_warmups_and_lucy_wait1' -or $gpSc[4] -ne 'gp5_edge_cases_weakking_precombat_and_reload') {
+                throw "Unexpected gameplay ordering: $($gpSc -join ', ')"
+            }
+            $fullSc = Resolve-SuiteScenarios -SuiteName 'full'
+            if ($fullSc.Count -ne 14) { throw "Expected 14 scenarios for -Suite full, got $($fullSc.Count)" }
             $refusedUnknown = $false
             try { $null = Resolve-SuiteScenarios -SuiteName 'nonexistent_suite' } catch { $refusedUnknown = $true }
             if (-not $refusedUnknown) { throw 'Expected unknown suite to fail closed' }
@@ -813,8 +914,14 @@ if (-not $Attach -and -not $LaunchGame) {
 $GameExe = Join-Path $GameDir 'bin\x64\Cyberpunk2077.exe'
 $CetModsRoot = Join-Path $GameDir 'bin\x64\plugins\cyber_engine_tweaks\mods'
 
-if ($Suite -eq 'all' -and -not $PSBoundParameters.ContainsKey('MaxRunSeconds')) {
-    $MaxRunSeconds = 840
+if (-not $PSBoundParameters.ContainsKey('MaxRunSeconds')) {
+    if ($Suite -eq 'all') {
+        $MaxRunSeconds = 840
+    } elseif ($Suite -eq 'gameplay') {
+        $MaxRunSeconds = 900
+    } elseif ($Suite -eq 'full') {
+        $MaxRunSeconds = 1500
+    }
 }
 
 if ($Scenarios.Count -eq 0) {
@@ -868,7 +975,7 @@ try {
     }
 
     $cetHarnessDir = Resolve-CetHarnessModDir -CetModsRoot $CetModsRoot -PreferredModName $CetModName
-    foreach ($staleRpc in @('gitl_cmd.json', 'gitl_result.json', 'gitl_screenshot_req.json', 'gitl_screenshot_ack.json')) {
+    foreach ($staleRpc in @('gitl_cmd.json', 'gitl_result.json', 'gitl_screenshot_req.json', 'gitl_screenshot_ack.json', 'gitl_input_req.json', 'gitl_input_ack.json')) {
         $sp = Join-Path $cetHarnessDir $staleRpc
         if (Test-Path -LiteralPath $sp) { Remove-Item -LiteralPath $sp -Force -ErrorAction SilentlyContinue }
     }
@@ -913,6 +1020,8 @@ try {
     $resultFile = Join-Path $cetHarnessDir 'gitl_result.json'
     $ssReqFile = Join-Path $cetHarnessDir 'gitl_screenshot_req.json'
     $ssAckFile = Join-Path $cetHarnessDir 'gitl_screenshot_ack.json'
+    $inReqFile = Join-Path $cetHarnessDir 'gitl_input_req.json'
+    $inAckFile = Join-Path $cetHarnessDir 'gitl_input_ack.json'
 
     function Invoke-GitlRpc {
         param([hashtable]$Payload, [int]$RpcTimeoutSec)
@@ -921,10 +1030,27 @@ try {
         if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile -Force -ErrorAction SilentlyContinue }
         Write-TextAtomic -Path $cmdFile -Content ($Payload | ConvertTo-Json -Depth 10)
         $deadline = [DateTime]::UtcNow.AddSeconds($RpcTimeoutSec)
-        $isLoadCmd = ([string]$Payload['cmd'] -eq 'load_save')
+        $isLoadCmd = ([string]$Payload['cmd'] -eq 'load_save' -or ($Payload.ContainsKey('scenario') -and [string]$Payload['scenario'] -eq 'gp5_edge_cases_weakking_precombat_and_reload'))
         while ([DateTime]::UtcNow -lt $deadline) {
             if ($managedProc.HasExited) {
                 throw "Cyberpunk2077.exe exited unexpectedly during RPC '$($Payload['cmd'])' (exit=$($managedProc.ExitCode))."
+            }
+            if (Test-Path -LiteralPath $inReqFile) {
+                $inRaw = Get-Content -LiteralPath $inReqFile -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+                Remove-Item -LiteralPath $inReqFile -Force -ErrorAction SilentlyContinue
+                if (-not [string]::IsNullOrWhiteSpace($inRaw)) {
+                    $inObj = $inRaw | ConvertFrom-Json
+                    $keyName = [string]$inObj.key
+                    $keyCount = 1
+                    if ($null -ne $inObj.PSObject.Properties['count'] -and $null -ne $inObj.count) {
+                        $keyCount = [int]$inObj.count
+                    }
+                    $procNow = Get-Process -Id $managedProc.Id -ErrorAction SilentlyContinue
+                    $hWnd = if ($null -ne $procNow) { $procNow.MainWindowHandle } else { [IntPtr]::Zero }
+                    $sentOk = Invoke-GitlKeyPulse -Hwnd $hWnd -KeyName $keyName -Count $keyCount
+                    $inAck = [ordered]@{ id = [string]$inObj.id; key = $keyName; ok = $sentOk; detail = "key=$keyName count=$keyCount" }
+                    Write-TextAtomic -Path $inAckFile -Content ($inAck | ConvertTo-Json -Depth 4)
+                }
             }
             if (Test-Path -LiteralPath $ssReqFile) {
                 $reqRaw = Get-Content -LiteralPath $ssReqFile -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
@@ -933,8 +1059,13 @@ try {
                     $reqObj = $reqRaw | ConvertFrom-Json
                     $pngName = "{0}_{1}.png" -f [string]$reqObj.scenario, [string]$reqObj.phase
                     $pngPath = Join-Path $RunResultsDir $pngName
-                    $nonBlack = Capture-ScreenPng -OutPath $pngPath
-                    $ack = [ordered]@{ id = [string]$reqObj.id; phase = [string]$reqObj.phase; ok = $nonBlack; detail = $pngName }
+                    $capRes = Capture-ScreenPng -OutPath $pngPath
+                    $ack = [ordered]@{
+                        id     = [string]$reqObj.id
+                        phase  = [string]$reqObj.phase
+                        ok     = [bool]$capRes.ok
+                        detail = "$pngName (interiorLit=$($capRes.interiorLitPct)%)"
+                    }
                     Write-TextAtomic -Path $ssAckFile -Content ($ack | ConvertTo-Json -Depth 4)
                 }
             }
@@ -1020,7 +1151,8 @@ try {
     $scenarioFailures = 0
     foreach ($scName in $Scenarios) {
         Write-Host "Running scenario: $scName ..."
-        $scRes = Invoke-GitlRpc -Payload @{ cmd = 'run_scenario'; scenario = $scName } -RpcTimeoutSec $TimeoutSec
+        $scTimeout = if ($scName -like 'gp*') { [Math]::Max($TimeoutSec, 180) } else { $TimeoutSec }
+        $scRes = Invoke-GitlRpc -Payload @{ cmd = 'run_scenario'; scenario = $scName } -RpcTimeoutSec $scTimeout
         $scenarioResults.Add($scRes) | Out-Null
         if ($scRes.ok) {
             Write-Host "[PASS] $scName ($($scRes.checks.Count) checks)" -ForegroundColor Green

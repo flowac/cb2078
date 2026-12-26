@@ -323,7 +323,7 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     }
     let ts: ref<TimeSystem> = GameInstance.GetTimeSystem(this.GetGameInstance());
     if !IsDefined(ts) {
-      return 0;
+      return 1;
     }
     let now: GameTime = ts.GetGameTime();
     let nowDay: Int32 = GameTime.Days(now);

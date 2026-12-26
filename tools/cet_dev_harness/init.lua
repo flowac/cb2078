@@ -13,6 +13,9 @@ local Edgerunners2078Dev = {
     readyFile = "gitl_ready.json",
     ssReqFile = "gitl_screenshot_req.json",
     ssAckFile = "gitl_screenshot_ack.json",
+    inputReqFile = "gitl_input_req.json",
+    inputAckFile = "gitl_input_ack.json",
+    inputSeq = 0,
     activeTask = nil,
     requestsHandler = nil,
     saveController = nil,
@@ -23,10 +26,12 @@ local Edgerunners2078Dev = {
     inEngagement = false,
     inInitUser = false,
     inInitialLoading = false,
+    inLoadingScreen = false,
     loadingSkipReady = false,
     onMainMenu = false,
     simAdvancingTicks = 0,
-    lastSimStamp = -1.0
+    lastSimStamp = -1.0,
+    lastTeleportAt = 0.0
   }
 }
 
@@ -173,7 +178,7 @@ end
 
 local function isGameplayFullyReady()
   local rpc = Edgerunners2078Dev.rpc
-  if rpc.inInitialLoading or rpc.inEngagement or rpc.inInitUser then
+  if rpc.inInitialLoading or rpc.inEngagement or rpc.inInitUser or rpc.inLoadingScreen then
     return false
   end
   if rpc.simAdvancingTicks < 3 then
@@ -352,16 +357,31 @@ local function startAsyncTask(id, name, steps)
   }
 end
 
+local function teleportPlayer(x, y, z, yaw, indoor)
+  local rpc = Edgerunners2078Dev.rpc
+  local sys = getSystems()
+  if not sys.cast then return false end
+  rpc.simAdvancingTicks = 0
+  rpc.lastSimStamp = -1.0
+  rpc.lastTeleportAt = os.clock()
+  sys.cast:TeleportPlayerTo(x, y, z, yaw, indoor == true)
+  return true
+end
+
 local function makeScreenshotStep(phase)
   return {
     name = "screenshot_" .. tostring(phase),
-    timeout = 18.0,
+    timeout = 28.0,
     abortOnTimeout = false,
     run = function(ctx, elapsed)
+      if ctx.data._ssRetryNotBefore ~= nil and elapsed < ctx.data._ssRetryNotBefore then
+        return "wait", "waiting_retry_settle"
+      end
       if not ctx.data._ssSent then
+        local rpc = Edgerunners2078Dev.rpc
         local sys = getSystems()
-        local settling = (sys.cast and sys.cast:IsIndoorTeleportSettling() == true) or false
-        local readyNow = isGameplayFullyReady() and (not settling) and (Edgerunners2078Dev.rpc.simAdvancingTicks >= 10)
+        local settling = (sys.cast and sys.cast:IsTeleportSettling() == true) or false
+        local readyNow = isGameplayFullyReady() and (not rpc.inLoadingScreen) and (not settling) and (rpc.simAdvancingTicks >= 10)
         if not readyNow then
           ctx.data._ssStableSince = nil
           return "wait", "waiting_stable_render"
@@ -374,8 +394,8 @@ local function makeScreenshotStep(phase)
           return "wait", "stabilizing_render"
         end
         ctx.data._ssSent = true
-        os.remove(Edgerunners2078Dev.rpc.ssAckFile)
-        writeJsonAtomic(Edgerunners2078Dev.rpc.ssReqFile, {
+        os.remove(rpc.ssAckFile)
+        writeJsonAtomic(rpc.ssReqFile, {
           id = ctx.id,
           scenario = ctx.scenario,
           phase = tostring(phase)
@@ -386,6 +406,14 @@ local function makeScreenshotStep(phase)
       if ack and tostring(ack.id) == tostring(ctx.id) then
         ctx.data._ssSent = nil
         ctx.data._ssStableSince = nil
+        local retries = ctx.data._ssRetries or 0
+        if ack.ok ~= true and retries < 2 then
+          ctx.data._ssRetries = retries + 1
+          ctx.data._ssRetryNotBefore = elapsed + 2.0
+          return "wait", "retrying_near_black_screenshot_" .. tostring(ctx.data._ssRetries)
+        end
+        ctx.data._ssRetries = nil
+        ctx.data._ssRetryNotBefore = nil
         addCheck(ctx, "screenshot_" .. tostring(phase), ack.ok == true, tostring(ack.detail or "captured"))
         return "done"
       end
@@ -394,12 +422,442 @@ local function makeScreenshotStep(phase)
   }
 end
 
+local function sendHardwareKeyStep(ctx, keyName, count, stateKey)
+  local rpc = Edgerunners2078Dev.rpc
+  local st = ctx.data[stateKey]
+  if not st then
+    st = { phase = "idle", reqId = "" }
+    ctx.data[stateKey] = st
+  end
+  if st.phase == "idle" then
+    rpc.inputSeq = rpc.inputSeq + 1
+    st.reqId = tostring(ctx.id) .. "_in_" .. tostring(rpc.inputSeq)
+    st.phase = "waiting"
+    os.remove(rpc.inputAckFile)
+    writeJsonAtomic(rpc.inputReqFile, {
+      id = st.reqId,
+      key = tostring(keyName),
+      count = tonumber(count) or 1
+    })
+    return false, false, "waiting_input_ack"
+  end
+  local ack = consumeJsonFile(rpc.inputAckFile)
+  if ack and tostring(ack.id) == st.reqId then
+    st.phase = "idle"
+    st.reqId = ""
+    return true, (ack.ok == true), tostring(ack.detail or "")
+  end
+  return false, false, "waiting_input_ack"
+end
+
+local function getDialogBlackboardState()
+  local ok, res = pcall(function()
+    local bbSys = Game.GetBlackboardSystem()
+    if not bbSys then return { activeHubId = -1, selectedIndex = -1, hubCount = 0 } end
+    local defs = Game.GetAllBlackboardDefs()
+    if not defs or not defs.UIInteractions then return { activeHubId = -1, selectedIndex = -1, hubCount = 0 } end
+    local bb = bbSys:Get(defs.UIInteractions)
+    if not bb then return { activeHubId = -1, selectedIndex = -1, hubCount = 0 } end
+    local activeId = tonumber(bb:GetInt(defs.UIInteractions.ActiveChoiceHubID)) or -1
+    local selIdx = tonumber(bb:GetInt(defs.UIInteractions.SelectedIndex)) or -1
+    local hubs = bb:GetVariant(defs.UIInteractions.DialogChoiceHubs)
+    local hubCount = 0
+    if hubs and hubs.choiceHubs then
+      hubCount = #hubs.choiceHubs
+    end
+    return { activeHubId = activeId, selectedIndex = selIdx, hubCount = hubCount }
+  end)
+  if ok and res then return res end
+  return { activeHubId = -1, selectedIndex = -1, hubCount = 0 }
+end
+
+local function confirmDialogViaInput(ctx, expectedHubId, targetIndex, label)
+  local sys = getSystems()
+  local key = "_dlg_" .. tostring(label)
+  local st = ctx.data[key]
+  if not st then
+    st = { phase = "wait_hub", phaseAt = os.clock(), retries = 0 }
+    ctx.data[key] = st
+  end
+
+  if st.phase == "wait_hub" then
+    local curId = sys.encounter and tonumber(sys.encounter:GetActiveDialogHubId()) or 0
+    if curId ~= expectedHubId then
+      local pendId = sys.encounter and tonumber(sys.encounter:GetPendingDialogHubId()) or 0
+      local bb = getDialogBlackboardState()
+      return "wait", string.format("waiting_hub_%d_got_%d_pend_%d_bb_%d_cnt_%d", expectedHubId, curId, pendId, bb.activeHubId, bb.hubCount)
+    end
+    st.phaseAt = os.clock()
+    if (tonumber(targetIndex) or 0) > 0 then
+      st.phase = "scroll_down"
+    else
+      st.phase = "press_f"
+    end
+    return "wait", "hub_ready_" .. tostring(expectedHubId)
+  end
+
+  if st.phase == "scroll_down" then
+    local done, okSend, det = sendHardwareKeyStep(ctx, "down", targetIndex, key .. "_down")
+    if not done then
+      return "wait", "sending_down_" .. tostring(targetIndex)
+    end
+    if not okSend then
+      ctx.data[key] = nil
+      return "fail", "send_down_failed:" .. tostring(det)
+    end
+    st.phase = "wait_selected"
+    st.phaseAt = os.clock()
+    return "wait", "waiting_selected_index"
+  end
+
+  if st.phase == "wait_selected" then
+    local bb = getDialogBlackboardState()
+    local encIdx = sys.encounter and tonumber(sys.encounter:GetActiveDialogSelectedIndex()) or -1
+    if bb.selectedIndex == targetIndex or encIdx == targetIndex then
+      st.phase = "press_f"
+      st.phaseAt = os.clock()
+      return "wait", "index_selected_" .. tostring(targetIndex)
+    end
+    if (os.clock() - st.phaseAt) >= 2.0 and st.retries < 1 then
+      st.retries = st.retries + 1
+      st.phase = "scroll_down"
+      return "wait", "retrying_scroll_down"
+    end
+    return "wait", string.format("waiting_idx_%d_bb=%d_enc=%d", targetIndex, bb.selectedIndex, encIdx)
+  end
+
+  if st.phase == "press_f" then
+    local done, okSend, det = sendHardwareKeyStep(ctx, "f", 1, key .. "_apply")
+    if not done then
+      return "wait", "sending_f_apply"
+    end
+    if not okSend then
+      ctx.data[key] = nil
+      return "fail", "send_f_failed:" .. tostring(det)
+    end
+    st.phase = "wait_clear"
+    st.phaseAt = os.clock()
+    return "wait", "waiting_hub_dispatch"
+  end
+
+  if st.phase == "wait_clear" then
+    local curId = sys.encounter and tonumber(sys.encounter:GetActiveDialogHubId()) or 0
+    if curId ~= expectedHubId then
+      addCheck(ctx, label, true, string.format("hub=%d idx=%d via_SendInput", expectedHubId, targetIndex))
+      ctx.data[key] = nil
+      return "done"
+    end
+    if (os.clock() - st.phaseAt) >= 2.5 and st.retries < 2 then
+      st.retries = st.retries + 1
+      st.phase = "press_f"
+      return "wait", "retrying_f_apply"
+    end
+    return "wait", "waiting_hub_clear_" .. tostring(expectedHubId)
+  end
+
+  return "wait", "dialog_input_unknown"
+end
+
+local function advanceGameTime(deltaSec)
+  local ok, detail = pcall(function()
+    local ts = Game.GetTimeSystem()
+    if not ts then error("no_TimeSystem") end
+    local now = ts:GetGameTime()
+    local curSec = GameTime.GetSeconds(now)
+    local nextSec = curSec + math.floor(tonumber(deltaSec) or 0)
+    ts:SetGameTimeBySeconds(nextSec)
+    return string.format("advanced_%ds", math.floor(tonumber(deltaSec) or 0))
+  end)
+  return ok, tostring(detail or "")
+end
+
+local function getNpcAttitude(npc)
+  local ok, attStr, grpStr = pcall(function()
+    if not npc then return "nil", "" end
+    local p = Game.GetPlayer()
+    if not p then return "no_player", "" end
+    local a = npc:GetAttitudeAgent()
+    local pa = p:GetAttitudeAgent()
+    if not a or not pa then return "no_agent", "" end
+    local att = tostring(a:GetAttitudeTowards(pa))
+    local grp = tostring(NameToString(a:GetAttitudeGroup()))
+    return att, grp
+  end)
+  if ok then return attStr, grpStr end
+  return "err:" .. tostring(attStr), ""
+end
+
+local function checkSafeZoneWeaponUnlocked()
+  local ok, unlocked, detail = pcall(function()
+    local p = Game.GetPlayer()
+    if not p then return false, "no_player" end
+    local noCombat = StatusEffectSystem.ObjectHasStatusEffect(p, TweakDBID.new("GameplayRestriction.NoCombat")) == true
+    local noWeapons = StatusEffectSystem.ObjectHasStatusEffect(p, TweakDBID.new("GameplayRestriction.NoWeapons")) == true
+    local eqAllowed = true
+    local eqDetail = "no_slotted_weapon"
+    local eqData = EquipmentSystem.GetData(p)
+    if eqData then
+      local wId = eqData:GetActiveWeapon()
+      if not wId or not ItemID.IsValid(wId) then
+        wId = eqData:GetItemInEquipSlot(gamedataEquipmentArea.Weapon, 0)
+      end
+      if wId and ItemID.IsValid(wId) then
+        eqAllowed = eqData:CheckWeaponAgainstGameplayRestrictions(wId) == true
+        eqDetail = "weaponCheck=" .. tostring(eqAllowed)
+      end
+    end
+    local pass = (not noWeapons) and eqAllowed
+    return pass, string.format("noCombat=%s noWeapons=%s %s", tostring(noCombat), tostring(noWeapons), eqDetail)
+  end)
+  if ok then return unlocked, detail end
+  return false, "err:" .. tostring(unlocked)
+end
+
+local function checkJournalEntryState(path, entryType, expectedState)
+  local ok, matched, detail = pcall(function()
+    local jm = Game.GetJournalManager()
+    if not jm then return false, "no_jm" end
+    local entry = jm:GetEntryByString(path, entryType)
+    if not entry then return false, "not_found:" .. tostring(path) end
+    local st = tostring(jm:GetEntryState(entry))
+    if expectedState == nil or expectedState == "" then
+      return true, st
+    end
+    local isMatch = (string.find(st, expectedState, 1, true) ~= nil)
+    return isMatch, st
+  end)
+  if ok then return matched, detail end
+  return false, "err:" .. tostring(matched)
+end
+
+local function triggerSmsReply(replyId, msgPath, choicePath)
+  local sys = getSystems()
+  local msgOk, msgState = checkJournalEntryState(msgPath, "gameJournalPhoneMessage", "Active")
+  local choiceOk = true
+  local choiceState = "not_checked"
+  if choicePath and choicePath ~= "" then
+    choiceOk, choiceState = checkJournalEntryState(choicePath, "gameJournalPhoneChoiceEntry", "")
+  end
+  if not msgOk then
+    return false, string.format("sms_msg_not_active:%s(%s)", tostring(msgPath), tostring(msgState))
+  end
+  if not choiceOk then
+    return false, string.format("sms_choice_missing:%s(%s)", tostring(choicePath), tostring(choiceState))
+  end
+  if not sys.encounter then
+    return false, "no_encounter_sys"
+  end
+  sys.encounter:OnLucySmsReplySelected(tostring(replyId))
+  return true, string.format("msg=%s choice=%s reply=%s", tostring(msgState), tostring(choiceState), tostring(replyId))
+end
+
+local function killNpcByPlayer(npc)
+  if not npc then return false end
+  local ok = pcall(function()
+    npc:Kill(Game.GetPlayer(), false, false)
+  end)
+  return ok
+end
+
+local function damageNpcHealthPct(npc, deltaPct)
+  if not npc then return false end
+  local ok = pcall(function()
+    local sps = Game.GetStatPoolsSystem()
+    if sps then
+      sps:RequestChangingStatPoolValue(npc:GetEntityID(), gamedataStatPoolType.Health, -(tonumber(deltaPct) or 1.0), Game.GetPlayer(), false, true)
+    end
+  end)
+  return ok
+end
+
+local function pushForeignDialogHub(foreignId, title)
+  local ok, err = pcall(function()
+    local bbSys = Game.GetBlackboardSystem()
+    local defs = Game.GetAllBlackboardDefs().UIInteractions
+    local bb = bbSys:Get(defs)
+    local c = ListChoiceData.new()
+    c.localizedName = "Foreign Choice"
+    local hub = ListChoiceHubData.new()
+    hub.id = tonumber(foreignId) or 999901
+    hub.title = tostring(title or "Foreign Hub")
+    hub.activityState = EVisualizerActivityState.Active
+    hub.choices = { c }
+    local hubs = DialogChoiceHubs.new()
+    hubs.choiceHubs = { hub }
+    bb:SetInt(defs.ActiveChoiceHubID, hub.id, true)
+    bb:SetInt(defs.SelectedIndex, 0, true)
+    bb:SetVariant(defs.DialogChoiceHubs, ToVariant(hubs), true)
+  end)
+  return ok, tostring(err or "ok")
+end
+
+local function clearForeignDialogHub()
+  local ok, err = pcall(function()
+    local bbSys = Game.GetBlackboardSystem()
+    local defs = Game.GetAllBlackboardDefs().UIInteractions
+    local bb = bbSys:Get(defs)
+    local emptyHubs = DialogChoiceHubs.new()
+    bb:SetVariant(defs.DialogChoiceHubs, ToVariant(emptyHubs), true)
+    bb:SetInt(defs.ActiveChoiceHubID, -1, true)
+    bb:SetInt(defs.SelectedIndex, 0, true)
+  end)
+  return ok, tostring(err or "ok")
+end
+
+local function setFreeRoamSceneTier1()
+  local ok, err = pcall(function()
+    local p = Game.GetPlayer()
+    if not p then error("no_player") end
+    local tierData = SceneTier1Data.new()
+    tierData.emptyHands = false
+    local tier = SceneTier.new()
+    tier:SetTierData(tierData)
+    local param = PSMPostponedParameterScriptable.new()
+    param.id = CName.new("SceneTier")
+    param.value = tier
+    param.aspect = gamestateMachineParameterAspect.Permanent
+    p:QueueEvent(param)
+  end)
+  return ok, tostring(err or "ok")
+end
+
+local function requestQuickSave()
+  local h = getLiveRequestsHandler()
+  if not h then return false, "no_handler" end
+  local inCombat = false
+  local tier = -1
+  local locked = false
+  pcall(function()
+    local p = Game.GetPlayer()
+    if p then
+      inCombat = p:IsInCombat() == true
+      tier = PlayerPuppet.GetSceneTier(p)
+    end
+  end)
+  pcall(function()
+    local slm = Game.GetSaveLocksManager()
+    if slm then locked = slm:IsSavingLocked() == true end
+  end)
+  local ok, err = pcall(function() h:QuickSave() end)
+  return ok, string.format("ok=%s inCombat=%s tier=%d locked=%s err=%s", tostring(ok), tostring(inCombat), tier, tostring(locked), tostring(err or ""))
+end
+
+local function reloadLatestQuickSaveStep(ctx, elapsed, dt)
+  local rpc = Edgerunners2078Dev.rpc
+  local st = ctx.data._ql
+  if not st then
+    st = { phase = "goto_menu", requestedGen = rpc.savesGen, preLoadId = getPlayerEntityIdStr(), settleAccum = 0.0, readyTicks = 0 }
+    ctx.data._ql = st
+  end
+
+  if st.phase == "goto_menu" then
+    if not isPreGameNow() then
+      if not st.sentMenu then
+        st.sentMenu = true
+        rpc.saveController = nil
+        rpc.savesList = {}
+        rpc.saveMetaByName = {}
+        rpc.saveMetaByIndex = {}
+        st.requestedGen = rpc.savesGen
+        local hMenu = getLiveRequestsHandler()
+        if not hMenu then return "fail", "no_requests_handler" end
+        pcall(function() hMenu:GotoMainMenu() end)
+      end
+      return "wait", "ql_waiting_main_menu"
+    end
+    st.phase = "request_saves"
+    return "wait", "ql_on_main_menu"
+  end
+
+  if st.phase == "request_saves" then
+    if not rpc.saveController then
+      return "wait", "ql_waiting_save_controller"
+    end
+    if not st.requestedSaves then
+      st.requestedSaves = true
+      rpc.savesList = {}
+      rpc.saveMetaByName = {}
+      rpc.saveMetaByIndex = {}
+      st.requestedGen = rpc.savesGen
+      local hSaves = getLiveRequestsHandler()
+      if hSaves then
+        pcall(function() hSaves:RequestSavesForLoad() end)
+      end
+      return "wait", "ql_requested_saves"
+    end
+    if rpc.savesGen <= st.requestedGen then
+      return "wait", "ql_waiting_saves_list"
+    end
+    -- Find newest QuickSave-* entry in rpc.savesList
+    local bestIdx, bestModded, bestName = nil, false, ""
+    for i, name in ipairs(rpc.savesList) do
+      if string.find(name, "^QuickSave%-") then
+        bestIdx = i - 1
+        local meta = rpc.saveMetaByName[name] or rpc.saveMetaByIndex[bestIdx]
+        bestModded = (meta and meta.isModded == true) or false
+        bestName = name
+        break
+      end
+    end
+    if bestIdx == nil then
+      return "fail", "no_quicksave_found_in_list"
+    end
+    local okDisp, method = dispatchLoadSaveIndex(bestIdx, bestModded)
+    if not okDisp then
+      return "fail", "quicksave_dispatch_failed:" .. tostring(method)
+    end
+    rpc.simAdvancingTicks = 0
+    rpc.lastSimStamp = -1.0
+    local top3 = string.format("%s,%s,%s", tostring(rpc.savesList[1] or ""), tostring(rpc.savesList[2] or ""), tostring(rpc.savesList[3] or ""))
+    addCheck(ctx, "gp5_quickload_dispatched", true, string.format("%s %s idx=%d top3=[%s]", tostring(method), tostring(bestName), bestIdx, top3))
+    st.phase = "wait_ready"
+    return "wait", "ql_loading_" .. tostring(bestName)
+  end
+
+  if st.phase == "wait_ready" then
+    if isGameplayFullyReady() then
+      st.settleAccum = st.settleAccum + dt
+      st.readyTicks = st.readyTicks + 1
+      if st.settleAccum >= 1.5 and st.readyTicks >= 20 then
+        ctx.data._ql = nil
+        return "done"
+      end
+      return "wait", "ql_settling_gameplay"
+    else
+      st.settleAccum = 0.0
+      st.readyTicks = 0
+      return "wait", "ql_waiting_gameplay_ready"
+    end
+  end
+
+  return "wait", "ql_unknown"
+end
+
 local scenarioHelpers = {
   getSystems = getSystems,
   addCheck = addCheck,
   isGameplayFullyReady = isGameplayFullyReady,
   makeScreenshotStep = makeScreenshotStep,
-  buildSnapshot = buildSnapshot
+  buildSnapshot = buildSnapshot,
+  teleportPlayer = teleportPlayer,
+  sendHardwareKeyStep = sendHardwareKeyStep,
+  getDialogBlackboardState = getDialogBlackboardState,
+  confirmDialogViaInput = confirmDialogViaInput,
+  advanceGameTime = advanceGameTime,
+  getNpcAttitude = getNpcAttitude,
+  checkSafeZoneWeaponUnlocked = checkSafeZoneWeaponUnlocked,
+  checkJournalEntryState = checkJournalEntryState,
+  triggerSmsReply = triggerSmsReply,
+  killNpcByPlayer = killNpcByPlayer,
+  damageNpcHealthPct = damageNpcHealthPct,
+  pushForeignDialogHub = pushForeignDialogHub,
+  clearForeignDialogHub = clearForeignDialogHub,
+  setFreeRoamSceneTier1 = setFreeRoamSceneTier1,
+  requestQuickSave = requestQuickSave,
+  reloadLatestQuickSaveStep = reloadLatestQuickSaveStep,
+  getPlayerEntityIdStr = getPlayerEntityIdStr,
+  isPreGameNow = isPreGameNow,
+  isInMenuNow = isInMenuNow
 }
 
 -- ---------------------------------------------------------------------------
@@ -415,6 +873,7 @@ local function writeReadyStatus()
     inEngagement = (rpc.inEngagement == true),
     inInitUser = (rpc.inInitUser == true),
     inInitialLoading = (rpc.inInitialLoading == true),
+    inLoadingScreen = (rpc.inLoadingScreen == true),
     loadingSkipReady = (rpc.loadingSkipReady == true),
     onMainMenu = (rpc.onMainMenu == true),
     simAdvancing = (rpc.simAdvancingTicks >= 3),
@@ -545,7 +1004,7 @@ local function handleRpcCommand(cmd)
         run = function(ctx)
           local sys = getSystems()
           if not sys.cast then return "wait", "waiting_cast_sys" end
-          sys.cast:TeleportPlayerTo(tx, ty, tz, tyaw, indoor)
+          teleportPlayer(tx, ty, tz, tyaw, indoor)
           addCheck(ctx, "teleport_dispatched", true, string.format("(%.2f,%.2f,%.2f) indoor=%s", tx, ty, tz, tostring(indoor)))
           return "done"
         end
@@ -816,6 +1275,39 @@ local function registerSaveLoadObservers()
   ObserveAfter("PatchNotesGameController", "OnInitialize", function(self)
     pcall(function() self:Close() end)
   end)
+
+  pcall(function()
+    ObserveAfter("LoadingScreenProgressBarController", "OnInitialize", function(self)
+      rpc.inLoadingScreen = true
+      rpc.simAdvancingTicks = 0
+      rpc.lastSimStamp = -1.0
+      writeReadyStatus()
+    end)
+    ObserveAfter("LoadingScreenProgressBarController", "SetProgress", function(self, progress)
+      if type(progress) == "number" and progress < 0.99 then
+        rpc.inLoadingScreen = true
+        rpc.simAdvancingTicks = 0
+        rpc.lastSimStamp = -1.0
+      end
+    end)
+    Observe("LoadingScreenProgressBarController", "OnUninitialize", function(self)
+      rpc.inLoadingScreen = false
+      writeReadyStatus()
+    end)
+  end)
+
+  pcall(function()
+    ObserveAfter("LoadingScreenLogicController", "OnInitialize", function(self)
+      rpc.inLoadingScreen = true
+      rpc.simAdvancingTicks = 0
+      rpc.lastSimStamp = -1.0
+      writeReadyStatus()
+    end)
+    Observe("LoadingScreenLogicController", "OnUninitialize", function(self)
+      rpc.inLoadingScreen = false
+      writeReadyStatus()
+    end)
+  end)
 end
 
 -- ---------------------------------------------------------------------------
@@ -850,6 +1342,7 @@ registerForEvent("onUpdate", function(rawDt)
         rpc.lastSimStamp = simSec
         if rpc.simAdvancingTicks >= 3 then
           rpc.inInitialLoading = false
+          rpc.inLoadingScreen = false
           rpc.inEngagement = false
           rpc.inInitUser = false
         end
