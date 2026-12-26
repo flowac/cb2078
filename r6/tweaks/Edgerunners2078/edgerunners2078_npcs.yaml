@@ -118,3 +118,97 @@ Character.Edgerunners2078_Warmup_Grunt_WA:
     - !remove Invulnerable
     - !remove Immortal
     - !append-once DoNotTriggerPrevention
+
+# =============================================================================
+# Step 2 Prep Encounters: Royce, Maelstrom Guards, Meredith, Militech, Judy
+# =============================================================================
+
+Character.Edgerunners2078_Royce:
+  $base: Character.Royce
+  displayName: LocKey#Edgerunners2078_NPC_Royce_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_Royce_Name
+  alternativeDisplayName: LocKey#Edgerunners2078_NPC_Royce_Name
+  uiNameplate: UINameplate.QuestSettings
+  baseAttitudeGroup: neutral
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_Maelstrom_Grunt_MA:
+  $base: Character.maelstrom_grunt2_ranged2_copperhead_ma
+  displayName: LocKey#Edgerunners2078_NPC_MaelstromGuard_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_MaelstromGuard_Name
+  baseAttitudeGroup: neutral
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_Maelstrom_Grunt_WA:
+  $base: Character.maelstrom_grunt2_ranged2_copperhead_wa
+  displayName: LocKey#Edgerunners2078_NPC_MaelstromGuard_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_MaelstromGuard_Name
+  baseAttitudeGroup: neutral
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_Meredith:
+  $base: Character.Stout
+  displayName: LocKey#Edgerunners2078_NPC_Meredith_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_Meredith_Name
+  alternativeDisplayName: LocKey#Edgerunners2078_NPC_Meredith_Name
+  uiNameplate: UINameplate.QuestSettings
+  baseAttitudeGroup: neutral
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_Militech_Escort:
+  $base: Character.militech_ranger2_ranged2_ajax_ma
+  displayName: LocKey#Edgerunners2078_NPC_MilitechEscort_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_MilitechEscort_Name
+  baseAttitudeGroup: neutral
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention
+
+Character.Edgerunners2078_Judy:
+  $base: Character.Judy
+  displayName: LocKey#Edgerunners2078_NPC_Judy_Name
+  fullDisplayName: LocKey#Edgerunners2078_NPC_Judy_Name
+  alternativeDisplayName: LocKey#Edgerunners2078_NPC_Judy_Name
+  uiNameplate: UINameplate.QuestSettings
+  baseAttitudeGroup: neutral
+  reactionPreset: ReactionPresets.Ganger_Aggressive
+  isPrevention: false
+  lootDrop: LootTables.Empty
+  dropsWeaponOnDeath: false
+  tags:
+    - !remove Invulnerable
+    - !remove Immortal
+    - !append-once DoNotTriggerPrevention

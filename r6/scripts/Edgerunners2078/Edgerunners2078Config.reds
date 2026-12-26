@@ -6,6 +6,8 @@ public enum Edgerunners2078Stage {
   Warmup2 = 2,
   LucyWait1 = 3,
   Step2PrepReady = 4,
+  LucyWait2 = 5,
+  KonpekiReady = 6,
   HeistCalledOffEnd = 10
 }
 
@@ -14,7 +16,12 @@ public enum Edgerunners2078CastRole {
   Rebecca = 1,
   Lucy = 2,
   Kiwi = 3,
-  WarmupEnemy = 4
+  WarmupEnemy = 4,
+  Royce = 5,
+  MaelstromGuard = 6,
+  Meredith = 7,
+  MilitechEscort = 8,
+  Judy = 9
 }
 
 public abstract class Edgerunners2078Config {
@@ -69,6 +76,36 @@ public abstract class Edgerunners2078Config {
     return 67.0;
   }
 
+  // Meredith Stout Convoy Meet (Northside POI-free lot)
+  public static func MeredithConvoyPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -920.0;
+    v.Y = 2180.0;
+    v.Z = 53.0;
+    v.W = 1.0;
+    return v;
+  }
+
+  // Judy Alvarez Apartment (Kabuki vanilla safehouse POI)
+  public static func JudyApartmentPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -895.13;
+    v.Y = 1859.91;
+    v.Z = 43.12;
+    v.W = 1.0;
+    return v;
+  }
+
+  // Konpeki Plaza Waterfront Approach (Watson mq033_the_emperor anchor)
+  public static func KonpekiWaterfrontPosition() -> Vector4 {
+    let v: Vector4;
+    v.X = -2106.88;
+    v.Y = 1771.07;
+    v.Z = 22.0;
+    v.W = 1.0;
+    return v;
+  }
+
   // Vik's Clinic Basement Wakeup (below Misty's at Z=16.90; indoor-safe raycast only)
   public static func VikClinicWakeupPosition() -> Vector4 {
     let v: Vector4;
@@ -113,6 +150,26 @@ public abstract class Edgerunners2078Config {
     return 50.0;
   }
 
+  public static func MeredithAmbushRadius() -> Float {
+    return 18.0;
+  }
+
+  public static func MeredithEscapeRadius() -> Float {
+    return 65.0;
+  }
+
+  public static func JudySafeZoneBypassRadius() -> Float {
+    return 28.0;
+  }
+
+  public static func JudyRetreatDeaggroRadius() -> Float {
+    return 18.0;
+  }
+
+  public static func KonpekiIgnorePushRadius() -> Float {
+    return 28.0;
+  }
+
   public static func WeakKingSpawnGraceSeconds() -> Float {
     return 1.5;
   }
@@ -145,6 +202,30 @@ public abstract class Edgerunners2078Config {
     return 207802;
   }
 
+  public static func DialogHubAllFoods() -> Int32 {
+    return 207803;
+  }
+
+  public static func DialogHubMeredith() -> Int32 {
+    return 207804;
+  }
+
+  public static func DialogHubJudy() -> Int32 {
+    return 207805;
+  }
+
+  public static func DialogHubLucyWait2() -> Int32 {
+    return 207806;
+  }
+
+  public static func DialogHubIgnoreWait2() -> Int32 {
+    return 207807;
+  }
+
+  public static func DialogHubStep2Routing() -> Int32 {
+    return 207808;
+  }
+
   // ---------------------------------------------------------------------------
   // Standalone TweakDB Character Record IDs
   // ---------------------------------------------------------------------------
@@ -171,5 +252,29 @@ public abstract class Edgerunners2078Config {
 
   public static func RecordWarmupGruntWA() -> TweakDBID {
     return t"Character.Edgerunners2078_Warmup_Grunt_WA";
+  }
+
+  public static func RecordRoyce() -> TweakDBID {
+    return t"Character.Edgerunners2078_Royce";
+  }
+
+  public static func RecordMaelstromGruntMA() -> TweakDBID {
+    return t"Character.Edgerunners2078_Maelstrom_Grunt_MA";
+  }
+
+  public static func RecordMaelstromGruntWA() -> TweakDBID {
+    return t"Character.Edgerunners2078_Maelstrom_Grunt_WA";
+  }
+
+  public static func RecordMeredith() -> TweakDBID {
+    return t"Character.Edgerunners2078_Meredith";
+  }
+
+  public static func RecordMilitechEscort() -> TweakDBID {
+    return t"Character.Edgerunners2078_Militech_Escort";
+  }
+
+  public static func RecordJudy() -> TweakDBID {
+    return t"Character.Edgerunners2078_Judy";
   }
 }

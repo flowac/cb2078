@@ -558,6 +558,222 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     }
     this.m_indoorSettleDelayID = GetInvalidDelayID();
   }
+
+  // ---------------------------------------------------------------------------
+  // Step 2 Attitude Flip, Role De-Aggro, Door Force-Open & CET Interop Helpers
+  // ---------------------------------------------------------------------------
+
+  public func FlipRoleHostile(role: Edgerunners2078CastRole) -> Void {
+    let player: ref<GameObject> = this.GetLocalPlayer();
+    if !IsDefined(player) {
+      return;
+    }
+    let playerAgent: ref<AttitudeAgent> = player.GetAttitudeAgent();
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_spawnedCast) {
+      let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
+      if IsDefined(member) && Equals(member.role, role) {
+        let npc: ref<NPCPuppet> = member.puppet;
+        if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() {
+          member.isHostile = true;
+          member.isIsolatedNeutral = false;
+          let agent: ref<AttitudeAgent> = npc.GetAttitudeAgent();
+          if IsDefined(agent) {
+            agent.SetAttitudeGroupUnsavable(n"enemyHostile");
+            AISquadHelper.LeaveAllSquads(npc);
+            if IsDefined(playerAgent) {
+              agent.SetAttitudeTowards(playerAgent, EAIAttitude.AIA_Hostile);
+            }
+          }
+          TargetTrackingExtension.InjectThreat(npc, player, 1.0);
+          NPCStatesComponent.AlertPuppet(npc);
+        }
+      }
+      i += 1;
+    }
+  }
+
+  public func DeaggroAndDespawnRole(role: Edgerunners2078CastRole) -> Void {
+    let gi: GameInstance = this.GetGameInstance();
+    let player: ref<GameObject> = this.GetLocalPlayer();
+    let playerAgent: ref<AttitudeAgent> = IsDefined(player) ? player.GetAttitudeAgent() : null;
+    let pss: ref<PreventionSpawnSystem> = GameInstance.GetPreventionSpawnSystem(gi);
+
+    let i: Int32 = ArraySize(this.m_spawnedCast) - 1;
+    while i >= 0 {
+      let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
+      if IsDefined(member) && Equals(member.role, role) {
+        let npc: ref<NPCPuppet> = member.puppet;
+        if IsDefined(npc) && npc.IsAttached() {
+          let agent: ref<AttitudeAgent> = npc.GetAttitudeAgent();
+          if IsDefined(agent) {
+            agent.SetAttitudeGroupUnsavable(n"neutral");
+            AISquadHelper.LeaveAllSquads(npc);
+            if IsDefined(playerAgent) {
+              agent.SetAttitudeTowards(playerAgent, EAIAttitude.AIA_Neutral);
+            }
+          }
+        }
+        if IsDefined(pss) && EntityID.IsDefined(member.entityID) {
+          pss.RequestDespawn(member.entityID);
+        }
+        ArrayErase(this.m_spawnedCast, i);
+      }
+      i -= 1;
+    }
+  }
+
+  public func TryForceOpenDoorByNodeRef(gi: GameInstance, nodeRefStr: String) -> Bool {
+    if Equals(nodeRefStr, "") {
+      return false;
+    }
+    let emptyNames: array<CName>;
+    let entRef: EntityReference = CreateEntityReference(nodeRefStr, emptyNames);
+    let globalRef: GlobalNodeRef = ResolveNodeRef(entRef.reference, Cast<GlobalNodeRef>(GlobalNodeID.GetRoot()));
+    if !GlobalNodeRef.IsDefined(globalRef) {
+      return false;
+    }
+    let door: ref<Door> = GameInstance.FindEntityByID(gi, Cast<EntityID>(globalRef)) as Door;
+    if !IsDefined(door) {
+      return false;
+    }
+    this.ForceOpenDoorHard(gi, door, nodeRefStr);
+    return true;
+  }
+
+  public func ForceOpenDoorHard(gi: GameInstance, door: ref<Door>, label: String) -> Void {
+    let doorPS: ref<DoorControllerPS> = door.GetDevicePS();
+    if !IsDefined(doorPS) {
+      return;
+    }
+    if doorPS.IsOpen() && !doorPS.IsSealed() && !doorPS.IsLocked() && !doorPS.IsDisabled() && !doorPS.IsUnpowered() {
+      return;
+    }
+    let psSys: ref<GamePersistencySystem> = GameInstance.GetPersistencySystem(gi);
+    if !IsDefined(psSys) {
+      return;
+    }
+
+    let closeEvt: ref<SetCloseItself> = new SetCloseItself();
+    closeEvt.automaticallyClosesItself = false;
+    door.QueueEvent(closeEvt);
+
+    let typeEvt: ref<SetDoorType> = new SetDoorType();
+    typeEvt.doorTypeSideOne = EDoorType.AUTOMATIC;
+    typeEvt.doorTypeSideTwo = EDoorType.AUTOMATIC;
+    door.QueueEvent(typeEvt);
+
+    if doorPS.IsDisabled() || doorPS.IsUnpowered() {
+      let forceOnEvt: ref<QuestForceON> = new QuestForceON();
+      forceOnEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
+      forceOnEvt.SetUp(doorPS);
+      forceOnEvt.SetProperties();
+      psSys.QueuePSDeviceEvent(forceOnEvt);
+
+      let setOnEvt: ref<SetDeviceON> = new SetDeviceON();
+      setOnEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
+      setOnEvt.SetUp(doorPS);
+      setOnEvt.SetProperties();
+      psSys.QueuePSDeviceEvent(setOnEvt);
+    }
+
+    let unsealEvt: ref<QuestForceUnseal> = new QuestForceUnseal();
+    unsealEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
+    unsealEvt.SetUp(doorPS);
+    unsealEvt.SetProperties();
+    psSys.QueuePSDeviceEvent(unsealEvt);
+
+    let unlockEvt: ref<QuestForceUnlock> = new QuestForceUnlock();
+    unlockEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
+    unlockEvt.SetUp(doorPS);
+    unlockEvt.SetProperties();
+    psSys.QueuePSDeviceEvent(unlockEvt);
+
+    let questOpenEvt: ref<QuestForceOpen> = new QuestForceOpen();
+    questOpenEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
+    questOpenEvt.SetUp(doorPS);
+    questOpenEvt.SetProperties();
+    psSys.QueuePSDeviceEvent(questOpenEvt);
+
+    let forceOpenEvt: ref<ForceOpen> = new ForceOpen();
+    forceOpenEvt.clearanceLevel = DefaultActionsParametersHolder.GetQuestClearance();
+    forceOpenEvt.SetUp(doorPS);
+    forceOpenEvt.SetProperties();
+    psSys.QueuePSDeviceEvent(forceOpenEvt);
+  }
+
+  // CET Lua interop instance methods (primitive types only)
+  public func GetActiveCastCount() -> Int32 {
+    let alive: Int32 = 0;
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_spawnedCast) {
+      let m: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
+      if IsDefined(m) {
+        let npc: ref<NPCPuppet> = m.puppet;
+        if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() {
+          alive += 1;
+        }
+      }
+      i += 1;
+    }
+    return alive;
+  }
+
+  public func GetActiveEnemyCount() -> Int32 {
+    let alive: Int32 = 0;
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_spawnedCast) {
+      let m: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
+      if IsDefined(m) && m.isHostile {
+        let npc: ref<NPCPuppet> = m.puppet;
+        if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() {
+          alive += 1;
+        }
+      }
+      i += 1;
+    }
+    return alive;
+  }
+
+  public func IsIndoorTeleportSettling() -> Bool {
+    return this.m_indoorSettleDelayID != GetInvalidDelayID();
+  }
+
+  public func TeleportPlayerTo(x: Float, y: Float, z: Float, yaw: Float, indoor: Bool) -> Void {
+    if indoor {
+      this.TeleportToIndoorSafe(x, y, z, yaw);
+      return;
+    }
+    // Cancel any in-flight indoor settle timer so a prior indoor teleport never snaps the player back
+    this.m_indoorTeleportGen += 1;
+    let gi: GameInstance = this.GetGameInstance();
+    let ds: ref<DelaySystem> = GameInstance.GetDelaySystem(gi);
+    if IsDefined(ds) && this.m_indoorSettleDelayID != GetInvalidDelayID() {
+      ds.CancelDelay(this.m_indoorSettleDelayID);
+      this.m_indoorSettleDelayID = GetInvalidDelayID();
+    }
+    let player: ref<GameObject> = this.GetLocalPlayer();
+    let gms: ref<GodModeSystem> = GameInstance.GetGodModeSystem(gi);
+    if IsDefined(player) && IsDefined(gms) {
+      gms.RemoveGodMode(player.GetEntityID(), gameGodModeType.Invulnerable, n"Edgerunners2078_TeleportGuard");
+    }
+    let tp: ref<TeleportationFacility> = GameInstance.GetTeleportationFacility(gi);
+    if !IsDefined(player) || !IsDefined(tp) {
+      return;
+    }
+    let pos: Vector4;
+    pos.X = x;
+    pos.Y = y;
+    pos.Z = z;
+    pos.W = 1.0;
+    let euler: EulerAngles;
+    euler.Yaw = yaw;
+    tp.Teleport(player, pos, euler);
+  }
+
+  public func TryForceOpenDoorByRef(nodeRefStr: String) -> Bool {
+    return this.TryForceOpenDoorByNodeRef(this.GetGameInstance(), nodeRefStr);
+  }
 }
 
 // -----------------------------------------------------------------------------

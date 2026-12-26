@@ -6,11 +6,16 @@ public abstract class Edgerunners2078Facts {
   public static func WarmupCount() -> CName { return n"edgerunners2078_warmup_count"; }
   public static func HeistCalledOff() -> CName { return n"edgerunners2078_heist_called_off"; }
   public static func LucyWait1Ignored() -> CName { return n"edgerunners2078_lucy_wait1_ignored"; }
+  public static func LucyWait2Ignored() -> CName { return n"edgerunners2078_lucy_wait2_ignored"; }
   public static func KnockoutPending() -> CName { return n"edgerunners2078_knockout_pending"; }
 
-  // Cast & Branch State
+  // Cast, Prep & Branch State
   public static func KingDead() -> CName { return n"edgerunners2078_king_dead"; }
   public static func LucyWait1Disagreed() -> CName { return n"edgerunners2078_lucy_wait1_disagreed"; }
+  public static func HasFlathead() -> CName { return n"edgerunners2078_has_flathead"; }
+  public static func AllFoodsResolved() -> CName { return n"edgerunners2078_allfoods_resolved"; }
+  public static func MeredithAmbushed() -> CName { return n"edgerunners2078_meredith_ambushed"; }
+  public static func JudyWarned() -> CName { return n"edgerunners2078_judy_warned"; }
 
   // Overflow-Safe In-Game Clock
   public static func WaitActive() -> CName { return n"edgerunners2078_wait_active"; }
@@ -110,6 +115,46 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     this.SetFactValue(Edgerunners2078Facts.LucyWait1Disagreed(), disagreed ? 1 : 0);
   }
 
+  public func HasFlathead() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.HasFlathead()) >= 1;
+  }
+
+  public func SetHasFlathead(hasBot: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.HasFlathead(), hasBot ? 1 : 0);
+  }
+
+  public func GetAllFoodsResolved() -> Int32 {
+    return this.GetFactValue(Edgerunners2078Facts.AllFoodsResolved());
+  }
+
+  public func SetAllFoodsResolved(state: Int32) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.AllFoodsResolved(), state);
+  }
+
+  public func GetMeredithAmbushed() -> Int32 {
+    return this.GetFactValue(Edgerunners2078Facts.MeredithAmbushed());
+  }
+
+  public func SetMeredithAmbushed(state: Int32) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.MeredithAmbushed(), state);
+  }
+
+  public func GetJudyWarned() -> Int32 {
+    return this.GetFactValue(Edgerunners2078Facts.JudyWarned());
+  }
+
+  public func SetJudyWarned(state: Int32) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.JudyWarned(), state);
+  }
+
+  public func IsLucyWait2Ignored() -> Bool {
+    return this.GetFactValue(Edgerunners2078Facts.LucyWait2Ignored()) >= 1;
+  }
+
+  public func SetLucyWait2Ignored(ignored: Bool) -> Void {
+    this.SetFactValue(Edgerunners2078Facts.LucyWait2Ignored(), ignored ? 1 : 0);
+  }
+
   // ---------------------------------------------------------------------------
   // Overflow-Safe Multi-Day GameTime Wait Clock (Days + SecondsOfDay)
   // ---------------------------------------------------------------------------
@@ -194,9 +239,14 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
     this.SetFactValue(Edgerunners2078Facts.WarmupCount(), 0);
     this.SetFactValue(Edgerunners2078Facts.HeistCalledOff(), 0);
     this.SetFactValue(Edgerunners2078Facts.LucyWait1Ignored(), 0);
+    this.SetFactValue(Edgerunners2078Facts.LucyWait2Ignored(), 0);
     this.SetFactValue(Edgerunners2078Facts.KnockoutPending(), 0);
     this.SetFactValue(Edgerunners2078Facts.KingDead(), 0);
     this.SetFactValue(Edgerunners2078Facts.LucyWait1Disagreed(), 0);
+    this.SetFactValue(Edgerunners2078Facts.HasFlathead(), 0);
+    this.SetFactValue(Edgerunners2078Facts.AllFoodsResolved(), 0);
+    this.SetFactValue(Edgerunners2078Facts.MeredithAmbushed(), 0);
+    this.SetFactValue(Edgerunners2078Facts.JudyWarned(), 0);
     this.ClearWaitClock();
   }
 }

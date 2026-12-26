@@ -259,6 +259,335 @@
               "maleVariant": "",
               "primaryKey": "0",
               "secondaryKey": "Edgerunners2078_Banner_Step2Ready"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Royce",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_Royce_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Maelstrom Guard",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_MaelstromGuard_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Meredith Stout",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_Meredith_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Militech Escort",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_MilitechEscort_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Judy Alvarez",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_NPC_Judy_Name"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Grab a replacement Flathead from Royce at All Foods",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_AllFoodsFlathead"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "(Optional) Meet Meredith Stout in Northside about the lost convoy",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_OptionalMeredith"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "(Optional) Visit Judy's apartment in Kabuki for Konpeki intel",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_OptionalJudy"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Wait 30 minutes for Lucy outside Konpeki Plaza, or push in anyway",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_LucyWait2"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Infiltrate Konpeki Plaza (Step 3 Ready)",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Obj_KonpekiReady"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "V! Are you out of your mind?! Do NOT set foot in Konpeki Plaza. Stay right there for 30 minutes -- I am on my way and we are ending this.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_SMS_LucyWait2"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Fine. I'll wait here 30 minutes.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Reply_LucyWait2_Wait"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Too late, Lucy. We're going into Konpeki.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Reply_LucyWait2_Ignore"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Finally. Konpeki 2.0 is done for good. Don't make me track you down a third time.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_SMS_LucyWait2CalledOff"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Meredith Stout",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Contact_Meredith"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Lost Convoy",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Conv_Meredith"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "You have some nerve asking about another Militech convoy, V. Meet me in Northside. Alone.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_SMS_MeredithMeet"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Judy Alvarez",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Contact_Judy"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Konpeki Intel",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_Conv_Judy"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Konpeki again? Seriously, V? Don't come knocking on my door with this.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Journal_SMS_JudyWarn"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Royce (All Foods)",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_AllFoods_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Grab Flathead] Take the bot by force.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_AllFoods_Grab"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Skip Flathead] Leave it and head for Konpeki.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_AllFoods_Skip"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Meredith Stout",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_Meredith_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Ask about the lost convoy]",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_Meredith_Ask"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Judy Alvarez",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_Judy_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Leave peacefully] Sorry to bother you, Judy.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_Judy_Leave"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Refuse to leave] I need Konpeki intel, Judy.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_Judy_Refuse"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Lucy (Pre-Konpeki)",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_LucyWait2_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Back down] Call off Konpeki 2.0.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_LucyWait2_Accept"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Refuse] Push into Konpeki anyway.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_LucyWait2_Refuse"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Konpeki Plaza Approach",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_IgnoreWait2_Title"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "[Ignore Lucy] Head straight into Konpeki Plaza.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Dlg_IgnoreWait2_Push"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Another Flathead?! You've got balls walking back onto my turf, V!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_AllFoods_Start"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Got the Flathead! Let's move on Konpeki Plaza!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_AllFoods_Grabbed"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "No Flathead? Fine, we shoot our way in!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_AllFoods_Skipped"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Losing another convoy? Open fire -- waste this merc!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Meredith_Ambush"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Get out of my apartment, V. Now. I'm not helping you do Konpeki again.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Judy_Warn"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Good. Stay out of trouble, V.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Judy_Leave"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "I told you to leave! Take the hint!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Judy_Shoot"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "And stay out!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_Judy_Retreat"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "You actually came to Konpeki?! Are you trying to get everyone killed?! Call it off right now!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_LucyWait2_Arrive"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Good. Go home before Arasaka buries you.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_LucyWait2_Accept"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "I warned you twice, V. Shutting you down.",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_LucyWait2_Refuse"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "Lucy can yell all she wants -- Konpeki 2.0 is a go!",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Sub_LucyWait2_Ignored"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "FLATHEAD ACQUIRED",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Banner_FlatheadAcquired"
+            },
+            {
+              "$type": "localizationPersistenceOnScreenEntry",
+              "femaleVariant": "KONPEKI PLAZA 2.0 READY",
+              "maleVariant": "",
+              "primaryKey": "0",
+              "secondaryKey": "Edgerunners2078_Banner_KonpekiReady"
             }
           ]
         }

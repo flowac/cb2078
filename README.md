@@ -21,7 +21,9 @@ Sequel mod repository and multi-agent Windows timeshare tooling for **Cyberpunk 
 | `source/archive/edgerunners2078/` | CR2W 0.0.9 localization (`onscreens.json`) and journal (`edgerunners2078.journal.json`) sources. |
 | `archive/pc/mod/` | ArchiveXL manifest (`edgerunners2078.xl`) and built packs (`Edgerunners2078_Loc.archive`, `Edgerunners2078_Journal.archive`). |
 | `tools/build_2078_archives.ps1` | Cooks, packs, atomically installs, and round-trip verifies `Edgerunners2078_Loc.archive` and `Edgerunners2078_Journal.archive`. |
-| `tools/verify_2078.ps1` | Offline 4-gate verifier (Check 0 static/PS5.1/privacy, Check 1 vanilla-cache `scc_lib.dll` compile + negative test, Check 2 parity, Check 3 WolvenKit round-trip). |
+| `tools/verify_2078.ps1` | Offline 4-gate verifier (Check 0 static/PS5.1/privacy, Check 1 vanilla-cache `scc_lib.dll` compile + negative test, Check 2 parity + CET check, Check 3 WolvenKit round-trip). |
+| `tools/cet_dev_harness/` | Dev-only CET 1.39 File-RPC v2 harness (`init.lua`, `scenarios.lua`) for automated GITL smoke testing. |
+| `tools/run_live_tests_2078.ps1` | `cp_lock.ps1`-integrated live GITL runner (`active_save_journal.json`, `managed_game.json`, log/crash diff, screenshots, offline `-SelfTest`). |
 | `tools/cp_lock.ps1` | OS-kernel (`FileShare.None` + Win32 Job Object) FIFO resource lock broker, pre-acquire reconciler, and lease runner. |
 | `tools/deploy_to_gamedir.ps1` | Guarded, content-hashed mod deployment helper for `<GameDir>` with stale-archive cleanup and CET state preservation. |
 | `tools/init_vanilla_cache.ps1` | Populates and verifies the immutable `%LOCALAPPDATA%\cp_broker\vanilla_251_cache` for offline REDscript compilation. |
@@ -88,8 +90,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run 
   -LockProfile offline_verify -Worktree . -AcquireTimeoutSeconds 120 -MaxRunSeconds 300 `
   -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\verify_2078.ps1', '-RunNegativeCompileTest', '-WolvenKitCheck')
 
-# 5. Run the isolated offline timeshare test suite (uses only %TEMP%\cb2078_test_*; never touches <GameDir> or live broker)
+# 5. Run the offline GITL runner self-test and timeshare broker self-test (zero GameDir/SavedGames touch)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\run_live_tests_2078.ps1 -SelfTest
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test_cp_lock.ps1
+
+# 6. Run live GITL smoke suite strictly under cp_lock.ps1 gitl_live_test
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
+  -LockProfile gitl_live_test -Worktree . -GameDir "<GameDir>" -AcquireTimeoutSeconds 300 -MaxRunSeconds 600 `
+  -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\run_live_tests_2078.ps1', '-LaunchGame', '-DeployMod', '-SaveFixture', 'S0_PostEnding_Base', '-Suite', 'smoke', '-ExitAfterRun')
 ```
 
 ## Documentation

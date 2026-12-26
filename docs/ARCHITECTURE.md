@@ -40,24 +40,29 @@ Every `edgerunners2078_*` fact referenced in `r6/scripts/Edgerunners2078/*.reds`
 
 | Fact Name | Values | Description |
 | --- | --- | --- |
-| `edgerunners2078_stage` | `0` idle, `1` warmup1, `2` warmup2, `3` lucy_wait1, `4` step2_prep_ready, `10` heist_called_off_end | Primary Step 1 vertical-slice progression stage. |
+| `edgerunners2078_stage` | `0` idle, `1` warmup1, `2` warmup2, `3` lucy_wait1, `4` step2_prep_ready, `5` lucy_wait2, `6` konpeki_ready, `10` heist_called_off_end | Primary Step 1-2 vertical-slice progression stage. |
 | `edgerunners2078_warmup_count` | `0..2` | Number of completed warm-up heists (Little China + Northside Crane Dockyard). |
-| `edgerunners2078_heist_called_off` | `0` active, `1` called_off_wait1 | Latched when Lucy calls off Konpeki 2.0 (either by agreement or System Collapse). |
-| `edgerunners2078_lucy_wait1_ignored` | `0` / `1` | Latched when V ignores Lucy's 30-minute wait (spatially at All Foods or via SMS reply). |
+| `edgerunners2078_heist_called_off` | `0` active, `1` called_off_wait1, `2` called_off_wait2 | Latched when Lucy calls off Konpeki 2.0 (either by agreement or System Collapse). |
+| `edgerunners2078_lucy_wait1_ignored` | `0` / `1` | Latched when V ignores Lucy's first 30-minute wait (spatially at All Foods or via SMS reply). |
+| `edgerunners2078_lucy_wait2_ignored` | `0` / `1` | Latched when V ignores Lucy's second angry text before Konpeki Plaza. |
 | `edgerunners2078_knockout_pending` | `0` / `1` | Reload-safe guard set before System Collapse knockout effects and cleared after Vik's Clinic wakeup. |
 
-### Cast & Branch State Facts
+### Cast, Prep & Branch State Facts
 
 | Fact Name | Values | Description |
 | --- | --- | --- |
 | `edgerunners2078_king_dead` | `0` / `1` | Latched if Weak King dies in genuine combat during Warm-Up 1 or Warm-Up 2. |
 | `edgerunners2078_lucy_wait1_disagreed` | `0` / `1` | Latched if V disagrees with Lucy during the Wait #1 confrontation (triggers System Collapse -> Vik's Clinic). |
+| `edgerunners2078_has_flathead` | `0` / `1` | Latched when V grabs a replacement Flathead from Royce at All Foods. |
+| `edgerunners2078_allfoods_resolved` | `0` pending, `1` grabbed, `2` skipped | Resolution state of the All Foods Royce/Flathead prep beat. |
+| `edgerunners2078_meredith_ambushed` | `0` pending, `1` triggered, `2` resolved | State of the optional Meredith Stout convoy ambush encounter. |
+| `edgerunners2078_judy_warned` | `0` pending, `1` left peacefully, `2` refused & shot, `3` retreated & de-aggroed | State of the optional Judy Alvarez intel visit in Kabuki. |
 
 ### Overflow-Safe In-Game Clock Facts
 
 | Fact Name | Values | Description |
 | --- | --- | --- |
-| `edgerunners2078_wait_active` | `0` none, `1` lucy_wait1 | Indicates an active in-game wait countdown. |
+| `edgerunners2078_wait_active` | `0` none, `1` lucy_wait1, `2` lucy_wait2 | Indicates an active in-game wait countdown. |
 | `edgerunners2078_wait_target_day` | `Int32` day | Target `GameTime.Days(now)` expiration day (avoids `Int32` seconds overflow). |
 | `edgerunners2078_wait_target_sec` | `0..86399` | Target seconds-of-day expiration (`Hours*3600 + Minutes*60 + Seconds`). |
 
@@ -77,7 +82,13 @@ Reserved range: **`207801..207820`** (disjoint from `cb2076`'s `207601..` IDs an
 | Hub ID | Purpose |
 | --- | --- |
 | `207801` | Lucy Wait #1 Confrontation (`[Accept] Call off Konpeki 2.0` / `[Disagree] We're doing the heist anyway`). |
-| `207802` | Reserved for optional interactive Ignore-Wait prompt. |
+| `207802` | Reserved for optional interactive Ignore-Wait #1 prompt. |
+| `207803` | All Foods Royce/Flathead prompt (`[Grab Flathead]` / `[Skip Flathead]`). |
+| `207804` | Meredith Convoy Meet (`[Ask about the lost convoy]` -> instant ambush). |
+| `207805` | Judy Intel Visit (`[Leave peacefully]` / `[Refuse to leave]`). |
+| `207806` | Lucy Wait #2 Confrontation (`[Back down - call off heist]` / `[Refuse - push anyway]` -> System Collapse -> Vik's Clinic). |
+| `207807` | Pre-Konpeki Ignore-Wait #2 / Push-In prompt (`[Ignore Lucy - head to Konpeki]`). |
+| `207808` | Reserved for optional Step 2 prep routing prompt. |
 
 ## 5. `q204_reborn` Post-Ending Compatibility Contract
 
@@ -98,5 +109,8 @@ To guarantee zero interference with `q204_reborn` or any other epilogue/scene:
 | Warm-Up 1 (Watson / Little China) | `(-1542.1, 993.0, 23.8)` | 311.4m from nearest `ma_*`, 95.1m from nearest POI. |
 | Warm-Up 2 (Northside / Crane Dockyard) | `(-1115.0, 2666.0, 7.16)` | Approach `(-1134.0, 2662.0, 7.16)`, yaw `-78.0`; 120.6m from nearest `ma_*`. |
 | All Foods Exterior Apron (Step 2 Prep / Ignore-Wait) | `(-754.0, 2168.0, 52.85)` | Approach `(-735.5, 2160.0, 53.05)`, yaw `67.0`; 232.8m from nearest `ma_*`. |
+| Meredith Stout Convoy Meet (Northside Lot) | `(-920.0, 2180.0, 53.0)` | 92.1m from nearest POI, 152.4m from nearest `ma_*`. |
+| Judy's Apartment (Kabuki) | `(-895.13, 1859.91, 43.12)` | Vanilla `points_of_interest/safehouses/judys_apartment`; indoor-safe probes + scoped safe-zone bypass (`< 28m`, retreat `> 18m` de-aggro). |
+| Konpeki Plaza Waterfront Approach | `(-2106.88, 1771.07, 22.0)` | Vanilla `mq033_the_emperor` approach; 258.3m from nearest `ma_*`. |
 | Vik's Clinic Basement Wakeup | `(-1544.5, 1231.0, 11.65)` | Yaw `45.0`; strictly indoor-safe `+2.0m..-3.0m` raycast, zero `+40m` sky ray. |
 | `q204` Pacifica Apartment Exclusion | `(-2477.21, -2440.08, 17.59)` | `120.0m` exclusion radius for `stage 0 -> 1` kickoff. |

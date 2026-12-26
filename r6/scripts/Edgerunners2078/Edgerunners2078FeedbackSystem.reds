@@ -346,6 +346,44 @@ public class Edgerunners2078FeedbackSystem extends ScriptableSystem {
     }
   }
 
+  public func SendLucyWait2Sms(enableChoices: Bool) -> Void {
+    let jm: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
+    if !IsDefined(jm) {
+      return;
+    }
+    let contactPath: String = "contacts/edgerunners2078_lucy";
+    let convPath: String = "contacts/edgerunners2078_lucy/conv_lucy_step1";
+    jm.ChangeEntryState(contactPath, "gameJournalContact", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+    jm.ChangeEntryState(convPath, "gameJournalPhoneConversation", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+    jm.ChangeEntryState(s"\(convPath)/msg_lucy_wait2", "gameJournalPhoneMessage", gameJournalEntryState.Active, JournalNotifyOption.Notify);
+    if enableChoices {
+      let groupPath: String = s"\(convPath)/ch_lucy_wait2";
+      jm.ChangeEntryState(groupPath, "gameJournalPhoneChoiceGroup", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+      jm.ChangeEntryState(s"\(groupPath)/choice_lucy_wait2_wait", "gameJournalPhoneChoiceEntry", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+      jm.ChangeEntryState(s"\(groupPath)/choice_lucy_wait2_ignore", "gameJournalPhoneChoiceEntry", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+    }
+    let player: ref<GameObject> = this.GetLocalPlayer();
+    if IsDefined(player) {
+      GameObject.PlaySoundEvent(player, n"ui_phone_sms");
+    }
+  }
+
+  public func SendContactSms(contactId: String, convId: String, msgId: String) -> Void {
+    let jm: ref<JournalManager> = GameInstance.GetJournalManager(this.GetGameInstance());
+    if !IsDefined(jm) {
+      return;
+    }
+    let contactPath: String = s"contacts/\(contactId)";
+    let convPath: String = s"\(contactPath)/\(convId)";
+    jm.ChangeEntryState(contactPath, "gameJournalContact", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+    jm.ChangeEntryState(convPath, "gameJournalPhoneConversation", gameJournalEntryState.Active, JournalNotifyOption.DoNotNotify);
+    jm.ChangeEntryState(s"\(convPath)/\(msgId)", "gameJournalPhoneMessage", gameJournalEntryState.Active, JournalNotifyOption.Notify);
+    let player: ref<GameObject> = this.GetLocalPlayer();
+    if IsDefined(player) {
+      GameObject.PlaySoundEvent(player, n"ui_phone_sms");
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // System Collapse -> Vik's Clinic Knockout Sequence (Reload-Safe)
   // ---------------------------------------------------------------------------

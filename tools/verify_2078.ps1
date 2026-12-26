@@ -677,6 +677,25 @@ try {
         }
     }
 
+    # Dev-only CET 1.39 harness presence & zero-Edgerunners2076 isolation check
+    $cetInit = Join-Path $RepoRoot 'tools\cet_dev_harness\init.lua'
+    $cetScenarios = Join-Path $RepoRoot 'tools\cet_dev_harness\scenarios.lua'
+    if (-not (Test-Path -LiteralPath $cetInit) -or -not (Test-Path -LiteralPath $cetScenarios)) {
+        Add-Failure 'Missing tools/cet_dev_harness/init.lua or scenarios.lua.'
+    } else {
+        $cetBad = 0
+        foreach ($cf in @($cetInit, $cetScenarios)) {
+            $cRaw = Get-Content -LiteralPath $cf -Raw -Encoding UTF8
+            if ($cRaw -match 'Edgerunners2076') {
+                Add-Failure "CET harness ($(Split-Path $cf -Leaf)) contains forbidden Edgerunners2076 reference."
+                $cetBad += 1
+            }
+        }
+        if ($cetBad -eq 0) {
+            Write-Pass 'CET 1.39 dev harness (init.lua, scenarios.lua) present with zero Edgerunners2076 references.'
+        }
+    }
+
     # =========================================================================
     # Check 3: Opt-In WolvenKit CLI Round-Trip Verification (-WolvenKitCheck)
     # =========================================================================
