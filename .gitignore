@@ -17,6 +17,14 @@ tools/cet_dev_harness/live_debug.txt
 *.secret
 *.cred
 
+# Voice media & generated audio archives
+french-vanilla/
+prompt-only-qwen3/
+voice_mp3/
+optional_voice_packs/
+archive/pc/mod/Edgerunners2078_Audio.archive
+archive/pc/mod/Edgerunners2078_Voices_*.archive
+
 # Archives, logs, temp & OS metadata
 *.zip
 *.log

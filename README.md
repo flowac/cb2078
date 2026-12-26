@@ -21,7 +21,9 @@ Sequel mod repository and multi-agent Windows timeshare tooling for **Cyberpunk 
 | `source/archive/edgerunners2078/` | CR2W 0.0.9 localization (`onscreens.json`) and journal (`edgerunners2078.journal.json`) sources. |
 | `archive/pc/mod/` | ArchiveXL manifest (`edgerunners2078.xl`) and built packs (`Edgerunners2078_Loc.archive`, `Edgerunners2078_Journal.archive`). |
 | `tools/build_2078_archives.ps1` | Cooks, packs, atomically installs, and round-trip verifies `Edgerunners2078_Loc.archive` and `Edgerunners2078_Journal.archive`. |
-| `tools/verify_2078.ps1` | Offline 4-gate verifier (Check 0 static/PS5.1/privacy, Check 1 vanilla-cache `scc_lib.dll` compile + negative test, Check 2 parity + CET check, Check 3 WolvenKit round-trip). |
+| `tools/build_audio_archive_2078.ps1` | Pure-Wwise `sfx_container.bnk` HIRC tail-append builder (43 voice slots `207800001..207800043` on root `vo` bus, strictly disjoint from `cb2076`/`cb2079`). |
+| `tools/build_voice_pack_2078.ps1` | Drop-in voice pack builder (`MP3 -> 0x60`-aligned `AkPCM` `.wem` + `onscreens_voice.json` for FrenchVanilla / Chatterbox packs). |
+| `tools/verify_2078.ps1` | Offline 4-gate verifier (Check 0 static/PS5.1/privacy, Check 1 vanilla-cache `scc_lib.dll` compile + negative test, Check 2 parity + VO leak guard + CET check, Check 3 WolvenKit round-trip including Check 3C audio/voice archives). |
 | `tools/cet_dev_harness/` | Dev-only CET 1.39 File-RPC v2 harness (`init.lua`, `scenarios.lua`) for automated GITL smoke testing. |
 | `tools/run_live_tests_2078.ps1` | `cp_lock.ps1`-integrated live GITL runner (`active_save_journal.json`, `managed_game.json`, log/crash diff, screenshots, offline `-SelfTest`). |
 | `tools/cp_lock.ps1` | OS-kernel (`FileShare.None` + Win32 Job Object) FIFO resource lock broker, pre-acquire reconciler, and lease runner. |
@@ -80,10 +82,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\init_vanilla_cac
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\deploy_to_gamedir.ps1 `
   -SourceDir "<Worktree>" -GameDir "<GameDir>" -ModFolderName Edgerunners2078
 
-# 3. Build ArchiveXL localization & journal packs (offline)
+# 3. Build ArchiveXL localization, journal, pure-Wwise soundbank & drop-in voice packs (offline)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
   -LockProfile archive_build -Worktree . -AcquireTimeoutSeconds 120 -MaxRunSeconds 300 `
   -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\build_2078_archives.ps1')
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
+  -LockProfile archive_build -Worktree . -AcquireTimeoutSeconds 120 -MaxRunSeconds 300 `
+  -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\build_audio_archive_2078.ps1')
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
+  -LockProfile archive_build -Worktree . -AcquireTimeoutSeconds 120 -MaxRunSeconds 300 `
+  -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\build_voice_pack_2078.ps1', '-VoiceDir', 'french-vanilla', '-PackName', 'FrenchVanilla', '-SubtitleMode', 'FrenchVanilla')
 
 # 4. Run full offline verification (static guards, vanilla-cache compile + negative test, parity, WolvenKit round-trip)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
@@ -94,10 +102,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\run_live_tests_2078.ps1 -SelfTest
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test_cp_lock.ps1
 
-# 6. Run live GITL suites strictly under cp_lock.ps1 gitl_live_test (-Suite smoke | step3 | step4 | all | gameplay | full)
+# 6. Run live GITL suites strictly under cp_lock.ps1 gitl_live_test (-Suite smoke | step3 | step4 | voice | all | gameplay | full)
+#    -Suite voice executes voice_pack_parity (FrenchVanilla pack ID, subtitle parity, gender-routed V, co-install with cb2076)
 #    -Suite all executes the 9-scenario Act 0-4 regression (auto-defaults runner timeout to 840s)
-#    -Suite gameplay executes the 5 real-player gameplay-faithful scenarios (zero debug-beat shortcuts; default 900s)
-#    -Suite full executes all 14 scenarios (all + gameplay; default 1500s)
+#    -Suite gameplay executes voice_pack_parity + the 5 real-player gameplay-faithful scenarios (6 total; default 900s)
+#    -Suite full executes all 15 scenarios (all + gameplay; default 1500s)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
   -LockProfile gitl_live_test -Worktree . -GameDir "<GameDir>" -AcquireTimeoutSeconds 600 -MaxRunSeconds 960 `
   -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\run_live_tests_2078.ps1', '-LaunchGame', '-DeployMod', '-SaveFixture', 'S0_PostEnding_Base', '-Suite', 'gameplay', '-ExitAfterRun')

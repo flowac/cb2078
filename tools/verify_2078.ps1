@@ -519,9 +519,13 @@ try {
                 Add-Failure "onscreens.json entry '$sk' has empty femaleVariant."
                 $locBad += 1
             }
+            if ($sk -like 'Edgerunners2078_VO_*') {
+                Add-Failure "onscreens.json contains forbidden VO key '$sk' ('L' < 'V' priority would shadow Edgerunners2078_Voices_*.archive)."
+                $locBad += 1
+            }
         }
         if ($locBad -eq 0 -and $locKeys.Count -gt 0) {
-            Write-Pass "Validated onscreens.json ($($locKeys.Count) unique entries, primaryKey=='0')."
+            Write-Pass "Validated onscreens.json ($($locKeys.Count) unique entries, primaryKey=='0', zero Edgerunners2078_VO_* leaks)."
         }
     }
 
@@ -610,8 +614,9 @@ try {
         Write-Pass "YAML LocKey# parity verified across $($yamlFiles.Count) tweak file(s)."
     }
 
-    # REDscript localization key parity
+    # REDscript localization key parity + Edgerunners2078_VO_* inventory
     $missingRedsKeys = 0
+    $redsVoKeys = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     foreach ($rf in $redsFiles) {
         $rRaw = Get-Content -LiteralPath $rf.FullName -Raw -Encoding UTF8
         foreach ($m in [regex]::Matches($rRaw, '(?:n"|LocKey#)(Edgerunners2078_(?:NPC|Journal|Dlg|Sub|Banner)_[A-Za-z0-9_]+)')) {
@@ -621,9 +626,17 @@ try {
                 $missingRedsKeys += 1
             }
         }
+        foreach ($vm in [regex]::Matches($rRaw, 'n"(Edgerunners2078_VO_[A-Za-z0-9_]+)"')) {
+            [void]$redsVoKeys.Add($vm.Groups[1].Value)
+        }
     }
     if ($missingRedsKeys -eq 0) {
         Write-Pass 'REDscript localization key parity verified (100% present in onscreens.json).'
+    }
+    if ($redsVoKeys.Count -ne 44) {
+        Add-Failure "REDscript Edgerunners2078_VO_* key count mismatch: found $($redsVoKeys.Count) (expected 44 = 43 clips + pack_id)."
+    } else {
+        Write-Pass "REDscript Edgerunners2078_VO_* inventory verified ($($redsVoKeys.Count) keys)."
     }
 
     # Manifest & packed archive checks
@@ -632,10 +645,11 @@ try {
     } else {
         $xlRaw = Get-Content -LiteralPath $XlManifest -Raw -Encoding UTF8
         if ($xlRaw -notmatch [regex]::Escape('edgerunners2078\localization\en-us\onscreens.json') -or
+            $xlRaw -notmatch [regex]::Escape('edgerunners2078\localization\en-us\onscreens_voice.json') -or
             $xlRaw -notmatch [regex]::Escape('edgerunners2078\journal\edgerunners2078.journal')) {
-            Add-Failure 'edgerunners2078.xl does not reference both Phase 1 depot paths.'
+            Add-Failure 'edgerunners2078.xl does not reference onscreens.json, onscreens_voice.json, and edgerunners2078.journal.'
         } else {
-            Write-Pass 'edgerunners2078.xl depot paths verified.'
+            Write-Pass 'edgerunners2078.xl depot paths verified (onscreens.json, onscreens_voice.json, edgerunners2078.journal).'
         }
     }
     foreach ($arch in @($LocArchive, $JournalArchive)) {
@@ -776,6 +790,123 @@ try {
                             Add-Failure 'Check 3: Journal round-trip failed pin or Lucy SMS thread assertions.'
                         } else {
                             Write-Pass "Check 3: Edgerunners2078_Journal.archive round-trip verified ($($rtObjs.Count) objectives, #mq033_the_star pins, Lucy SMS thread)."
+                        }
+                    }
+                }
+
+                # Check 3C: Pure-Wwise Audio Bank & Voice Pack Archives
+                $audioArchive = Join-Path $ArchiveModDir 'Edgerunners2078_Audio.archive'
+                $fvVoiceArchive = Join-Path $ArchiveModDir 'Edgerunners2078_Voices_FrenchVanilla.archive'
+                $cbVoiceArchive = Join-Path $RepoRoot 'optional_voice_packs\Edgerunners2078_Voices_Chatterbox.archive'
+                $expectedSfxBnkSize = 15142766L
+
+                if (-not (Test-Path -LiteralPath $audioArchive -PathType Leaf)) {
+                    Add-Failure "Check 3C: Missing required Edgerunners2078_Audio.archive at '$audioArchive'."
+                } else {
+                    $audInfo = Invoke-Wkit -CliPath $resolvedWkit -Arguments @('archiveinfo', '-l', $audioArchive)
+                    if ($audInfo -notmatch [regex]::Escape('base\sound\soundbanks\sfx_container.bnk')) {
+                        Add-Failure 'Check 3C: Edgerunners2078_Audio.archive missing base\sound\soundbanks\sfx_container.bnk.'
+                    } elseif ($audInfo -match '(?i)cp_music\.bnk|radio\.bnk') {
+                        Add-Failure 'Check 3C: Edgerunners2078_Audio.archive violates co-install isolation (contains cp_music.bnk or radio.bnk).'
+                    } else {
+                        $c3AudioUnb = Join-Path $TempRoot 'c3_audio'
+                        New-Item -ItemType Directory -Path $c3AudioUnb -Force | Out-Null
+                        Invoke-Wkit -CliPath $resolvedWkit -Arguments @('unbundle', $audioArchive, '-o', $c3AudioUnb) | Out-Null
+                        $extBnk = Join-Path $c3AudioUnb 'base\sound\soundbanks\sfx_container.bnk'
+                        if (-not (Test-Path -LiteralPath $extBnk -PathType Leaf)) {
+                            Add-Failure 'Check 3C: Failed to extract sfx_container.bnk from Edgerunners2078_Audio.archive.'
+                        } else {
+                            $bnkLen = (Get-Item -LiteralPath $extBnk).Length
+                            if ($bnkLen -ne $expectedSfxBnkSize) {
+                                Add-Failure "Check 3C: sfx_container.bnk size mismatch ($bnkLen != $expectedSfxBnkSize)."
+                            } else {
+                                Write-Pass "Check 3C: Edgerunners2078_Audio.archive verified (sfx_container.bnk=$bnkLen B, zero cp_music/radio override)."
+                            }
+                        }
+                    }
+                }
+
+                $voicePacksToVerify = @(
+                    @{ Path = $fvVoiceArchive; Required = $true;  ExpectedPackId = 'FrenchVanilla'; Tag = 'fv' },
+                    @{ Path = $cbVoiceArchive; Required = $false; ExpectedPackId = 'Chatterbox';    Tag = 'cb' }
+                )
+                foreach ($vp in $voicePacksToVerify) {
+                    if (-not (Test-Path -LiteralPath $vp.Path -PathType Leaf)) {
+                        if ($vp.Required) {
+                            Add-Failure "Check 3C: Missing required voice pack archive '$($vp.Path)'."
+                        }
+                        continue
+                    }
+                    $vpUnb = Join-Path $TempRoot ("c3_vp_" + $vp.Tag)
+                    $vpRt  = Join-Path $TempRoot ("c3_vp_rt_" + $vp.Tag)
+                    New-Item -ItemType Directory -Path $vpUnb, $vpRt -Force | Out-Null
+                    Invoke-Wkit -CliPath $resolvedWkit -Arguments @('unbundle', $vp.Path, '-o', $vpUnb) | Out-Null
+
+                    $wemBad = 0
+                    for ($sid = 207800001; $sid -le 207800043; $sid++) {
+                        $wp = Join-Path $vpUnb "base\sound\soundbanks\media\${sid}.wem"
+                        if (-not (Test-Path -LiteralPath $wp -PathType Leaf)) {
+                            Add-Failure "Check 3C ($($vp.ExpectedPackId)): missing ${sid}.wem."
+                            $wemBad += 1
+                            continue
+                        }
+                        $fs = [System.IO.File]::OpenRead($wp)
+                        try {
+                            if ($fs.Length -lt 0x64) {
+                                Add-Failure "Check 3C ($($vp.ExpectedPackId)): ${sid}.wem too small ($($fs.Length) B)."
+                                $wemBad += 1
+                                continue
+                            }
+                            $hdr = New-Object byte[] 0x60
+                            $null = $fs.Read($hdr, 0, 0x60)
+                            $riff = [System.Text.Encoding]::ASCII.GetString($hdr, 0, 4)
+                            $wave = [System.Text.Encoding]::ASCII.GetString($hdr, 8, 4)
+                            $dtag = [System.Text.Encoding]::ASCII.GetString($hdr, 0x58, 4)
+                            $dsz  = [System.BitConverter]::ToUInt32($hdr, 0x5C)
+                            if ($riff -ne 'RIFF' -or $wave -ne 'WAVE' -or $dtag -ne 'data' -or $dsz -eq 0 -or ($dsz % 4) -ne 0 -or (0x60L + $dsz) -ne $fs.Length) {
+                                Add-Failure "Check 3C ($($vp.ExpectedPackId)): ${sid}.wem failed 0x60-aligned AkPCM header check."
+                                $wemBad += 1
+                            }
+                        } finally {
+                            $fs.Dispose()
+                        }
+                    }
+
+                    $voLocDepot = 'edgerunners2078\localization\en-us\onscreens_voice.json'
+                    $extVoLoc = Join-Path $vpUnb $voLocDepot
+                    if (-not (Test-Path -LiteralPath $extVoLoc -PathType Leaf)) {
+                        Add-Failure "Check 3C ($($vp.ExpectedPackId)): missing $voLocDepot."
+                    } else {
+                        Invoke-Wkit -CliPath $resolvedWkit -Arguments @('convert', 'serialize', $extVoLoc, '-o', $vpRt) | Out-Null
+                        $rtVoObj = Get-Content -LiteralPath (Join-Path $vpRt 'onscreens_voice.json.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+                        $rtVoEntries = @($rtVoObj.Data.RootChunk.root.Data.entries)
+                        $voMap = @{}
+                        $voBad = 0
+                        foreach ($ve in $rtVoEntries) {
+                            $vsk = [string]$ve.secondaryKey
+                            $vpk = [string]$ve.primaryKey
+                            $vfv = [string]$ve.femaleVariant
+                            if ($vpk -ne '0' -or [string]::IsNullOrWhiteSpace($vsk) -or [string]::IsNullOrWhiteSpace($vfv)) {
+                                $voBad += 1
+                            } else {
+                                $voMap[$vsk] = $vfv
+                            }
+                        }
+                        if ($rtVoEntries.Count -ne 44 -or $voBad -gt 0) {
+                            Add-Failure "Check 3C ($($vp.ExpectedPackId)): onscreens_voice.json invalid (count=$($rtVoEntries.Count), bad=$voBad)."
+                        } elseif (-not $voMap.ContainsKey('Edgerunners2078_VO_pack_id') -or $voMap['Edgerunners2078_VO_pack_id'] -ne $vp.ExpectedPackId) {
+                            Add-Failure "Check 3C ($($vp.ExpectedPackId)): Edgerunners2078_VO_pack_id mismatch."
+                        } else {
+                            $missingVoKeys = 0
+                            foreach ($rk in $redsVoKeys) {
+                                if (-not $voMap.ContainsKey($rk)) {
+                                    Add-Failure "Check 3C ($($vp.ExpectedPackId)): missing REDscript VO key '$rk'."
+                                    $missingVoKeys += 1
+                                }
+                            }
+                            if ($wemBad -eq 0 -and $missingVoKeys -eq 0) {
+                                Write-Pass "Check 3C: $(Split-Path $vp.Path -Leaf) verified (43 0x60-aligned WEMs, 44 VO LocKeys, pack_id='$($vp.ExpectedPackId)')."
+                            }
                         }
                     }
                 }

@@ -296,7 +296,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
         stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.Warmup2));
         fbSys.CompleteQuestObjective("01_warmup_little_china", "pin_warmup_little_china");
         fbSys.ActivateQuestObjective("02_warmup_crane_dockyard", "pin_warmup_crane_dockyard", true);
-        fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_Warmup1_Clear", "Clean sweep! Next warm-up is up at the Northside Crane Dockyard.", 5.0);
+        fbSys.PlayVoiceLine("Rebecca", "rebecca_002", n"Edgerunners2078_Sub_Warmup1_Clear", "Clean sweep! Next warm-up is up at the Northside Crane Dockyard.", 5.0);
       }
       return;
     }
@@ -316,7 +316,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
         fbSys.CompleteQuestObjective("02_warmup_crane_dockyard", "pin_warmup_crane_dockyard");
         fbSys.ActivateQuestObjective("03_lucy_wait1", "pin_lucy_wait1", true);
         fbSys.SendLucySms("msg_lucy_wait1", true);
-        fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_Warmup2_Clear", "Two for two! Wait -- Lucy's blowing up your holo.", 5.0);
+        fbSys.PlayVoiceLine("Rebecca", "rebecca_005", n"Edgerunners2078_Sub_Warmup2_Clear", "Two for two! Wait -- Lucy's blowing up your holo.", 5.0);
       }
       return;
     }
@@ -529,7 +529,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     castSys.SpawnMemberAt(Edgerunners2078CastRole.WarmupEnemy, Edgerunners2078Config.RecordWarmupGruntWA(), e2, 180.0, true, false);
     castSys.SpawnMemberAt(Edgerunners2078CastRole.WarmupEnemy, Edgerunners2078Config.RecordWarmupGruntMA(), e3, 180.0, true, false);
 
-    fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_Warmup1_Start", "Alright V, King's got our flank -- let's clear these gonks fast!", 4.5);
+    fbSys.PlayVoiceLine("Rebecca", "rebecca_001", n"Edgerunners2078_Sub_Warmup1_Start", "Alright V, King's got our flank -- let's clear these gonks fast!", 4.5);
   }
 
   private func SpawnWarmup2Encounter(castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>, stateSys: ref<Edgerunners2078StateSystem>, anchor: Vector4) -> Void {
@@ -555,13 +555,13 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     castSys.SpawnMemberAt(Edgerunners2078CastRole.WarmupEnemy, Edgerunners2078Config.RecordWarmupGruntMA(), e3, 180.0, true, false);
     castSys.SpawnMemberAt(Edgerunners2078CastRole.WarmupEnemy, Edgerunners2078Config.RecordWarmupGruntWA(), e4, 180.0, true, false);
 
-    fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_Warmup2_Start", "Dockyard's crawling with mercs. Stay sharp, King -- don't eat lead!", 4.5);
+    fbSys.PlayVoiceLine("Rebecca", "rebecca_003", n"Edgerunners2078_Sub_Warmup2_Start", "Dockyard's crawling with mercs. Stay sharp, King -- don't eat lead!", 4.5);
   }
 
   public func OnWeakKingCombatDeath() -> Void {
     let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(this.GetGameInstance());
     if IsDefined(fbSys) {
-      fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_KingDown", "Shit! King's flatlined! We're finishing this without him!", 5.0);
+      fbSys.PlayVoiceLine("Rebecca", "rebecca_004", n"Edgerunners2078_Sub_KingDown", "Shit! King's flatlined! We're finishing this without him!", 5.0);
     }
   }
 
@@ -580,7 +580,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     lucyPos.W = 1.0;
 
     castSys.SpawnMemberAt(Edgerunners2078CastRole.Lucy, Edgerunners2078Config.RecordLucy(), lucyPos, player.GetWorldYaw() + 180.0, false, true);
-    fbSys.ShowSubtitle("Lucy", n"Edgerunners2078_Sub_LucyArrive", "I told you to wait, V. Call off Konpeki 2.0 right now.", 5.0);
+    fbSys.PlayVoiceLine("Lucy", "lucy_001", n"Edgerunners2078_Sub_LucyArrive", "I told you to wait, V. Call off Konpeki 2.0 right now.", 5.0);
     this.OpenLucyWait1DialogHub(fbSys);
   }
 
@@ -629,11 +629,11 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     if choiceIndex == 0 {
       stateSys.SetDisagreedLucyWait1(false);
       fbSys.SendLucySms("msg_lucy_called_off_accept", false);
-      fbSys.ShowSubtitle("Lucy", n"Edgerunners2078_Sub_LucyAccept", "Smartest choice you've made all week. Stay out of Konpeki.", 5.0);
+      fbSys.PlayVoiceLine("Lucy", "lucy_002", n"Edgerunners2078_Sub_LucyAccept", "Smartest choice you've made all week. Stay out of Konpeki.", 5.0);
       fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_HeistCalledOff", "KONPEKI 2.0 CALLED OFF", 4.0, SimpleMessageType.Neutral, true);
     } else {
       stateSys.SetDisagreedLucyWait1(true);
-      fbSys.ShowSubtitle("Lucy", n"Edgerunners2078_Sub_LucyDisagree", "Then you leave me no choice. Sleep it off at Vik's.", 3.0);
+      fbSys.PlayVoiceLine("Lucy", "lucy_003", n"Edgerunners2078_Sub_LucyDisagree", "Then you leave me no choice. Sleep it off at Vik's.", 3.0);
       fbSys.StartSystemCollapseKnockoutEffects();
     }
   }
@@ -660,7 +660,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 
     fbSys.CompleteQuestObjective("03_lucy_wait1", "pin_lucy_wait1");
     fbSys.ActivateQuestObjective("04_step2_prep_handoff", "pin_step2_prep_handoff", true);
-    fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_IgnoreWait", "Screw waiting around -- let's roll on All Foods and prep Konpeki 2.0!", 5.0);
+    fbSys.PlayVoiceLine("Rebecca", "rebecca_006", n"Edgerunners2078_Sub_IgnoreWait", "Screw waiting around -- let's roll on All Foods and prep Konpeki 2.0!", 5.0);
     fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_Step2Ready", "KONPEKI 2.0 PREP UNLOCKED", 4.0, SimpleMessageType.Neutral, true);
   }
 
@@ -672,14 +672,14 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     } else if Equals(replyId, "choice_lucy_wait") {
       this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubIgnoreWait());
       if IsDefined(fbSys) {
-        fbSys.ShowSubtitle("V", n"Edgerunners2078_Journal_Reply_LucyWait", "Fine. I'll wait 30 minutes.", 4.0);
+        fbSys.PlayVVoiceLine("v_001", n"Edgerunners2078_Journal_Reply_LucyWait", "Fine. I'll wait 30 minutes.", 4.0);
       }
     } else if Equals(replyId, "choice_lucy_wait2_ignore") {
       this.TriggerIgnoreLucyWait2();
     } else if Equals(replyId, "choice_lucy_wait2_wait") {
       this.ClearScrollableDialogHub(Edgerunners2078Config.DialogHubIgnoreWait2());
       if IsDefined(fbSys) {
-        fbSys.ShowSubtitle("V", n"Edgerunners2078_Journal_Reply_LucyWait2_Wait", "Alright, alright -- holding outside Konpeki for 30 minutes.", 4.0);
+        fbSys.PlayVVoiceLine("v_002", n"Edgerunners2078_Journal_Reply_LucyWait2_Wait", "Alright, alright -- holding outside Konpeki for 30 minutes.", 4.0);
       }
     }
   }
@@ -780,7 +780,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     castSys.SpawnMemberAt(Edgerunners2078CastRole.MaelstromGuard, Edgerunners2078Config.RecordMaelstromGruntWA(), g2, Edgerunners2078Config.AllFoodsApproachYaw(), false, true);
 
     fbSys.ActivateQuestObjective("04a_allfoods_flathead", "pin_allfoods_flathead", false);
-    fbSys.ShowSubtitle("Royce", n"Edgerunners2078_Sub_AllFoods_Start", "Another Flathead?! You've got balls walking back onto my turf, V!", 5.0);
+    fbSys.PlayVoiceLine("Royce", "royce_001", n"Edgerunners2078_Sub_AllFoods_Start", "Another Flathead?! You've got balls walking back onto my turf, V!", 5.0);
     this.OpenAllFoodsDialogHub(fbSys);
   }
 
@@ -829,7 +829,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Royce);
       castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.MaelstromGuard);
       fbSys.CompleteQuestObjective("04a_allfoods_flathead", "pin_allfoods_flathead");
-      fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_AllFoods_Skipped", "No Flathead? Fine, we shoot our way in!", 4.5);
+      fbSys.PlayVoiceLine("Rebecca", "rebecca_008", n"Edgerunners2078_Sub_AllFoods_Skipped", "No Flathead? Fine, we shoot our way in!", 4.5);
     }
   }
 
@@ -837,7 +837,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     stateSys.SetHasFlathead(true);
     stateSys.SetAllFoodsResolved(1);
     fbSys.CompleteQuestObjective("04a_allfoods_flathead", "pin_allfoods_flathead");
-    fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_AllFoods_Grabbed", "Got the Flathead! Let's move on Konpeki Plaza!", 4.5);
+    fbSys.PlayVoiceLine("Rebecca", "rebecca_007", n"Edgerunners2078_Sub_AllFoods_Grabbed", "Got the Flathead! Let's move on Konpeki Plaza!", 4.5);
     fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_FlatheadAcquired", "FLATHEAD ACQUIRED", 3.5, SimpleMessageType.Neutral, true);
   }
 
@@ -899,7 +899,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     stateSys.SetMeredithAmbushed(1);
     castSys.FlipRoleHostile(Edgerunners2078CastRole.Meredith);
     castSys.FlipRoleHostile(Edgerunners2078CastRole.MilitechEscort);
-    fbSys.ShowSubtitle("Meredith Stout", n"Edgerunners2078_Sub_Meredith_Ambush", "Losing another convoy? Open fire -- waste this merc!", 4.5);
+    fbSys.PlayVoiceLine("Meredith Stout", "meredith_001", n"Edgerunners2078_Sub_Meredith_Ambush", "Losing another convoy? Open fire -- waste this merc!", 4.5);
   }
 
   private func SpawnJudyEncounter(castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>, anchor: Vector4) -> Void {
@@ -907,7 +907,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     castSys.SpawnMemberAt(Edgerunners2078CastRole.Judy, Edgerunners2078Config.RecordJudy(), anchor, 90.0, false, true, t"Items.Preset_Lexington_Default");
     fbSys.SendContactSms("edgerunners2078_judy", "conv_judy_step2", "msg_judy_warn");
     fbSys.ActivateQuestObjective("04c_optional_judy", "pin_optional_judy", false);
-    fbSys.ShowSubtitle("Judy", n"Edgerunners2078_Sub_Judy_Warn", "Get out of my apartment, V. Now. I'm not helping you do Konpeki again.", 5.0);
+    fbSys.PlayVoiceLine("Judy", "judy_001", n"Edgerunners2078_Sub_Judy_Warn", "Get out of my apartment, V. Now. I'm not helping you do Konpeki again.", 5.0);
     this.OpenJudyDialogHub(fbSys);
   }
 
@@ -943,11 +943,11 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       this.m_judySafeZoneBypassActive = false;
       castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Judy);
       fbSys.CompleteQuestObjective("04c_optional_judy", "pin_optional_judy");
-      fbSys.ShowSubtitle("Judy", n"Edgerunners2078_Sub_Judy_Leave", "Good. Stay out of trouble, V.", 4.0);
+      fbSys.PlayVoiceLine("Judy", "judy_002", n"Edgerunners2078_Sub_Judy_Leave", "Good. Stay out of trouble, V.", 4.0);
     } else {
       stateSys.SetJudyWarned(2);
       castSys.FlipRoleHostile(Edgerunners2078CastRole.Judy);
-      fbSys.ShowSubtitle("Judy", n"Edgerunners2078_Sub_Judy_Shoot", "I told you to leave! Take the hint!", 4.5);
+      fbSys.PlayVoiceLine("Judy", "judy_003", n"Edgerunners2078_Sub_Judy_Shoot", "I told you to leave! Take the hint!", 4.5);
     }
   }
 
@@ -956,7 +956,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     this.m_judySafeZoneBypassActive = false;
     castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Judy);
     fbSys.CompleteQuestObjective("04c_optional_judy", "pin_optional_judy");
-    fbSys.ShowSubtitle("Judy", n"Edgerunners2078_Sub_Judy_Retreat", "And stay out!", 3.5);
+    fbSys.PlayVoiceLine("Judy", "judy_004", n"Edgerunners2078_Sub_Judy_Retreat", "And stay out!", 3.5);
   }
 
   public func OnJudyDeath() -> Void {
@@ -1011,7 +1011,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     lucyPos.W = 1.0;
 
     castSys.SpawnMemberAt(Edgerunners2078CastRole.Lucy, Edgerunners2078Config.RecordLucy(), lucyPos, player.GetWorldYaw() + 180.0, false, true);
-    fbSys.ShowSubtitle("Lucy", n"Edgerunners2078_Sub_LucyWait2_Arrive", "You actually came to Konpeki?! Are you trying to get everyone killed?! Call it off right now!", 5.0);
+    fbSys.PlayVoiceLine("Lucy", "lucy_004", n"Edgerunners2078_Sub_LucyWait2_Arrive", "You actually came to Konpeki?! Are you trying to get everyone killed?! Call it off right now!", 5.0);
     this.OpenLucyWait2DialogHub(fbSys);
   }
 
@@ -1056,10 +1056,10 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 
     if choiceIndex == 0 {
       fbSys.SendLucySms("msg_lucy_wait2_called_off", false);
-      fbSys.ShowSubtitle("Lucy", n"Edgerunners2078_Sub_LucyWait2_Accept", "Good. Go home before Arasaka buries you.", 5.0);
+      fbSys.PlayVoiceLine("Lucy", "lucy_005", n"Edgerunners2078_Sub_LucyWait2_Accept", "Good. Go home before Arasaka buries you.", 5.0);
       fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_HeistCalledOff", "KONPEKI 2.0 CALLED OFF", 4.0, SimpleMessageType.Neutral, true);
     } else {
-      fbSys.ShowSubtitle("Lucy", n"Edgerunners2078_Sub_LucyWait2_Refuse", "I warned you twice, V. Shutting you down.", 3.0);
+      fbSys.PlayVoiceLine("Lucy", "lucy_006", n"Edgerunners2078_Sub_LucyWait2_Refuse", "I warned you twice, V. Shutting you down.", 3.0);
       fbSys.StartSystemCollapseKnockoutEffects();
     }
   }
@@ -1081,7 +1081,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 
     fbSys.CompleteQuestObjective("06_lucy_wait2", "pin_lucy_wait2");
     fbSys.ActivateQuestObjective("07_konpeki_ready", "pin_konpeki_ready", true);
-    fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_LucyWait2_Ignored", "Lucy can yell all she wants -- Konpeki 2.0 is a go!", 5.0);
+    fbSys.PlayVoiceLine("Rebecca", "rebecca_009", n"Edgerunners2078_Sub_LucyWait2_Ignored", "Lucy can yell all she wants -- Konpeki 2.0 is a go!", 5.0);
     fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_KonpekiReady", "KONPEKI PLAZA 2.0 READY", 4.0, SimpleMessageType.Neutral, true);
   }
 
@@ -1160,12 +1160,12 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_KonpekiAlarm", "KONPEKI LOCKDOWN - ALARM ACTIVE", 4.0, SimpleMessageType.Negative, true);
 
     if branch == 1 {
-      fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_Konpeki_MetalDetector", "Whoops! Metal detector tripped -- guns hot, V!", 5.0);
+      fbSys.PlayVoiceLine("Rebecca", "rebecca_010", n"Edgerunners2078_Sub_Konpeki_MetalDetector", "Whoops! Metal detector tripped -- guns hot, V!", 5.0);
     } else if branch == 2 {
       castSys.SilentKillRole(Edgerunners2078CastRole.FlatheadProxy, false);
-      fbSys.ShowSubtitle("King", n"Edgerunners2078_Sub_Konpeki_FlatheadFried", "Security EMP'd the Flathead! Alarm's live -- push for the penthouse lift!", 5.0);
+      fbSys.PlayVoiceLine("King", "king_001", n"Edgerunners2078_Sub_Konpeki_FlatheadFried", "Security EMP'd the Flathead! Alarm's live -- push for the penthouse lift!", 5.0);
     } else {
-      fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_Konpeki_LoudPush", "No Flathead, no subtlety -- blast straight to the lift, V!", 5.0);
+      fbSys.PlayVoiceLine("Rebecca", "rebecca_011", n"Edgerunners2078_Sub_Konpeki_LoudPush", "No Flathead, no subtlety -- blast straight to the lift, V!", 5.0);
     }
   }
 
@@ -1236,7 +1236,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     if branch == 2 {
       let alcovePos: Vector4 = Edgerunners2078Config.KonpekiPenthouseAlcovePosition();
       castSys.TeleportToIndoorSafe(alcovePos.X, alcovePos.Y, alcovePos.Z, -66.0);
-      fbSys.ShowSubtitle("King", n"Edgerunners2078_Sub_Penthouse_Hide", "Safe's completely empty! Shh -- someone's coming, behind the screen!", 3.5);
+      fbSys.PlayVoiceLine("King", "king_002", n"Edgerunners2078_Sub_Penthouse_Hide", "Safe's completely empty! Shh -- someone's coming, behind the screen!", 3.5);
 
       this.m_penthouseBeatGen += 1;
       let gen: Int32 = this.m_penthouseBeatGen;
@@ -1247,7 +1247,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
         }
         this.m_penthouseBeatDelayID = ds.DelayCallback(
           Edgerunners2078PenthouseBeatCallback.Create(this, gen, 1),
-          1.2,
+          4.5,
           false
         );
       }
@@ -1256,7 +1256,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       castSys.SilentKillRole(Edgerunners2078CastRole.Hanako, false);
       stateSys.SetHanakoMurderSeen(2);
       stateSys.SetNetrunnerBailed(true);
-      fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_Penthouse_AlreadyDead", "Safe's bone dry and Hanako's already flatlined! Whole tower's locking down!", 4.5);
+      fbSys.PlayVoiceLine("Rebecca", "rebecca_012", n"Edgerunners2078_Sub_Penthouse_AlreadyDead", "Safe's bone dry and Hanako's already flatlined! Whole tower's locking down!", 4.5);
       fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_NetrunnerBailed", "NETRUNNER BAILED - HARD ESCAPE", 4.0, SimpleMessageType.Negative, true);
       this.OpenKonpekiEscapeLiftDialogHub(fbSys);
     }
@@ -1277,18 +1277,18 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     }
 
     if beat == 1 {
-      fbSys.ShowSubtitle("Yorinobu", n"Edgerunners2078_Sub_Yorinobu_Confront", "You clung to Father's ghosts too long, sister. Arasaka dies with you.", 3.0);
+      fbSys.PlayVoiceLine("Yorinobu", "yorinobu_001", n"Edgerunners2078_Sub_Yorinobu_Confront", "You clung to Father's ghosts too long, sister. Arasaka dies with you.", 3.0);
       if IsDefined(ds) {
-        this.m_penthouseBeatDelayID = ds.DelayCallback(Edgerunners2078PenthouseBeatCallback.Create(this, gen, 2), 1.4, false);
+        this.m_penthouseBeatDelayID = ds.DelayCallback(Edgerunners2078PenthouseBeatCallback.Create(this, gen, 2), 3.4, false);
       }
       return;
     }
 
     if beat == 2 {
-      fbSys.ShowSubtitle("Hanako", n"Edgerunners2078_Sub_Hanako_Plea", "Yorinobu -- stop! What have you done?!", 2.5);
+      fbSys.PlayVoiceLine("Hanako", "hanako_001", n"Edgerunners2078_Sub_Hanako_Plea", "Yorinobu -- stop! What have you done?!", 2.5);
       castSys.SilentKillRole(Edgerunners2078CastRole.Hanako, false);
       if IsDefined(ds) {
-        this.m_penthouseBeatDelayID = ds.DelayCallback(Edgerunners2078PenthouseBeatCallback.Create(this, gen, 3), 1.4, false);
+        this.m_penthouseBeatDelayID = ds.DelayCallback(Edgerunners2078PenthouseBeatCallback.Create(this, gen, 3), 3.2, false);
       }
       return;
     }
@@ -1297,7 +1297,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Yorinobu);
     stateSys.SetHanakoMurderSeen(1);
     stateSys.SetNetrunnerBailed(true);
-    fbSys.ShowSubtitle("Netrunner", n"Edgerunners2078_Sub_Netrunner_Bailed", "Code Red! Arasaka ICE is burning my deck -- I'm jacking out! You're on your own!", 5.0);
+    fbSys.PlayVoiceLine("Netrunner", "netrunner_001", n"Edgerunners2078_Sub_Netrunner_Bailed", "Code Red! Arasaka ICE is burning my deck -- I'm jacking out! You're on your own!", 5.0);
     fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_NetrunnerBailed", "NETRUNNER BAILED - HARD ESCAPE", 4.0, SimpleMessageType.Negative, true);
     this.OpenKonpekiEscapeLiftDialogHub(fbSys);
   }
@@ -1367,7 +1367,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 
     fbSys.CompleteQuestObjective("10_konpeki_escape", "pin_konpeki_escape");
     fbSys.ActivateQuestObjective("11_notell_ready", "pin_notell_ready", true);
-    fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_Konpeki_Escaped", "Made it out! Zero eddies, zero loot -- regroup at the No-Tell Motel!", 5.0);
+    fbSys.PlayVoiceLine("Rebecca", "rebecca_013", n"Edgerunners2078_Sub_Konpeki_Escaped", "Made it out! Zero eddies, zero loot -- regroup at the No-Tell Motel!", 5.0);
     fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_KonpekiEscaped", "ESCAPED KONPEKI - NO-TELL MOTEL NEXT", 4.0, SimpleMessageType.Neutral, true);
   }
 
@@ -1399,7 +1399,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
 
     fbSys.CompleteQuestObjective("11_notell_ready", "pin_notell_ready");
     fbSys.ActivateQuestObjective("12_notell_motel", "pin_notell_motel", true);
-    fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_Motel_RebeccaFuming", "Zero loot! Zero payout! We nearly got flatlined at Konpeki for NOTHING, V!", 5.0);
+    fbSys.PlayVoiceLine("Rebecca", "rebecca_014", n"Edgerunners2078_Sub_Motel_RebeccaFuming", "Zero loot! Zero payout! We nearly got flatlined at Konpeki for NOTHING, V!", 5.0);
     this.OpenMotelRebeccaDialogHub(fbSys);
   }
 
@@ -1434,7 +1434,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       stateSys.SetRebeccaTeased(true);
       this.m_rebeccaFighting = true;
       castSys.FlipRoleHostile(Edgerunners2078CastRole.Rebecca);
-      fbSys.ShowSubtitle("Rebecca", n"Edgerunners2078_Sub_Motel_RebeccaSnaps", "Don't you EVER bring up David's last mission! I'm gonna paint Room 204 with you!", 5.0);
+      fbSys.PlayVoiceLine("Rebecca", "rebecca_015", n"Edgerunners2078_Sub_Motel_RebeccaSnaps", "Don't you EVER bring up David's last mission! I'm gonna paint Room 204 with you!", 5.0);
     } else {
       this.StartTakemuraDoorKnock(stateSys, fbSys);
     }
@@ -1462,7 +1462,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     }
     stateSys.SetTakemuraKnocked(true);
     fbSys.SendLucySms("msg_lucy_motel_deadmeat", false);
-    fbSys.ShowSubtitle("Takemura", n"Edgerunners2078_Sub_Motel_TakemuraKnock", "V! Open this door immediately! Arasaka knows you were in that penthouse!", 5.0);
+    fbSys.PlayVoiceLine("Takemura", "takemura_001", n"Edgerunners2078_Sub_Motel_TakemuraKnock", "V! Open this door immediately! Arasaka knows you were in that penthouse!", 5.0);
     this.OpenMotelDoorDialogHub(fbSys);
   }
 
@@ -1502,7 +1502,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     let breachPos: Vector4 = Edgerunners2078Config.NoTellTakemuraBreachPosition();
     castSys.SpawnMemberAt(Edgerunners2078CastRole.Takemura, Edgerunners2078Config.RecordTakemura(), breachPos, -140.3, true, false);
     this.m_takemuraFighting = true;
-    fbSys.ShowSubtitle("Takemura", n"Edgerunners2078_Sub_Motel_TakemuraBreach", "Foolish merc. You should have stayed dead the first time.", 4.5);
+    fbSys.PlayVoiceLine("Takemura", "takemura_002", n"Edgerunners2078_Sub_Motel_TakemuraBreach", "Foolish merc. You should have stayed dead the first time.", 4.5);
   }
 
   public func OnTakemuraMotelDeath() -> Void {
@@ -1526,7 +1526,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     stateSys.StartWaitClock(3, Edgerunners2078Config.WaitDurationSeconds());
     fbSys.CompleteQuestObjective("12_notell_motel", "pin_notell_motel");
     fbSys.ActivateQuestObjective("13_notell_wait", "pin_notell_wait", true);
-    fbSys.ShowSubtitle("V", n"Edgerunners2078_Sub_Motel_WaitStart", "Takemura's down. Lay low in Room 204 for 30 minutes -- Lucy's watching the corridor cameras.", 5.0);
+    fbSys.PlayVVoiceLine("v_003", n"Edgerunners2078_Sub_Motel_WaitStart", "Takemura's down. Lay low in Room 204 for 30 minutes -- Lucy's watching the corridor cameras.", 5.0);
   }
 
   private func CompleteMotelWait(stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
@@ -1558,7 +1558,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     stateSys.RevokeKiwiTrackerFrom2076();
     stateSys.SetMysteriousStrangerRevoked(true);
     fbSys.ShowWarningBanner(n"Edgerunners2078_Banner_MysteriousStrangerRevoked", "MYSTERIOUS STRANGER PERK REVOKED", 4.5, SimpleMessageType.Negative, true);
-    fbSys.ShowSubtitle("Kiwi", n"Edgerunners2078_Sub_Kiwi_Verdict", "This message is from Lucy, though it goes for me as well. You are the most unprincipled, unrestrained merc I have ever met.", 5.5);
+    fbSys.PlayVoiceLine("Kiwi", "kiwi_001", n"Edgerunners2078_Sub_Kiwi_Verdict", "This message is from Lucy, though it goes for me as well. You are the most unprincipled, unrestrained merc I have ever met.", 5.5);
     this.OpenKiwiFinalDialogHub(fbSys);
   }
 
@@ -1596,7 +1596,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     stateSys.SetKiwiVerdictDone(true);
     stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.QuestComplete));
     castSys.DeaggroAndDespawnRole(Edgerunners2078CastRole.Kiwi);
-    fbSys.ShowSubtitle("Kiwi", n"Edgerunners2078_Sub_Kiwi_Insult", "Mysterious Stranger is revoked. Don't ever cross our path again, you reckless gonk.", 5.0);
+    fbSys.PlayVoiceLine("Kiwi", "kiwi_002", n"Edgerunners2078_Sub_Kiwi_Insult", "Mysterious Stranger is revoked. Don't ever cross our path again, you reckless gonk.", 5.0);
     fbSys.CompleteQuestObjective("14_final_meet_kiwi", "pin_final_meet_kiwi");
     fbSys.ActivateQuestObjective("15_quest_complete", "pin_quest_complete", false);
     fbSys.CompleteQuestObjective("15_quest_complete", "pin_quest_complete");

@@ -238,17 +238,24 @@ foreach ($pair in @(
 }
 
 $allowlistedArchives = New-Object System.Collections.ArrayList
+$voicePackArchives = New-Object System.Collections.ArrayList
 if ([System.IO.Directory]::Exists($SrcArchiveDir)) {
     $archCandidates = @(Get-ChildItem -LiteralPath $SrcArchiveDir -File | Sort-Object Name)
     foreach ($af in $archCandidates) {
         $isMatchingArchive = ($af.Name -like ($ArchivePrefix + '*.archive'))
         $isMatchingXl      = ($af.Name -ieq ($ArchivePrefix + '.xl'))
         if ($isMatchingArchive -or $isMatchingXl) {
+            if ($af.Name -like ($ArchivePrefix + '_Voices_*.archive')) {
+                [void]$voicePackArchives.Add($af.Name)
+            }
             [void]$allowlistedArchives.Add($af)
             $h = Get-FileSha256Hex $af.FullName
             [void]$manifestLines.Add(("archive/{0}:{1}" -f $af.Name.ToLowerInvariant(), $h))
         }
     }
+}
+if ($voicePackArchives.Count -gt 1) {
+    throw "Refusing deploy: multiple competing voice packs found in '$SrcArchiveDir': $($voicePackArchives -join ', '). Keep only one ${ArchivePrefix}_Voices_*.archive in archive/pc/mod/."
 }
 
 $cetFilesToCopy = New-Object System.Collections.ArrayList

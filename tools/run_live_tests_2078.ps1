@@ -658,6 +658,9 @@ function Test-ProcessHangState {
         [datetime]$NowUtc,
         [int]$ThresholdSec
     )
+    if ($ReadyFileLastWriteUtc.Year -lt 2020) {
+        return $false
+    }
     $ageSec = ($NowUtc - $ReadyFileLastWriteUtc).TotalSeconds
     if (-not $ProcessResponding -and $ageSec -ge $ThresholdSec) {
         return $true
@@ -678,7 +681,11 @@ function Assert-DestructiveAllowed {
 
 function Resolve-SuiteScenarios {
     param([string]$SuiteName)
+    $voiceSc = @(
+        'voice_pack_parity'
+    )
     $gameplaySc = @(
+        'voice_pack_parity',
         'gp1_act1_warmups_and_lucy_wait1',
         'gp2_act2_sms_prep_attitudes_and_safezone',
         'gp3_act3_konpeki_heist_real_triggers',
@@ -702,6 +709,8 @@ function Resolve-SuiteScenarios {
         return @('step3_branch2_flathead_penthouse_murder', 'step3_branch1_king_dead_metal_detector', 'step3_branch3_no_flathead_loud')
     } elseif ($SuiteName -eq 'step4') {
         return @('step4_notell_motel_and_traps', 'step4_kiwi_alive_verdict_revoke_and_burnout', 'step4_kiwi_dead_branch_complete')
+    } elseif ($SuiteName -eq 'voice') {
+        return $voiceSc
     } elseif ($SuiteName -eq 'all') {
         return $allSc
     } elseif ($SuiteName -eq 'gameplay') {
@@ -709,7 +718,7 @@ function Resolve-SuiteScenarios {
     } elseif ($SuiteName -eq 'full') {
         return @($allSc + $gameplaySc)
     }
-    throw "Unknown -Suite '$SuiteName'. Valid suites: smoke, step3, step4, all, gameplay, full."
+    throw "Unknown -Suite '$SuiteName'. Valid suites: smoke, step3, step4, voice, all, gameplay, full."
 }
 
 # ---------------------------------------------------------------------------
@@ -876,21 +885,28 @@ if ($SelfTest) {
             if (-not (Test-ProcessHangState -ProcessResponding $true -ReadyFileLastWriteUtc $now.AddSeconds(-95) -NowUtc $now -ThresholdSec 45)) {
                 throw 'Failed to detect stale heartbeat hang'
             }
+            if (Test-ProcessHangState -ProcessResponding $true -ReadyFileLastWriteUtc ([DateTime]::FromFileTimeUtc(0)) -NowUtc $now -ThresholdSec 45) {
+                throw 'False positive hang on NTFS 1601-01-01 atomic-write race sentinel'
+            }
         }
 
-        Run-UnitTest 'Resolve-SuiteScenarios (-Suite all/gameplay/full + unknown fail-closed)' {
-            $allSc = Resolve-SuiteScenarios -SuiteName 'all'
+        Run-UnitTest 'Resolve-SuiteScenarios (-Suite voice/all/gameplay/full + unknown fail-closed)' {
+            $voiceSc = @(Resolve-SuiteScenarios -SuiteName 'voice')
+            if ($voiceSc.Count -ne 1 -or $voiceSc[0] -ne 'voice_pack_parity') {
+                throw "Expected 1 scenario for -Suite voice, got $($voiceSc -join ', ')"
+            }
+            $allSc = @(Resolve-SuiteScenarios -SuiteName 'all')
             if ($allSc.Count -ne 9) { throw "Expected 9 scenarios for -Suite all, got $($allSc.Count)" }
             if ($allSc[0] -ne 's0_q204_gate_and_boot' -or $allSc[8] -ne 'step4_kiwi_dead_branch_complete') {
                 throw "Unexpected scenario ordering: $($allSc -join ', ')"
             }
-            $gpSc = Resolve-SuiteScenarios -SuiteName 'gameplay'
-            if ($gpSc.Count -ne 5) { throw "Expected 5 scenarios for -Suite gameplay, got $($gpSc.Count)" }
-            if ($gpSc[0] -ne 'gp1_act1_warmups_and_lucy_wait1' -or $gpSc[4] -ne 'gp5_edge_cases_weakking_precombat_and_reload') {
+            $gpSc = @(Resolve-SuiteScenarios -SuiteName 'gameplay')
+            if ($gpSc.Count -ne 6) { throw "Expected 6 scenarios for -Suite gameplay, got $($gpSc.Count)" }
+            if ($gpSc[0] -ne 'voice_pack_parity' -or $gpSc[5] -ne 'gp5_edge_cases_weakking_precombat_and_reload') {
                 throw "Unexpected gameplay ordering: $($gpSc -join ', ')"
             }
-            $fullSc = Resolve-SuiteScenarios -SuiteName 'full'
-            if ($fullSc.Count -ne 14) { throw "Expected 14 scenarios for -Suite full, got $($fullSc.Count)" }
+            $fullSc = @(Resolve-SuiteScenarios -SuiteName 'full')
+            if ($fullSc.Count -ne 15) { throw "Expected 15 scenarios for -Suite full, got $($fullSc.Count)" }
             $refusedUnknown = $false
             try { $null = Resolve-SuiteScenarios -SuiteName 'nonexistent_suite' } catch { $refusedUnknown = $true }
             if (-not $refusedUnknown) { throw 'Expected unknown suite to fail closed' }
@@ -928,7 +944,7 @@ if (-not $PSBoundParameters.ContainsKey('MaxRunSeconds')) {
 }
 
 if ($Scenarios.Count -eq 0) {
-    $Scenarios = Resolve-SuiteScenarios -SuiteName $Suite
+    $Scenarios = @(Resolve-SuiteScenarios -SuiteName $Suite)
 }
 foreach ($sc in $Scenarios) {
     Assert-DestructiveAllowed -ScenarioName $sc -AllowFlag ([bool]$AllowDestructive)
@@ -1073,11 +1089,16 @@ try {
                 }
             }
             Invoke-AutoSkipSpaceIfNeeded -ModDir $cetHarnessDir -TargetPid $managedProc.Id -AllowLoadingSkipPulse $isLoadCmd -BootStartUtc $runStartUtc
-            $rItem = Get-Item -LiteralPath $readyFile -ErrorAction SilentlyContinue
-            if ($null -ne $rItem) {
-                if (Test-ProcessHangState -ProcessResponding $managedProc.Responding -ReadyFileLastWriteUtc $rItem.LastWriteTimeUtc -NowUtc ([DateTime]::UtcNow) -ThresholdSec $HangThresholdSec) {
-                    throw "Process hang detected during RPC '$($Payload['cmd'])'."
+            try {
+                $rItem = Get-Item -LiteralPath $readyFile -ErrorAction SilentlyContinue
+                if ($null -ne $rItem) {
+                    $lwUtc = $rItem.LastWriteTimeUtc
+                    if ($lwUtc.Year -ge 2020 -and (Test-ProcessHangState -ProcessResponding $managedProc.Responding -ReadyFileLastWriteUtc $lwUtc -NowUtc ([DateTime]::UtcNow) -ThresholdSec $HangThresholdSec)) {
+                        throw "Process hang detected during RPC '$($Payload['cmd'])'."
+                    }
                 }
+            } catch [System.IO.IOException] {
+                # Transient atomic-replace race on gitl_ready.json; retry next tick
             }
             if (Test-Path -LiteralPath $resultFile) {
                 $resRaw = Get-Content -LiteralPath $resultFile -Raw -Encoding UTF8 -ErrorAction SilentlyContinue

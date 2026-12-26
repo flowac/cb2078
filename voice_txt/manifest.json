@@ -155,9 +155,10 @@
       "targetDurationSec": 4.5,
       "deliveryChannel": "in_world_combat",
       "emotionDirection": "Pumped, energetic firefight kickoff, shouting over street gunshots.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 4.9,
+      "seed": 1541,
+      "chatterboxDurationSec": 4.03
     },
     {
       "clipId": "rebecca_002",
@@ -173,9 +174,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Upbeat, cocky post-firefight grin, brisk pacing.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 4.61,
+      "seed": 1552,
+      "chatterboxDurationSec": 4.68
     },
     {
       "clipId": "rebecca_003",
@@ -191,9 +193,10 @@
       "targetDurationSec": 4.5,
       "deliveryChannel": "in_world_combat",
       "emotionDirection": "Fierce, loud combat callout with half-teasing warning to King.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 4.44,
+      "seed": 1541,
+      "chatterboxDurationSec": 4.94
     },
     {
       "clipId": "rebecca_004",
@@ -209,9 +212,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world_combat",
       "emotionDirection": "Shocked anger mid-firefight, aggressive defiant pivot.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.26,
+      "seed": 1541,
+      "chatterboxDurationSec": 3.9
     },
     {
       "clipId": "rebecca_005",
@@ -227,9 +231,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Triumphant cheer that cuts into amused suspicion when Lucy texts.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.39,
+      "seed": 1552,
+      "chatterboxDurationSec": 4.0
     },
     {
       "clipId": "v_f_001",
@@ -245,9 +250,11 @@
       "targetDurationSec": 4.0,
       "deliveryChannel": "player_internal",
       "emotionDirection": "Reluctant, dry mutter after replying to Lucy's text.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 0.63,
+      "seed": null,
+      "chatterboxDurationSec": 1.88,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\v_q005_f_175d4699632cd000.wem"
     },
     {
       "clipId": "v_m_001",
@@ -263,9 +270,11 @@
       "targetDurationSec": 4.0,
       "deliveryChannel": "player_internal",
       "emotionDirection": "Reluctant, dry mutter after replying to Lucy's text.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 0.6,
+      "seed": null,
+      "chatterboxDurationSec": 1.9,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\v_q005_m_175d4699632cd000.wem"
     },
     {
       "clipId": "lucy_001",
@@ -281,9 +290,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Cold, dead-serious confrontation, taut restrained anger.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 4.3,
+      "seed": 1522,
+      "chatterboxDurationSec": 4.0
     },
     {
       "clipId": "lucy_002",
@@ -299,9 +309,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Curt, cool relief with lingering warning.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.78,
+      "seed": 1522,
+      "chatterboxDurationSec": 3.75
     },
     {
       "clipId": "lucy_003",
@@ -317,9 +328,10 @@
       "targetDurationSec": 3.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Icy, decisive right as she triggers System Collapse quickhack.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.1,
+      "seed": 1522,
+      "chatterboxDurationSec": 2.97
     },
     {
       "clipId": "viktor_001",
@@ -335,9 +347,11 @@
       "targetDurationSec": 5.5,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Gentle, concerned, dryly shaking his head as V wakes up in the chair.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 2.59,
+      "seed": null,
+      "chatterboxDurationSec": 5.26,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\victor_vector_q115_f_16e246eb884e1000.wem"
     },
     {
       "clipId": "rebecca_006",
@@ -353,9 +367,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Reckless, hyped, grinning defiance of Lucy.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 6.16,
+      "seed": 1552,
+      "chatterboxDurationSec": 5.42
     },
     {
       "clipId": "royce_001",
@@ -371,9 +386,11 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Snarling, volatile Maelstrom rage mixed with manic disbelief.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 4.06,
+      "seed": null,
+      "chatterboxDurationSec": 5.63,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\royce_q003_f_18649d8a082ef000.wem"
     },
     {
       "clipId": "rebecca_007",
@@ -389,9 +406,10 @@
       "targetDurationSec": 4.5,
       "deliveryChannel": "in_world",
       "emotionDirection": "Pumped victory shout, ready for the big score.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.65,
+      "seed": 1552,
+      "chatterboxDurationSec": 5.34
     },
     {
       "clipId": "rebecca_008",
@@ -407,9 +425,10 @@
       "targetDurationSec": 4.5,
       "deliveryChannel": "in_world",
       "emotionDirection": "Shrugging, gleefully trigger-happy.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.11,
+      "seed": 1552,
+      "chatterboxDurationSec": 3.4
     },
     {
       "clipId": "meredith_001",
@@ -425,9 +444,11 @@
       "targetDurationSec": 4.5,
       "deliveryChannel": "in_world_combat",
       "emotionDirection": "Venomous corporate fury barking an immediate execution order.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 4.05,
+      "seed": null,
+      "chatterboxDurationSec": 4.44,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\meredith_stout_q003_f_0ffb02bb10314000.wem"
     },
     {
       "clipId": "judy_001",
@@ -443,9 +464,11 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Tense, hurt, firm boundary-setting; zero patience for another Konpeki disaster.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.05,
+      "seed": null,
+      "chatterboxDurationSec": 4.59,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\judy_q105_f_163daa5b702b6000.wem"
     },
     {
       "clipId": "judy_002",
@@ -461,9 +484,11 @@
       "targetDurationSec": 4.0,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Weary exhale, quiet lingering care underneath the exhaustion.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 1.41,
+      "seed": null,
+      "chatterboxDurationSec": 2.24,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\judy_q105_f_16328be6d05b3000.wem"
     },
     {
       "clipId": "judy_003",
@@ -479,9 +504,11 @@
       "targetDurationSec": 4.5,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Sharp panicked anger firing warning shots to drive V out.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 1.66,
+      "seed": null,
+      "chatterboxDurationSec": 2.9,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\judy_vs_vset_judy_f_18eec7bff92fc004.wem"
     },
     {
       "clipId": "judy_004",
@@ -497,9 +524,11 @@
       "targetDurationSec": 3.5,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Angry parting shout as V leaves the doorway.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 0.71,
+      "seed": null,
+      "chatterboxDurationSec": 1.88,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\judy_q105_f_16388a3efc2b6000.wem"
     },
     {
       "clipId": "v_f_002",
@@ -516,9 +545,11 @@
       "deliveryChannel": "player_internal",
       "emotionDirection": "Resigned sigh outside Konpeki after replying to Lucy's angry text.",
       "notes": "Uses authoritative onscreens.json text (line 342), not the REDscript fallback string.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 1.43,
+      "seed": null,
+      "chatterboxDurationSec": 2.27,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\v_q101_f_16a02f3d81325000.wem"
     },
     {
       "clipId": "v_m_002",
@@ -535,9 +566,11 @@
       "deliveryChannel": "player_internal",
       "emotionDirection": "Resigned sigh outside Konpeki after replying to Lucy's angry text.",
       "notes": "Uses authoritative onscreens.json text (line 342), not the REDscript fallback string.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 1.45,
+      "seed": null,
+      "chatterboxDurationSec": 2.24,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\v_q101_m_16a02f3d81325000.wem"
     },
     {
       "clipId": "lucy_004",
@@ -553,9 +586,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Furious, raised voice breaking past her usual cool composure; genuine fear for the crew.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 6.67,
+      "seed": 1522,
+      "chatterboxDurationSec": 5.88
     },
     {
       "clipId": "lucy_005",
@@ -571,9 +605,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Cold, clipped dismissal, still furious.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.69,
+      "seed": 1522,
+      "chatterboxDurationSec": 3.15
     },
     {
       "clipId": "lucy_006",
@@ -589,9 +624,10 @@
       "targetDurationSec": 3.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Dead-cold final snap right as she drops V with System Collapse.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.67,
+      "seed": 1522,
+      "chatterboxDurationSec": 2.79
     },
     {
       "clipId": "rebecca_009",
@@ -607,9 +643,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Wild, gleeful adrenaline right outside the Konpeki doors.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.36,
+      "seed": 1552,
+      "chatterboxDurationSec": 6.17
     },
     {
       "clipId": "rebecca_010",
@@ -625,9 +662,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world_combat",
       "emotionDirection": "Cheeky mock-innocent 'whoops' exploding into chaotic firefight excitement.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.24,
+      "seed": 1552,
+      "chatterboxDurationSec": 5.37
     },
     {
       "clipId": "king_001",
@@ -643,9 +681,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world_combat",
       "emotionDirection": "Panicked, urgent shout over lobby alarms and gunfire.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.7,
+      "seed": 2501,
+      "chatterboxDurationSec": 5.6
     },
     {
       "clipId": "rebecca_011",
@@ -661,9 +700,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world_combat",
       "emotionDirection": "Manic guns-blazing battle cry.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.92,
+      "seed": 1541,
+      "chatterboxDurationSec": 3.48
     },
     {
       "clipId": "king_002",
@@ -679,9 +719,10 @@
       "targetDurationSec": 3.5,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Hushed, frantic stage-whisper as footsteps approach the penthouse.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 4.28,
+      "seed": 2501,
+      "chatterboxDurationSec": 4.42
     },
     {
       "clipId": "rebecca_012",
@@ -697,9 +738,10 @@
       "targetDurationSec": 4.5,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Pissed, stunned urgency seeing Hanako's body and an empty safe.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 4.9,
+      "seed": 1541,
+      "chatterboxDurationSec": 6.78
     },
     {
       "clipId": "yorinobu_001",
@@ -715,9 +757,11 @@
       "targetDurationSec": 3.0,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Quiet, venomous aristocratic menace; chillingly composed.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 3.14,
+      "seed": null,
+      "chatterboxDurationSec": 6.18,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\yorinobu_q113_f_19230ad3352a0000.wem"
     },
     {
       "clipId": "hanako_001",
@@ -733,9 +777,11 @@
       "targetDurationSec": 2.5,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Sudden shocked terror, breathless urgent plea cut short.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 2.89,
+      "seed": null,
+      "chatterboxDurationSec": 2.66,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\hanako_q113_f_1a7bd60607404000.wem"
     },
     {
       "clipId": "netrunner_001",
@@ -751,9 +797,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "holo_radio",
       "emotionDirection": "Frantic, terrified shouting over a frying holo connection right before disconnect.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 5.03,
+      "seed": 2601,
+      "chatterboxDurationSec": 4.95
     },
     {
       "clipId": "rebecca_013",
@@ -769,9 +816,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "in_world",
       "emotionDirection": "Breathless, exasperated adrenaline escaping the courtyard.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 5.6,
+      "seed": 1552,
+      "chatterboxDurationSec": 6.21
     },
     {
       "clipId": "rebecca_014",
@@ -787,9 +835,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Seething, pacing, fuming explosion of frustration inside the cramped motel room.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 6.72,
+      "seed": 1541,
+      "chatterboxDurationSec": 7.16
     },
     {
       "clipId": "rebecca_015",
@@ -805,9 +854,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Raw, unhinged grief-fueled fury snapping completely into lethal violence.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 6.4,
+      "seed": 1541,
+      "chatterboxDurationSec": 6.97
     },
     {
       "clipId": "takemura_001",
@@ -823,9 +873,11 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "behind_door",
       "emotionDirection": "Booming, stern command shouted through the closed motel room door.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 2.21,
+      "seed": null,
+      "chatterboxDurationSec": 4.85,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\takemura_vs_vset_takemura_f_1f120717a945a008.wem"
     },
     {
       "clipId": "takemura_002",
@@ -841,9 +893,11 @@
       "targetDurationSec": 4.5,
       "deliveryChannel": "interior_room",
       "emotionDirection": "Cold, lethal samurai contempt as he breaches Room 204.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 2.45,
+      "seed": null,
+      "chatterboxDurationSec": 3.26,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\takemura_vs_vset_takemura_f_1f331ec71452a008.wem"
     },
     {
       "clipId": "v_f_003",
@@ -859,9 +913,11 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "player_internal",
       "emotionDirection": "Catching breath post-boss-fight, grim focus.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 2.73,
+      "seed": null,
+      "chatterboxDurationSec": 6.61,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\v_q113_f_1a7bdd73a9404000.wem"
     },
     {
       "clipId": "v_m_003",
@@ -877,9 +933,11 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "player_internal",
       "emotionDirection": "Catching breath post-boss-fight, grim focus.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 2.84,
+      "seed": null,
+      "chatterboxDurationSec": 6.58,
+      "frenchVanillaSourceWem": "base\\localization\\en-us\\vo\\v_q113_m_1a7bdd73a9404000.wem"
     },
     {
       "clipId": "kiwi_001",
@@ -895,9 +953,10 @@
       "targetDurationSec": 5.5,
       "deliveryChannel": "respirator_mask",
       "emotionDirection": "Ice-cold, clinical disgust delivered flatly through respirator mask; zero warmth.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 7.08,
+      "seed": 1502,
+      "chatterboxDurationSec": 7.9
     },
     {
       "clipId": "kiwi_002",
@@ -913,9 +972,10 @@
       "targetDurationSec": 5.0,
       "deliveryChannel": "respirator_mask",
       "emotionDirection": "Final cutting dismissal before turning her back and walking away.",
-      "status": "pending",
-      "actualDurationSec": null,
-      "seed": null
+      "status": "locked",
+      "actualDurationSec": 6.0,
+      "seed": 1502,
+      "chatterboxDurationSec": 5.4
     }
   ]
 }

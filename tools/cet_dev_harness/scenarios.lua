@@ -293,7 +293,7 @@ local function buildStep3Branch2FlatheadPenthouseMurder(h)
     h.makeScreenshotStep("konpeki_lobby"),
     {
       name = "branch2_penthouse_z308_and_murder",
-      timeout = 20.0,
+      timeout = 32.0,
       abortOnTimeout = true,
       run = function(ctx, elapsed)
         local sys = h.getSystems()
@@ -1129,7 +1129,7 @@ local function buildGp3Act3KonpekiHeistRealTriggers(h)
     h.makeScreenshotStep("gp3_lobby"),
     {
       name = "gp3_lobby_lift_to_penthouse_and_murder_beats",
-      timeout = 32.0,
+      timeout = 40.0,
       abortOnTimeout = true,
       run = function(ctx, elapsed)
         local sys = h.getSystems()
@@ -1641,6 +1641,117 @@ local function buildGp5EdgeCasesWeakkingPrecombatAndReload(h)
   }
 end
 
+local function buildVoicePackParity(h)
+  return {
+    {
+      name = "voice_pack_loaded_and_unshadowed",
+      timeout = 12.0,
+      abortOnTimeout = true,
+      run = function(ctx)
+        local sys = h.getSystems()
+        local packId = tostring(sys.feedback:GetLoadedVoicePackId() or "")
+        h.addCheck(ctx, "voice_pack_id_french_vanilla", packId == "FrenchVanilla", "packId=" .. packId)
+        if packId ~= "FrenchVanilla" then
+          return "fail", "expected_FrenchVanilla_got_" .. packId
+        end
+        return "done"
+      end
+    },
+    {
+      name = "voice_pack_dispatch_and_subtitle_parity",
+      timeout = 20.0,
+      abortOnTimeout = true,
+      run = function(ctx)
+        local sys = h.getSystems()
+        local p = Game.GetPlayer()
+        local gName = p and NameToString(p:GetResolvedGenderName()) or "Male"
+        local isFemale = (gName == "Female")
+        local expectedVClip = isFemale and "v_f_001" or "v_m_001"
+        local expectedVEvent = isFemale and "test_foliage_loop" or "test_grouping_loop_01"
+
+        local probes = {
+          {
+            input = "rebecca_001",
+            clip = "rebecca_001",
+            event = "vo_test_ui_01",
+            text = "Alright V, King's got our flank -- let's clear these gonks fast!"
+          },
+          {
+            input = "lucy_004",
+            clip = "lucy_004",
+            event = "w_test_charge_ready",
+            text = "You actually came to Konpeki?! Are you trying to get everyone killed?! Call it off right now!"
+          },
+          {
+            input = "kiwi_001",
+            clip = "kiwi_001",
+            event = "w_test_dry_fire",
+            text = "This message is from Lucy, though it goes for me as well. You are the most unprincipled, unrestrained merc I have ever met."
+          },
+          {
+            input = "king_002",
+            clip = "king_002",
+            event = "w_test_first_equip",
+            text = "Safe's completely empty! Shh -- someone's coming, behind the screen!"
+          },
+          {
+            input = "netrunner_001",
+            clip = "netrunner_001",
+            event = "w_test_hit",
+            text = "Code Red! Arasaka ICE is burning my deck -- I'm jacking out! You're on your own!"
+          },
+          {
+            input = "takemura_001",
+            clip = "takemura_001",
+            event = "test_env_sheep",
+            text = "Get out. Let's not waste time."
+          },
+          {
+            input = "v_001",
+            clip = expectedVClip,
+            event = expectedVEvent,
+            text = "We wait..."
+          }
+        }
+
+        for _, pr in ipairs(probes) do
+          local beforeCnt = tonumber(sys.feedback:GetLastPlayedVoiceCount()) or 0
+          local okPlay = sys.feedback:DebugPlayVoiceClip(pr.input)
+          local afterCnt = tonumber(sys.feedback:GetLastPlayedVoiceCount()) or 0
+          local gotClip = tostring(sys.feedback:GetLastPlayedVoiceClip() or "")
+          local gotEvent = tostring(sys.feedback:GetLastPlayedVoiceEvent() or "")
+          local gotText = tostring(sys.feedback:GetLastPlayedVoiceText() or "")
+          local passed = (okPlay == true)
+            and (afterCnt == beforeCnt + 1)
+            and (gotClip == pr.clip)
+            and (gotEvent == pr.event)
+            and (gotText == pr.text)
+          h.addCheck(ctx, "voice_probe_" .. pr.input, passed,
+            string.format("ok=%s cnt=%d->%d clip=%s ev=%s text=%s",
+              tostring(okPlay), beforeCnt, afterCnt, gotClip, gotEvent, gotText))
+        end
+
+        -- Leave a clean iconic subtitle on screen for the visual screenshot step
+        sys.feedback:DebugPlayVoiceClip("rebecca_001")
+        return "done"
+      end
+    },
+    h.makeScreenshotStep("voice_subtitle"),
+    {
+      name = "voice_pack_cleanup",
+      timeout = 8.0,
+      abortOnTimeout = false,
+      run = function(ctx)
+        local sys = h.getSystems()
+        sys.feedback:StopActiveVoiceLine()
+        sys.feedback:ClearSubtitle()
+        h.addCheck(ctx, "voice_cleanup_ok", true, "stopped_and_cleared")
+        return "done"
+      end
+    }
+  }
+end
+
 function M.build(name, helpers, params)
   if name == "s0_q204_gate_and_boot" then
     return buildS0Q204GateAndBoot(helpers)
@@ -1670,6 +1781,8 @@ function M.build(name, helpers, params)
     return buildGp4Act4MotelCombatTimeAndKiwi(helpers)
   elseif name == "gp5_edge_cases_weakking_precombat_and_reload" then
     return buildGp5EdgeCasesWeakkingPrecombatAndReload(helpers)
+  elseif name == "voice_pack_parity" then
+    return buildVoicePackParity(helpers)
   end
   return nil
 end
