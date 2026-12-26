@@ -1,0 +1,235 @@
+# Edgerunners 2078 (cb2078) - Voice Line Manifest (40 Spoken Lines / 43 Audio Clips)
+# Status: PENDING GENERATION (handoff package for offline Qwen3-TTS VoiceDesign voice agent)
+# Target Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP).
+# Rules: See voice_txt/INSTRUCTIONS.md and voice_txt/manifest.json for full metadata, phonetics, and scene context.
+#
+# Clip naming: <speaker>_<nnn>.mp3 (v_f_001..003 and v_m_001..003 provide Female/Male V variants).
+
+# --- REBECCA (15 clips | Qwen3-TTS-12Hz-1.7B-VoiceDesign | reuse tts2076 locked Rebecca profile) ---
+rebecca_001.mp3 | target 4.5s | Rebecca | Act 0 / Warmup1 Start | Edgerunners2078_Sub_Warmup1_Start
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Alright V, King's got our flank -- let's clear these gonks fast!
+  TTS Input  : Alright Vee, King's got our flank -- let's clear these gonks fast!
+
+rebecca_002.mp3 | target 5.0s | Rebecca | Act 0 / Warmup1 Clear | Edgerunners2078_Sub_Warmup1_Clear
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Clean sweep! Next warm-up is up at the Northside Crane Dockyard.
+  TTS Input  : Clean sweep! Next warm-up is up at the Northside Crane Dockyard.
+
+rebecca_003.mp3 | target 4.5s | Rebecca | Act 0 / Warmup2 Start | Edgerunners2078_Sub_Warmup2_Start
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Dockyard's crawling with mercs. Stay sharp, King -- don't eat lead!
+  TTS Input  : Dockyard's crawling with mercs. Stay sharp, King -- don't eat led!
+
+rebecca_004.mp3 | target 5.0s | Rebecca | Act 0 / Weak King Dies | Edgerunners2078_Sub_KingDown
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Shit! King's flatlined! We're finishing this without him!
+  TTS Input  : Shit! King's flatlined! We're finishing this without him!
+
+rebecca_005.mp3 | target 5.0s | Rebecca | Act 0 / Warmup2 Clear | Edgerunners2078_Sub_Warmup2_Clear
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Two for two! Wait -- Lucy's blowing up your holo.
+  TTS Input  : Two for two! Wait -- Lucy's blowing up your holo.
+
+rebecca_006.mp3 | target 5.0s | Rebecca | Act 1 / Ignore Lucy Wait 1 | Edgerunners2078_Sub_IgnoreWait
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Screw waiting around -- let's roll on All Foods and prep Konpeki 2.0!
+  TTS Input  : Screw waiting around -- let's roll on All Foods and prep Konpeki two point oh!
+
+rebecca_007.mp3 | target 4.5s | Rebecca | Act 2 / All Foods Flathead Acquired | Edgerunners2078_Sub_AllFoods_Grabbed
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Got the Flathead! Let's move on Konpeki Plaza!
+  TTS Input  : Got the Flathead! Let's move on Konpeki Plaza!
+
+rebecca_008.mp3 | target 4.5s | Rebecca | Act 2 / All Foods Skipped | Edgerunners2078_Sub_AllFoods_Skipped
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: No Flathead? Fine, we shoot our way in!
+  TTS Input  : No Flathead? Fine, we shoot our way in!
+
+rebecca_009.mp3 | target 5.0s | Rebecca | Act 2 / Ignore Lucy Wait 2 | Edgerunners2078_Sub_LucyWait2_Ignored
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Lucy can yell all she wants -- Konpeki 2.0 is a go!
+  TTS Input  : Lucy can yell all she wants -- Konpeki two point oh is a go!
+
+rebecca_010.mp3 | target 5.0s | Rebecca | Act 3 / Konpeki Branch 1 Metal Detector | Edgerunners2078_Sub_Konpeki_MetalDetector
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Whoops! Metal detector tripped -- guns hot, V!
+  TTS Input  : Whoops! Metal detector tripped -- guns hot, Vee!
+
+rebecca_011.mp3 | target 5.0s | Rebecca | Act 3 / Konpeki Branch 3 Loud Push | Edgerunners2078_Sub_Konpeki_LoudPush
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: No Flathead, no subtlety -- blast straight to the lift, V!
+  TTS Input  : No Flathead, no subtlety -- blast straight to the lift, Vee!
+
+rebecca_012.mp3 | target 4.5s | Rebecca | Act 3 / Penthouse Hanako Already Dead | Edgerunners2078_Sub_Penthouse_AlreadyDead
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Safe's bone dry and Hanako's already flatlined! Whole tower's locking down!
+  TTS Input  : Safe's bone dry and Hanako's already flatlined! Whole tower's locking down!
+
+rebecca_013.mp3 | target 5.0s | Rebecca | Act 3 / Escaped Konpeki Plaza | Edgerunners2078_Sub_Konpeki_Escaped
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Made it out! Zero eddies, zero loot -- regroup at the No-Tell Motel!
+  TTS Input  : Made it out! Zero eddies, zero loot -- regroup at the No-Tell Motel!
+
+rebecca_014.mp3 | target 5.0s | Rebecca | Act 4 / No-Tell Room 204 Fuming | Edgerunners2078_Sub_Motel_RebeccaFuming
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Zero loot! Zero payout! We nearly got flatlined at Konpeki for NOTHING, V!
+  TTS Input  : Zero loot! Zero payout! We nearly got flatlined at Konpeki for NOTHING, Vee!
+
+rebecca_015.mp3 | target 5.0s | Rebecca | Act 4 / No-Tell Room 204 Teased Boss | Edgerunners2078_Sub_Motel_RebeccaSnaps
+  Filter     : highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+  Spoken Line: Don't you EVER bring up David's last mission! I'm gonna paint Room 204 with you!
+  TTS Input  : Don't you EVER bring up David's last mission! I'm gonna paint Room two-oh-four with you!
+
+# --- LUCY (6 clips | Qwen3-TTS-12Hz-1.7B-VoiceDesign | reuse tts2076 locked Lucy profile + prefix anchor) ---
+lucy_001.mp3 | target 5.0s | Lucy | Act 1 / Wait 1 Arrives | Edgerunners2078_Sub_LucyArrive
+  Filter     : highpass=f=85
+  Spoken Line: I told you to wait, V. Call off Konpeki 2.0 right now.
+  TTS Input  : I told you to wait, Vee. Call off Konpeki two point oh right now.
+
+lucy_002.mp3 | target 5.0s | Lucy | Act 1 / Wait 1 Accept Call-Off | Edgerunners2078_Sub_LucyAccept
+  Filter     : highpass=f=85
+  Spoken Line: Smartest choice you've made all week. Stay out of Konpeki.
+  TTS Input  : Smartest choice you've made all week. Stay out of Konpeki.
+
+lucy_003.mp3 | target 3.0s | Lucy | Act 1 / Wait 1 Disagree System Collapse | Edgerunners2078_Sub_LucyDisagree
+  Filter     : highpass=f=85
+  Spoken Line: Then you leave me no choice. Sleep it off at Vik's.
+  TTS Input  : Then you leave me no choice. Sleep it off at Vik's.
+
+lucy_004.mp3 | target 5.0s | Lucy | Act 2 / Wait 2 Arrives Furious | Edgerunners2078_Sub_LucyWait2_Arrive
+  Filter     : highpass=f=85
+  Spoken Line: You actually came to Konpeki?! Are you trying to get everyone killed?! Call it off right now!
+  TTS Input  : You actually came to Konpeki?! Are you trying to get everyone killed?! Call it off right now!
+
+lucy_005.mp3 | target 5.0s | Lucy | Act 2 / Wait 2 Accept Call-Off | Edgerunners2078_Sub_LucyWait2_Accept
+  Filter     : highpass=f=85
+  Spoken Line: Good. Go home before Arasaka buries you.
+  TTS Input  : Good. Go home before Arasaka buries you.
+
+lucy_006.mp3 | target 3.0s | Lucy | Act 2 / Wait 2 Refuse System Collapse | Edgerunners2078_Sub_LucyWait2_Refuse
+  Filter     : highpass=f=85
+  Spoken Line: I warned you twice, V. Shutting you down.
+  TTS Input  : I warned you twice, Vee. Shutting you down.
+
+# --- KIWI (2 clips | Qwen3-TTS-12Hz-1.7B-VoiceDesign | reuse tts2076 locked Kiwi profile + mask EQ) ---
+kiwi_001.mp3 | target 5.5s | Kiwi | Act 4 / North Pier Final Verdict | Edgerunners2078_Sub_Kiwi_Verdict
+  Filter     : highpass=f=95,equalizer=f=1100:t=q:w=1.8:g=1.8,highshelf=f=3600:g=-5.5,lowpass=f=5500
+  Spoken Line: This message is from Lucy, though it goes for me as well. You are the most unprincipled, unrestrained merc I have ever met.
+  TTS Input  : This message is from Lucy, though it goes for me as well. You are the most unprincipled, unrestrained merc I have ever met.
+
+kiwi_002.mp3 | target 5.0s | Kiwi | Act 4 / North Pier Perk Revoked Insult | Edgerunners2078_Sub_Kiwi_Insult
+  Filter     : highpass=f=95,equalizer=f=1100:t=q:w=1.8:g=1.8,highshelf=f=3600:g=-5.5,lowpass=f=5500
+  Spoken Line: Mysterious Stranger is revoked. Don't ever cross our path again, you reckless gonk.
+  TTS Input  : Mysterious Stranger is revoked. Don't ever cross our path again, you reckless gonk.
+
+# --- WEAK KING (2 clips | Qwen3-TTS-12Hz-1.7B-VoiceDesign | new male edgerunner profile) ---
+king_001.mp3 | target 5.0s | King | Act 3 / Konpeki Branch 2 Flathead EMP'd | Edgerunners2078_Sub_Konpeki_FlatheadFried
+  Filter     : highpass=f=90
+  Spoken Line: Security EMP'd the Flathead! Alarm's live -- push for the penthouse lift!
+  TTS Input  : Security E-M-P'd the Flathead! Alarm's live -- push for the penthouse lift!
+
+king_002.mp3 | target 3.5s | King | Act 3 / Penthouse Safe Empty Hide | Edgerunners2078_Sub_Penthouse_Hide
+  Filter     : highpass=f=90
+  Spoken Line: Safe's completely empty! Shh -- someone's coming, behind the screen!
+  TTS Input  : Safe's completely empty! Shh -- someone's coming, behind the screen!
+
+# --- NETRUNNER (1 clip | Qwen3-TTS-12Hz-1.7B-VoiceDesign | holo radio bandpass EQ) ---
+netrunner_001.mp3 | target 5.0s | Netrunner | Act 3 / Penthouse Netrunner Bails | Edgerunners2078_Sub_Netrunner_Bailed
+  Filter     : highpass=f=320,equalizer=f=1800:t=q:w=1.2:g=3.5,lowpass=f=3400
+  Spoken Line: Code Red! Arasaka ICE is burning my deck -- I'm jacking out! You're on your own!
+  TTS Input  : Code Red! Arasaka ice is burning my deck -- I'm jacking out! You're on your own!
+
+# --- VIKTOR VEKTOR (1 clip | VoiceDesign or vanilla hybrid) ---
+viktor_001.mp3 | target 5.5s | Viktor | Act 1 / Vik's Clinic Wakeup | Edgerunners2078_Sub_VikWakeup
+  Filter     : highpass=f=80
+  Spoken Line: Easy there, V... Lucy had you dropped off with a fried neural port. Heist's off.
+  TTS Input  : Easy there, Vee... Lucy had you dropped off with a fried neural port. Heist's off.
+
+# --- ROYCE (1 clip | VoiceDesign or vanilla hybrid) ---
+royce_001.mp3 | target 5.0s | Royce | Act 2 / All Foods Confrontation | Edgerunners2078_Sub_AllFoods_Start
+  Filter     : highpass=f=95,equalizer=f=1400:t=q:w=1.4:g=2.0,lowpass=f=6000
+  Spoken Line: Another Flathead?! You've got balls walking back onto my turf, V!
+  TTS Input  : Another Flathead?! You've got balls walking back onto my turf, Vee!
+
+# --- MEREDITH STOUT (1 clip | VoiceDesign or vanilla hybrid) ---
+meredith_001.mp3 | target 4.5s | Meredith Stout | Act 2 / Optional Convoy Ambush | Edgerunners2078_Sub_Meredith_Ambush
+  Filter     : highpass=f=90
+  Spoken Line: Losing another convoy? Open fire -- waste this merc!
+  TTS Input  : Losing another convoy? Open fire -- waste this merc!
+
+# --- JUDY ALVAREZ (4 clips | VoiceDesign or vanilla hybrid) ---
+judy_001.mp3 | target 5.0s | Judy | Act 2 / Optional Apartment Warning | Edgerunners2078_Sub_Judy_Warn
+  Filter     : highpass=f=85
+  Spoken Line: Get out of my apartment, V. Now. I'm not helping you do Konpeki again.
+  TTS Input  : Get out of my apartment, Vee. Now. I'm not helping you do Konpeki again.
+
+judy_002.mp3 | target 4.0s | Judy | Act 2 / Optional Leave Peacefully | Edgerunners2078_Sub_Judy_Leave
+  Filter     : highpass=f=85
+  Spoken Line: Good. Stay out of trouble, V.
+  TTS Input  : Good. Stay out of trouble, Vee.
+
+judy_003.mp3 | target 4.5s | Judy | Act 2 / Optional Refuse to Leave | Edgerunners2078_Sub_Judy_Shoot
+  Filter     : highpass=f=85
+  Spoken Line: I told you to leave! Take the hint!
+  TTS Input  : I told you to leave! Take the hint!
+
+judy_004.mp3 | target 3.5s | Judy | Act 2 / Optional Player Retreats | Edgerunners2078_Sub_Judy_Retreat
+  Filter     : highpass=f=85
+  Spoken Line: And stay out!
+  TTS Input  : And stay out!
+
+# --- YORINOBU ARASAKA (1 clip | VoiceDesign or vanilla hybrid) ---
+yorinobu_001.mp3 | target 3.0s | Yorinobu | Act 3 / Penthouse Confronts Hanako | Edgerunners2078_Sub_Yorinobu_Confront
+  Filter     : highpass=f=85
+  Spoken Line: You clung to Father's ghosts too long, sister. Arasaka dies with you.
+  TTS Input  : You clung to Father's ghosts too long, sister. Arasaka dies with you.
+
+# --- HANAKO ARASAKA (1 clip | VoiceDesign or vanilla hybrid) ---
+hanako_001.mp3 | target 2.5s | Hanako | Act 3 / Penthouse Final Plea | Edgerunners2078_Sub_Hanako_Plea
+  Filter     : highpass=f=95
+  Spoken Line: Yorinobu -- stop! What have you done?!
+  TTS Input  : Yorinobu -- stop! What have you done?!
+
+# --- GORO TAKEMURA (2 clips | VoiceDesign or vanilla hybrid) ---
+takemura_001.mp3 | target 5.0s | Takemura | Act 4 / No-Tell Room 204 Knock (Behind Door) | Edgerunners2078_Sub_Motel_TakemuraKnock
+  Filter     : highpass=f=95,lowpass=f=2200
+  Spoken Line: V! Open this door immediately! Arasaka knows you were in that penthouse!
+  TTS Input  : Vee! Open this door immediately! Arasaka knows you were in that penthouse!
+
+takemura_002.mp3 | target 4.5s | Takemura | Act 4 / No-Tell Room 204 Boss Breach | Edgerunners2078_Sub_Motel_TakemuraBreach
+  Filter     : highpass=f=85
+  Spoken Line: Foolish merc. You should have stayed dead the first time.
+  TTS Input  : Foolish merc. You should have stayed dead the first time.
+
+# --- FEMALE V (3 clips | VoiceDesign or vanilla hybrid) ---
+v_f_001.mp3 | target 4.0s | Female V | Act 1 / SMS Reply Wait 1 | Edgerunners2078_Journal_Reply_LucyWait
+  Filter     : highpass=f=90
+  Spoken Line: Fine. I'll wait 30 minutes.
+  TTS Input  : Fine. I'll wait thirty minutes.
+
+v_f_002.mp3 | target 4.0s | Female V | Act 2 / SMS Reply Wait 2 | Edgerunners2078_Journal_Reply_LucyWait2_Wait
+  Filter     : highpass=f=90
+  Spoken Line: Fine. I'll wait here 30 minutes.
+  TTS Input  : Fine. I'll wait here thirty minutes.
+
+v_f_003.mp3 | target 5.0s | Female V | Act 4 / Post-Takemura Motel Wait | Edgerunners2078_Sub_Motel_WaitStart
+  Filter     : highpass=f=90
+  Spoken Line: Takemura's down. Lay low in Room 204 for 30 minutes -- Lucy's watching the corridor cameras.
+  TTS Input  : Takemura's down. Lay low in Room two-oh-four for thirty minutes -- Lucy's watching the corridor cameras.
+
+# --- MALE V (3 clips | VoiceDesign or vanilla hybrid) ---
+v_m_001.mp3 | target 4.0s | Male V | Act 1 / SMS Reply Wait 1 | Edgerunners2078_Journal_Reply_LucyWait
+  Filter     : highpass=f=85
+  Spoken Line: Fine. I'll wait 30 minutes.
+  TTS Input  : Fine. I'll wait thirty minutes.
+
+v_m_002.mp3 | target 4.0s | Male V | Act 2 / SMS Reply Wait 2 | Edgerunners2078_Journal_Reply_LucyWait2_Wait
+  Filter     : highpass=f=85
+  Spoken Line: Fine. I'll wait here 30 minutes.
+  TTS Input  : Fine. I'll wait here thirty minutes.
+
+v_m_003.mp3 | target 5.0s | Male V | Act 4 / Post-Takemura Motel Wait | Edgerunners2078_Sub_Motel_WaitStart
+  Filter     : highpass=f=85
+  Spoken Line: Takemura's down. Lay low in Room 204 for 30 minutes -- Lucy's watching the corridor cameras.
+  TTS Input  : Takemura's down. Lay low in Room two-oh-four for thirty minutes -- Lucy's watching the corridor cameras.

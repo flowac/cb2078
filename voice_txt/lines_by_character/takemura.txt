@@ -1,0 +1,18 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Goro Takemura
+# Priority Tier: 2 | Clips: 2 | Source: qwen3_voicedesign_or_vanilla_hybrid
+# Mastering Filter: highpass=f=85
+# Voice Profile   : Stoic, disciplined 50s Japanese-accented English male ex-bodyguard, deep stern commanding baritone.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[takemura_001] takemura_001.mp3 | target 5.0s | Act 4 / NoTellMotel (12) - Door Knock | behind_door
+  LocKey   : Edgerunners2078_Sub_Motel_TakemuraKnock
+  Subtitle : V! Open this door immediately! Arasaka knows you were in that penthouse!
+  TTS Input: Vee! Open this door immediately! Arasaka knows you were in that penthouse!
+  Direction: Booming, stern command shouted through the closed motel room door.
+
+[takemura_002] takemura_002.mp3 | target 4.5s | Act 4 / NoTellMotel (12) - Boss Breach | interior_room
+  LocKey   : Edgerunners2078_Sub_Motel_TakemuraBreach
+  Subtitle : Foolish merc. You should have stayed dead the first time.
+  TTS Input: Foolish merc. You should have stayed dead the first time.
+  Direction: Cold, lethal samurai contempt as he breaches Room 204.
+

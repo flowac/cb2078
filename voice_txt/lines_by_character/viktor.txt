@@ -1,0 +1,12 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Viktor Vektor
+# Priority Tier: 2 | Clips: 1 | Source: qwen3_voicedesign_or_vanilla_hybrid
+# Mastering Filter: highpass=f=80
+# Voice Profile   : Warm, gruff, fatherly mid-50s American man, deep weathered baritone, calm gravelly ripperdoc reassurance.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[viktor_001] viktor_001.mp3 | target 5.5s | Act 1 / HeistCalledOffEnd (10) | interior_room
+  LocKey   : Edgerunners2078_Sub_VikWakeup
+  Subtitle : Easy there, V... Lucy had you dropped off with a fried neural port. Heist's off.
+  TTS Input: Easy there, Vee... Lucy had you dropped off with a fried neural port. Heist's off.
+  Direction: Gentle, concerned, dryly shaking his head as V wakes up in the chair.
+

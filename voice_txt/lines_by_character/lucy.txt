@@ -1,0 +1,42 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Lucy
+# Priority Tier: 1 | Clips: 6 | Source: qwen3_voicedesign_reuse_tts2076
+# Mastering Filter: highpass=f=85
+# Voice Profile   : Early-20s American woman in a smooth deeper low alto-leaning register; cool, guarded, slightly husky close-mic breathiness with crisp s/t consonants. Prefix-anchor to tts2076 lucy_003 (seed 1522).
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[lucy_001] lucy_001.mp3 | target 5.0s | Act 1 / LucyWait1 (3) | in_world
+  LocKey   : Edgerunners2078_Sub_LucyArrive
+  Subtitle : I told you to wait, V. Call off Konpeki 2.0 right now.
+  TTS Input: I told you to wait, Vee. Call off Konpeki two point oh right now.
+  Direction: Cold, dead-serious confrontation, taut restrained anger.
+
+[lucy_002] lucy_002.mp3 | target 5.0s | Act 1 / LucyWait1 -> HeistCalledOffEnd (10) | in_world
+  LocKey   : Edgerunners2078_Sub_LucyAccept
+  Subtitle : Smartest choice you've made all week. Stay out of Konpeki.
+  TTS Input: Smartest choice you've made all week. Stay out of Konpeki.
+  Direction: Curt, cool relief with lingering warning.
+
+[lucy_003] lucy_003.mp3 | target 3.0s | Act 1 / LucyWait1 -> System Collapse | in_world
+  LocKey   : Edgerunners2078_Sub_LucyDisagree
+  Subtitle : Then you leave me no choice. Sleep it off at Vik's.
+  TTS Input: Then you leave me no choice. Sleep it off at Vik's.
+  Direction: Icy, decisive right as she triggers System Collapse quickhack.
+
+[lucy_004] lucy_004.mp3 | target 5.0s | Act 2 / LucyWait2 (5) | in_world
+  LocKey   : Edgerunners2078_Sub_LucyWait2_Arrive
+  Subtitle : You actually came to Konpeki?! Are you trying to get everyone killed?! Call it off right now!
+  TTS Input: You actually came to Konpeki?! Are you trying to get everyone killed?! Call it off right now!
+  Direction: Furious, raised voice breaking past her usual cool composure; genuine fear for the crew.
+
+[lucy_005] lucy_005.mp3 | target 5.0s | Act 2 / LucyWait2 -> HeistCalledOffEnd (10) | in_world
+  LocKey   : Edgerunners2078_Sub_LucyWait2_Accept
+  Subtitle : Good. Go home before Arasaka buries you.
+  TTS Input: Good. Go home before Arasaka buries you.
+  Direction: Cold, clipped dismissal, still furious.
+
+[lucy_006] lucy_006.mp3 | target 3.0s | Act 2 / LucyWait2 -> System Collapse | in_world
+  LocKey   : Edgerunners2078_Sub_LucyWait2_Refuse
+  Subtitle : I warned you twice, V. Shutting you down.
+  TTS Input: I warned you twice, Vee. Shutting you down.
+  Direction: Dead-cold final snap right as she drops V with System Collapse.
+

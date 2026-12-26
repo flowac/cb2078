@@ -1,0 +1,12 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Royce
+# Priority Tier: 3 | Clips: 1 | Source: qwen3_voicedesign_or_vanilla_hybrid
+# Mastering Filter: highpass=f=95,equalizer=f=1400:t=q:w=1.4:g=2.0,lowpass=f=6000
+# Voice Profile   : Unhinged, aggressive late-30s American male Maelstrom boss, raspy snarling mid-baritone with manic cocky venom.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[royce_001] royce_001.mp3 | target 5.0s | Act 2 / Step2PrepReady (4) - All Foods | in_world
+  LocKey   : Edgerunners2078_Sub_AllFoods_Start
+  Subtitle : Another Flathead?! You've got balls walking back onto my turf, V!
+  TTS Input: Another Flathead?! You've got balls walking back onto my turf, Vee!
+  Direction: Snarling, volatile Maelstrom rage mixed with manic disbelief.
+

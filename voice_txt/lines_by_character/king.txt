@@ -1,0 +1,18 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: King (WeakKing)
+# Priority Tier: 2 | Clips: 2 | Source: qwen3_voicedesign_new
+# Mastering Filter: highpass=f=90
+# Voice Profile   : Scrappy, tense mid-20s American male street merc, tenor-baritone, breathless under fire, hushed urgency when hiding.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[king_001] king_001.mp3 | target 5.0s | Act 3 / KonpekiLobby (7) - Branch 2 (Flathead EMP'd) | in_world_combat
+  LocKey   : Edgerunners2078_Sub_Konpeki_FlatheadFried
+  Subtitle : Security EMP'd the Flathead! Alarm's live -- push for the penthouse lift!
+  TTS Input: Security E-M-P'd the Flathead! Alarm's live -- push for the penthouse lift!
+  Direction: Panicked, urgent shout over lobby alarms and gunfire.
+
+[king_002] king_002.mp3 | target 3.5s | Act 3 / KonpekiPenthouse (8) - Branch 2 | interior_room
+  LocKey   : Edgerunners2078_Sub_Penthouse_Hide
+  Subtitle : Safe's completely empty! Shh -- someone's coming, behind the screen!
+  TTS Input: Safe's completely empty! Shh -- someone's coming, behind the screen!
+  Direction: Hushed, frantic stage-whisper as footsteps approach the penthouse.
+

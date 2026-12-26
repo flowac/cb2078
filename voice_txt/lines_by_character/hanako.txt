@@ -1,0 +1,12 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Hanako Arasaka
+# Priority Tier: 2 | Clips: 1 | Source: qwen3_voicedesign_or_vanilla_hybrid
+# Mastering Filter: highpass=f=95
+# Voice Profile   : Poised Japanese-accented English aristocratic woman breaking into sudden terrified disbelief.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[hanako_001] hanako_001.mp3 | target 2.5s | Act 3 / KonpekiPenthouse (8) - Murder Beat 2 | interior_room
+  LocKey   : Edgerunners2078_Sub_Hanako_Plea
+  Subtitle : Yorinobu -- stop! What have you done?!
+  TTS Input: Yorinobu -- stop! What have you done?!
+  Direction: Sudden shocked terror, breathless urgent plea cut short.
+

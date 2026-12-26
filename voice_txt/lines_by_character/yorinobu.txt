@@ -1,0 +1,12 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Yorinobu Arasaka
+# Priority Tier: 2 | Clips: 1 | Source: qwen3_voicedesign_or_vanilla_hybrid
+# Mastering Filter: highpass=f=85
+# Voice Profile   : Refined, bitter late-40s Japanese-accented English male aristocrat, controlled silky baritone dripping with quiet malice.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[yorinobu_001] yorinobu_001.mp3 | target 3.0s | Act 3 / KonpekiPenthouse (8) - Murder Beat 1 | interior_room
+  LocKey   : Edgerunners2078_Sub_Yorinobu_Confront
+  Subtitle : You clung to Father's ghosts too long, sister. Arasaka dies with you.
+  TTS Input: You clung to Father's ghosts too long, sister. Arasaka dies with you.
+  Direction: Quiet, venomous aristocratic menace; chillingly composed.
+

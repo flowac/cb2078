@@ -1,0 +1,96 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Rebecca
+# Priority Tier: 1 | Clips: 15 | Source: qwen3_voicedesign_reuse_tts2076
+# Mastering Filter: highpass=f=110,equalizer=f=300:t=q:w=1.1:g=-2.0,highshelf=f=3200:g=3.0
+# Voice Profile   : Vibrant, sharp, unmistakably feminine 26-year-old American woman adult mezzo-soprano; brash, fiery, fast streetwise articulation, zero male huskiness. Match tts2076 rebecca_001..003.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[rebecca_001] rebecca_001.mp3 | target 4.5s | Act 0 / Warmup1 (1) | in_world_combat
+  LocKey   : Edgerunners2078_Sub_Warmup1_Start
+  Subtitle : Alright V, King's got our flank -- let's clear these gonks fast!
+  TTS Input: Alright Vee, King's got our flank -- let's clear these gonks fast!
+  Direction: Pumped, energetic firefight kickoff, shouting over street gunshots.
+
+[rebecca_002] rebecca_002.mp3 | target 5.0s | Act 0 / Warmup1 -> Warmup2 (1->2) | in_world
+  LocKey   : Edgerunners2078_Sub_Warmup1_Clear
+  Subtitle : Clean sweep! Next warm-up is up at the Northside Crane Dockyard.
+  TTS Input: Clean sweep! Next warm-up is up at the Northside Crane Dockyard.
+  Direction: Upbeat, cocky post-firefight grin, brisk pacing.
+
+[rebecca_003] rebecca_003.mp3 | target 4.5s | Act 0 / Warmup2 (2) | in_world_combat
+  LocKey   : Edgerunners2078_Sub_Warmup2_Start
+  Subtitle : Dockyard's crawling with mercs. Stay sharp, King -- don't eat lead!
+  TTS Input: Dockyard's crawling with mercs. Stay sharp, King -- don't eat led!
+  Direction: Fierce, loud combat callout with half-teasing warning to King.
+
+[rebecca_004] rebecca_004.mp3 | target 5.0s | Act 0 / Warmup1/2 (King Death) | in_world_combat
+  LocKey   : Edgerunners2078_Sub_KingDown
+  Subtitle : Shit! King's flatlined! We're finishing this without him!
+  TTS Input: Shit! King's flatlined! We're finishing this without him!
+  Direction: Shocked anger mid-firefight, aggressive defiant pivot.
+
+[rebecca_005] rebecca_005.mp3 | target 5.0s | Act 0 / Warmup2 -> LucyWait1 (2->3) | in_world
+  LocKey   : Edgerunners2078_Sub_Warmup2_Clear
+  Subtitle : Two for two! Wait -- Lucy's blowing up your holo.
+  TTS Input: Two for two! Wait -- Lucy's blowing up your holo.
+  Direction: Triumphant cheer that cuts into amused suspicion when Lucy texts.
+
+[rebecca_006] rebecca_006.mp3 | target 5.0s | Act 1 / LucyWait1 -> Step2PrepReady (4) | in_world
+  LocKey   : Edgerunners2078_Sub_IgnoreWait
+  Subtitle : Screw waiting around -- let's roll on All Foods and prep Konpeki 2.0!
+  TTS Input: Screw waiting around -- let's roll on All Foods and prep Konpeki two point oh!
+  Direction: Reckless, hyped, grinning defiance of Lucy.
+
+[rebecca_007] rebecca_007.mp3 | target 4.5s | Act 2 / Step2PrepReady (4) - All Foods Cleared | in_world
+  LocKey   : Edgerunners2078_Sub_AllFoods_Grabbed
+  Subtitle : Got the Flathead! Let's move on Konpeki Plaza!
+  TTS Input: Got the Flathead! Let's move on Konpeki Plaza!
+  Direction: Pumped victory shout, ready for the big score.
+
+[rebecca_008] rebecca_008.mp3 | target 4.5s | Act 2 / Step2PrepReady (4) - All Foods Skipped | in_world
+  LocKey   : Edgerunners2078_Sub_AllFoods_Skipped
+  Subtitle : No Flathead? Fine, we shoot our way in!
+  TTS Input: No Flathead? Fine, we shoot our way in!
+  Direction: Shrugging, gleefully trigger-happy.
+
+[rebecca_009] rebecca_009.mp3 | target 5.0s | Act 2 / LucyWait2 -> KonpekiReady (6) | in_world
+  LocKey   : Edgerunners2078_Sub_LucyWait2_Ignored
+  Subtitle : Lucy can yell all she wants -- Konpeki 2.0 is a go!
+  TTS Input: Lucy can yell all she wants -- Konpeki two point oh is a go!
+  Direction: Wild, gleeful adrenaline right outside the Konpeki doors.
+
+[rebecca_010] rebecca_010.mp3 | target 5.0s | Act 3 / KonpekiLobby (7) - Branch 1 (King Dead) | in_world_combat
+  LocKey   : Edgerunners2078_Sub_Konpeki_MetalDetector
+  Subtitle : Whoops! Metal detector tripped -- guns hot, V!
+  TTS Input: Whoops! Metal detector tripped -- guns hot, Vee!
+  Direction: Cheeky mock-innocent 'whoops' exploding into chaotic firefight excitement.
+
+[rebecca_011] rebecca_011.mp3 | target 5.0s | Act 3 / KonpekiLobby (7) - Branch 3 (No Flathead) | in_world_combat
+  LocKey   : Edgerunners2078_Sub_Konpeki_LoudPush
+  Subtitle : No Flathead, no subtlety -- blast straight to the lift, V!
+  TTS Input: No Flathead, no subtlety -- blast straight to the lift, Vee!
+  Direction: Manic guns-blazing battle cry.
+
+[rebecca_012] rebecca_012.mp3 | target 4.5s | Act 3 / KonpekiPenthouse (8) - Branches 1 & 3 | interior_room
+  LocKey   : Edgerunners2078_Sub_Penthouse_AlreadyDead
+  Subtitle : Safe's bone dry and Hanako's already flatlined! Whole tower's locking down!
+  TTS Input: Safe's bone dry and Hanako's already flatlined! Whole tower's locking down!
+  Direction: Pissed, stunned urgency seeing Hanako's body and an empty safe.
+
+[rebecca_013] rebecca_013.mp3 | target 5.0s | Act 3 / KonpekiEscape -> NoTellReady (9->11) | in_world
+  LocKey   : Edgerunners2078_Sub_Konpeki_Escaped
+  Subtitle : Made it out! Zero eddies, zero loot -- regroup at the No-Tell Motel!
+  TTS Input: Made it out! Zero eddies, zero loot -- regroup at the No-Tell Motel!
+  Direction: Breathless, exasperated adrenaline escaping the courtyard.
+
+[rebecca_014] rebecca_014.mp3 | target 5.0s | Act 4 / NoTellMotel (12) - Room 204 | interior_room
+  LocKey   : Edgerunners2078_Sub_Motel_RebeccaFuming
+  Subtitle : Zero loot! Zero payout! We nearly got flatlined at Konpeki for NOTHING, V!
+  TTS Input: Zero loot! Zero payout! We nearly got flatlined at Konpeki for NOTHING, Vee!
+  Direction: Seething, pacing, fuming explosion of frustration inside the cramped motel room.
+
+[rebecca_015] rebecca_015.mp3 | target 5.0s | Act 4 / NoTellMotel (12) - Teased Boss Fight | interior_room
+  LocKey   : Edgerunners2078_Sub_Motel_RebeccaSnaps
+  Subtitle : Don't you EVER bring up David's last mission! I'm gonna paint Room 204 with you!
+  TTS Input: Don't you EVER bring up David's last mission! I'm gonna paint Room two-oh-four with you!
+  Direction: Raw, unhinged grief-fueled fury snapping completely into lethal violence.
+

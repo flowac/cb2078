@@ -1,0 +1,18 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Kiwi
+# Priority Tier: 1 | Clips: 2 | Source: qwen3_voicedesign_reuse_tts2076
+# Mastering Filter: highpass=f=95,equalizer=f=1100:t=q:w=1.8:g=1.8,highshelf=f=3600:g=-5.5,lowpass=f=5500
+# Voice Profile   : Jaded, cold-hearted 40-year-old American woman in a low, dry, gravelly-smooth contralto; chilly clinical detachment, zero warmth. Match tts2076 kiwi_001..002 with respirator mask EQ.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[kiwi_001] kiwi_001.mp3 | target 5.5s | Act 4 / FinalMeetKiwi (14) | respirator_mask
+  LocKey   : Edgerunners2078_Sub_Kiwi_Verdict
+  Subtitle : This message is from Lucy, though it goes for me as well. You are the most unprincipled, unrestrained merc I have ever met.
+  TTS Input: This message is from Lucy, though it goes for me as well. You are the most unprincipled, unrestrained merc I have ever met.
+  Direction: Ice-cold, clinical disgust delivered flatly through respirator mask; zero warmth.
+
+[kiwi_002] kiwi_002.mp3 | target 5.0s | Act 4 / FinalMeetKiwi -> QuestComplete (14->15) | respirator_mask
+  LocKey   : Edgerunners2078_Sub_Kiwi_Insult
+  Subtitle : Mysterious Stranger is revoked. Don't ever cross our path again, you reckless gonk.
+  TTS Input: Mysterious Stranger is revoked. Don't ever cross our path again, you reckless gonk.
+  Direction: Final cutting dismissal before turning her back and walking away.
+

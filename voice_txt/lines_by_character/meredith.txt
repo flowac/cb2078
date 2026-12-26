@@ -1,0 +1,12 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Meredith Stout
+# Priority Tier: 3 | Clips: 1 | Source: qwen3_voicedesign_or_vanilla_hybrid
+# Mastering Filter: highpass=f=90
+# Voice Profile   : Hard-edged, ice-cold late-30s American Militech exec woman, clipped authoritative alto, sharp contemptuous bark.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[meredith_001] meredith_001.mp3 | target 4.5s | Act 2 / Step2PrepReady (4) - Optional Meredith | in_world_combat
+  LocKey   : Edgerunners2078_Sub_Meredith_Ambush
+  Subtitle : Losing another convoy? Open fire -- waste this merc!
+  TTS Input: Losing another convoy? Open fire -- waste this merc!
+  Direction: Venomous corporate fury barking an immediate execution order.
+

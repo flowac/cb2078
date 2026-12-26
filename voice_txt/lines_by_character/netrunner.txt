@@ -1,0 +1,12 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Netrunner (Holo)
+# Priority Tier: 2 | Clips: 1 | Source: qwen3_voicedesign_new
+# Mastering Filter: highpass=f=320,equalizer=f=1800:t=q:w=1.2:g=3.5,lowpass=f=3400
+# Voice Profile   : Panicked late-20s American netrunner shouting over a strained holo link as ICE burns their deck.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[netrunner_001] netrunner_001.mp3 | target 5.0s | Act 3 / KonpekiPenthouse (8) - Murder Beat 3 | holo_radio
+  LocKey   : Edgerunners2078_Sub_Netrunner_Bailed
+  Subtitle : Code Red! Arasaka ICE is burning my deck -- I'm jacking out! You're on your own!
+  TTS Input: Code Red! Arasaka ice is burning my deck -- I'm jacking out! You're on your own!
+  Direction: Frantic, terrified shouting over a frying holo connection right before disconnect.
+

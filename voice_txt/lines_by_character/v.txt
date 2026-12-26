@@ -1,0 +1,46 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: V (Female V & Male V)
+# Clips: 6 (3 Female V + 3 Male V)
+# Female V Filter : highpass=f=90
+# Female V Profile: Gritty, dry late-20s American woman merc, husky confident mezzo-alto, deadpan weary delivery.
+# Male V Filter   : highpass=f=85
+# Male V Profile  : Gritty, dry late-20s American male merc, raspy grounded baritone, weary streetwise delivery.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[v_f_001] v_f_001.mp3 | target 4.0s | Act 1 / LucyWait1 (3) | player_internal
+  LocKey   : Edgerunners2078_Journal_Reply_LucyWait
+  Subtitle : Fine. I'll wait 30 minutes.
+  TTS Input: Fine. I'll wait thirty minutes.
+  Direction: Reluctant, dry mutter after replying to Lucy's text.
+
+[v_m_001] v_m_001.mp3 | target 4.0s | Act 1 / LucyWait1 (3) | player_internal
+  LocKey   : Edgerunners2078_Journal_Reply_LucyWait
+  Subtitle : Fine. I'll wait 30 minutes.
+  TTS Input: Fine. I'll wait thirty minutes.
+  Direction: Reluctant, dry mutter after replying to Lucy's text.
+
+[v_f_002] v_f_002.mp3 | target 4.0s | Act 2 / LucyWait2 (5) | player_internal
+  LocKey   : Edgerunners2078_Journal_Reply_LucyWait2_Wait
+  Subtitle : Fine. I'll wait here 30 minutes.
+  TTS Input: Fine. I'll wait here thirty minutes.
+  Direction: Resigned sigh outside Konpeki after replying to Lucy's angry text.
+  Note     : Uses authoritative onscreens.json text (line 342), not the REDscript fallback string.
+
+[v_m_002] v_m_002.mp3 | target 4.0s | Act 2 / LucyWait2 (5) | player_internal
+  LocKey   : Edgerunners2078_Journal_Reply_LucyWait2_Wait
+  Subtitle : Fine. I'll wait here 30 minutes.
+  TTS Input: Fine. I'll wait here thirty minutes.
+  Direction: Resigned sigh outside Konpeki after replying to Lucy's angry text.
+  Note     : Uses authoritative onscreens.json text (line 342), not the REDscript fallback string.
+
+[v_f_003] v_f_003.mp3 | target 5.0s | Act 4 / NoTellWait (13) | player_internal
+  LocKey   : Edgerunners2078_Sub_Motel_WaitStart
+  Subtitle : Takemura's down. Lay low in Room 204 for 30 minutes -- Lucy's watching the corridor cameras.
+  TTS Input: Takemura's down. Lay low in Room two-oh-four for thirty minutes -- Lucy's watching the corridor cameras.
+  Direction: Catching breath post-boss-fight, grim focus.
+
+[v_m_003] v_m_003.mp3 | target 5.0s | Act 4 / NoTellWait (13) | player_internal
+  LocKey   : Edgerunners2078_Sub_Motel_WaitStart
+  Subtitle : Takemura's down. Lay low in Room 204 for 30 minutes -- Lucy's watching the corridor cameras.
+  TTS Input: Takemura's down. Lay low in Room two-oh-four for thirty minutes -- Lucy's watching the corridor cameras.
+  Direction: Catching breath post-boss-fight, grim focus.
+

@@ -1,0 +1,30 @@
+# Edgerunners 2078 (cb2078) - Character Cue Sheet: Judy Alvarez
+# Priority Tier: 3 | Clips: 4 | Source: qwen3_voicedesign_or_vanilla_hybrid
+# Mastering Filter: highpass=f=85
+# Voice Profile   : Guarded, fed-up mid-20s American woman, warm-textured mezzo-alto turned tense and defensive.
+# Format: 48,000 Hz, Mono, 320 kbps CBR MP3, two-pass linear loudnorm (-17 LUFS / <= -1.0 dBTP)
+
+[judy_001] judy_001.mp3 | target 5.0s | Act 2 / Step2PrepReady (4) - Optional Judy | interior_room
+  LocKey   : Edgerunners2078_Sub_Judy_Warn
+  Subtitle : Get out of my apartment, V. Now. I'm not helping you do Konpeki again.
+  TTS Input: Get out of my apartment, Vee. Now. I'm not helping you do Konpeki again.
+  Direction: Tense, hurt, firm boundary-setting; zero patience for another Konpeki disaster.
+
+[judy_002] judy_002.mp3 | target 4.0s | Act 2 / Step2PrepReady (4) - Judy Leave | interior_room
+  LocKey   : Edgerunners2078_Sub_Judy_Leave
+  Subtitle : Good. Stay out of trouble, V.
+  TTS Input: Good. Stay out of trouble, Vee.
+  Direction: Weary exhale, quiet lingering care underneath the exhaustion.
+
+[judy_003] judy_003.mp3 | target 4.5s | Act 2 / Step2PrepReady (4) - Judy Refuse | interior_room
+  LocKey   : Edgerunners2078_Sub_Judy_Shoot
+  Subtitle : I told you to leave! Take the hint!
+  TTS Input: I told you to leave! Take the hint!
+  Direction: Sharp panicked anger firing warning shots to drive V out.
+
+[judy_004] judy_004.mp3 | target 3.5s | Act 2 / Step2PrepReady (4) - Judy Retreat | interior_room
+  LocKey   : Edgerunners2078_Sub_Judy_Retreat
+  Subtitle : And stay out!
+  TTS Input: And stay out!
+  Direction: Angry parting shout as V leaves the doorway.
+
