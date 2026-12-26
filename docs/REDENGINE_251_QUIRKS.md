@@ -130,9 +130,19 @@ Reusable Cyberpunk 2077 Patch 2.51 engineering reference covering REDscript 1.0.
 5. **Hair & Recoloring**:
    - Never drop `hair_dangle` on `dyng_*`-skinned hairs (causes hair to vanish at `< 3m`).
    - Solid pastel `.mlsetup`: Layer 0 cotton template with Layers `1..N` `opacity = 0`.
-6. **RED4 `.archive` Priority & Wwise Buses**:
-   - ASCII-earlier `.archive` filenames win overrides; separate localization/voice overrides intentionally.
-   - Playing `.bk2` video sets `ST_Bink` (`-204 dB` mute on `SFX_SP`/`Ambiences_SP`), while `BUS_Music_FinalBoards (0x2B4B8920)` is immune to `ST_Bink`, `ST_Loading_Screen`, `Dead_Yes`, `st_menu`, and `st_pause`. Root `vo` bus is `0x5B770C24`. Avoid `mus_e3_amb_music_play` and `SND 893033778` (live in PL `q306`).
+6. **RED4 `.archive` Priority, Wwise Buses & Zero-Dependency Custom Voice Architecture (Zero Audioware / Zero Codeware)**:
+   - **Archive Override Priority:** ASCII-earlier `.archive` filenames win overrides; separate localization and voice overrides intentionally. Never put `*_VO_*` LocKeys inside a `*_Loc.archive` when shipping drop-in `*_Voices_<Pack>.archive` bundles because `'L' < 'V'` causes `*_Loc.archive` to shadow voice pack subtitles.
+   - **Wwise Buses & `ST_Bink` Mute:** Playing any `.bk2` video sets `ST_Bink = ST_Bink_Playing` (`-204 dB` mute on `SFX_SP`/`Ambiences_SP`), while `BUS_Music_FinalBoards (0x2B4B8920)` is immune to `ST_Bink`, `ST_Loading_Screen`, `Dead_Yes`, `st_menu`, and `st_pause`. Root `vo` bus is `0x5B770C24`. Avoid `mus_e3_amb_music_play` (fired by `scn_q001_megabuilding_ambient` during loading screens) and `SND 893033778` (live in PL `q306`).
+   - **Pure-Wwise HIRC Tail-Append Voice Architecture:**
+     - Append 54-byte pure-2D `AkPCM` `CAkSound` objects (cloned from a verified pure-2D template, `sourceType = 2` streaming external `.wem`, `overrideBusId = 0x5B770C24` root `vo` bus, `directParentId = 0`) to a loaded Wwise `.bnk`'s `HIRC` chunk, and re-target verified dead vanilla Play actions.
+     - Pair with `0x60`-aligned RIFF/WAVE `AkPCM` `.wem` files + `onscreens_voice.json` in separate drop-in `*_Voices_<Pack>.archive` bundles (zero Audioware, zero Codeware). `wwtools.dll` exports `get_wem_to_ogg_size` and `wem_to_ogg` (`1` on success, `0` on failure).
+     - All character dialogue MUST route through bottom-center `ShowSubtitle(...)` mounted on the full-screen HUD layer root captured via `BaseSubtitlesGameController.OnPlayerAttach(playerPuppet)` — never toasts/banners.
+   - **Scaling Beyond 24 Voice Slots Without Audioware or `eventsmetadata.json` Edits:** There is no 24-slot engine ceiling:
+     - **Option A — Single-Event `CAkSwitchCntr` / RTPC Multiplexer (Unlimited Slots):** Repoint 1 verified dead vanilla `CAkEvent` to a tail-appended `CAkSwitchCntr` (HIRC type `6`) switched via a vanilla `GameParameter` (RTPC) or `SwitchGroup` (`AudioSystem.Parameter(...)` / `AudioSystem.Switch(...)`) right before firing — scales to hundreds/thousands of `.wem` IDs at `+54 B` per `CAkSound` (validate with a 2-slot GITL probe first on Patch 2.51 Wwise v150).
+     - **Option B — Dead Vanilla `CAkEvent` Pool Expansion (Zero-Risk Fallback):** Harvest additional verified dead E3/temp/dev/cut `CAkEvent`s in the target bank, neutering all unshared extra actions on multi-action events to an unused sentinel ID (`+54 B` per `CAkSound`).
+   - **CRITICAL Co-Installation Rule (`cb2076` + `cb2078` Installed Simultaneously):**
+     - `cb2076` already overrides `cp_music.bnk` (`Edgerunners2076_Audio.archive`) and owns `CAkSound`/`.wem` IDs `207600001..207600061` plus neuter sentinel `207699999u`.
+     - **NEVER override `cp_music.bnk` in `cb2078`** (it would clobber `cb2076`'s Mikoshi/N54/voice patches!). Instead, patch a **different always-loaded vanilla `.bnk`** (e.g., `sfx_01.bnk` or another verified non-colliding bank), reserve a **disjoint `.wem`/`CAkSound` ID range** (`207800001..` + sentinel `207899999u`), and pick **disjoint dead vanilla `CAkEvent` names**.
 7. **WolvenKit.CLI Best Practices**:
    - Set `DOTNET_ROOT=%LOCALAPPDATA%\Microsoft\dotnet`.
    - Always unbundle to `$env:TEMP` (read-only against `<GameDir>`).

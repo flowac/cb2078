@@ -96,7 +96,7 @@ Because `cb2078` has custom story-specific dialogue (e.g. Konpeki 2.0, Lucy drop
 
 ---
 
-## 6. Delivery & Integration Contract Back to `cb2078`
+## 6. Delivery, Zero-Dependency Pure-Wwise Packing & `cb2076` Co-Installation Contract
 
 When the voice agent finishes generating and ear-checking clips:
 
@@ -104,4 +104,21 @@ When the voice agent finishes generating and ear-checking clips:
 2. Update `voice_txt/manifest.json` (fill in `actualDurationSec`, `seed`, `instruct`, `filter`, `trim`, `status: "locked"`) and `voice_txt/manifest.txt` with measured durations and final recipes.
 3. Delete any temporary `scratch/` auditions before handoff.
 4. Keep all committed manifests and docs free of local usernames, absolute local user-home paths (use `<Worktree>` / `<GameDir>` placeholders), or personal emails.
-5. **Wwise / REDscript Integration Note:** `cb2078` will pack the delivered MP3s into an ArchiveXL/Wwise soundbank archive targeting the root `vo` bus (`0x5B770C24`) and wire each `locKey` in `Edgerunners2078FeedbackSystem.ShowSubtitle` to play the matching sound event (using `actualDurationSec + 0.4s` for subtitle display timing, and routing `v_f_*` vs `v_m_*` via `PlayerPuppet.GetResolvedGenderName()`).
+
+### Pure-Wwise HIRC Tail-Append Architecture (Zero Audioware / Zero Codeware)
+- **Zero extra runtime deps:** `cb2078` does **not** require Audioware or Codeware and does **not** edit `eventsmetadata.json`.
+- **Bank patching:** Tail-append `54`-byte pure-2D `AkPCM` `CAkSound` objects (cloned from a verified pure-2D template, `sourceType = 2` streaming external `.wem`, `overrideBusId = 0x5B770C24` root `vo` bus, `directParentId = 0`) to a loaded Wwise `.bnk`'s `HIRC` chunk.
+- **Drop-in voice pack archive:** Pair `0x60`-aligned RIFF/WAVE `AkPCM` `.wem` files with `onscreens_voice.json` in separate drop-in `Edgerunners2078_Voices_<Pack>.archive` bundles. Because RED4 archive priority gives the win to ASCII-earlier filenames, **never** put `Edgerunners2078_VO_*` LocKeys inside `Edgerunners2078_Loc.archive` (`'L' < 'V'` would shadow voice packs).
+- **Subtitle discipline:** All character dialogue routes through bottom-center `Edgerunners2078FeedbackSystem.ShowSubtitle(...)` (mounted on the full-screen HUD layer root captured via `BaseSubtitlesGameController.OnPlayerAttach(playerPuppet)`), never toasts/banners — using `actualDurationSec + 0.4s` display timing and routing `v_f_*` vs `v_m_*` via `PlayerPuppet.GetResolvedGenderName()`.
+
+### Scaling All 43 Clips Without Audioware
+- **Option A — Single-Event `CAkSwitchCntr` / RTPC Multiplexer (Unlimited Slots, Recommended):** Repoint **1** verified dead vanilla `CAkEvent` to a tail-appended `CAkSwitchCntr` (HIRC type `6`) switched via a vanilla `GameParameter` (RTPC) or `SwitchGroup` (`AudioSystem.Parameter(...)` / `AudioSystem.Switch(...)`) right before firing — scales to hundreds/thousands of `.wem` IDs at `+54 B` per `CAkSound` (validate with a 2-slot live GITL probe first).
+- **Option B — Dead Vanilla `CAkEvent` Pool Expansion (Zero-Risk Proven Fallback):** Harvest 43 verified dead E3/temp/dev/cut `CAkEvent`s in the target bank, neutering any unshared extra actions on multi-action events to sentinel `207899999u` (`+54 B` per `CAkSound` slot).
+
+### CRITICAL Co-Installation Rule (`cb2076` + `cb2078` Installed Together)
+- `cb2076` (`Edgerunners2076_Audio.archive`) already overrides **`cp_music.bnk`** and owns `CAkSound`/`.wem` IDs **`207600001..207600061`** plus sentinel **`207699999u`**.
+- **NEVER override `cp_music.bnk` in `cb2078`** (it would clobber `cb2076`'s Mikoshi/N54/voice bank patches!).
+- `cb2078` MUST:
+  1. Patch a **different always-loaded vanilla `.bnk`** (e.g., `sfx_01.bnk` or another verified non-colliding bank).
+  2. Reserve a **disjoint `.wem`/`CAkSound` ID range**: **`207800001..207800043`** (expandable through `207899998`, with neuter sentinel **`207899999u`**).
+  3. Target **disjoint dead vanilla `CAkEvent` names** not used by `cb2076`.
