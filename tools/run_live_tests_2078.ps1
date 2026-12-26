@@ -94,6 +94,9 @@ public static class Cb2078GitlNative {
             SetForegroundWindow(hWnd);
             System.Threading.Thread.Sleep(50);
         }
+        if (GetForegroundWindow() != hWnd) {
+            return false;
+        }
         const uint INPUT_KEYBOARD = 1;
         const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
         const uint KEYEVENTF_KEYUP = 0x0002;
@@ -1002,7 +1005,7 @@ try {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $GameExe
         $psi.WorkingDirectory = Split-Path -Path $GameExe -Parent
-        $psi.Arguments = '-skipStartScreen'
+        $psi.Arguments = '-skipStartScreen --launcher-skip'
         $psi.UseShellExecute = $false
         $managedProc = [System.Diagnostics.Process]::Start($psi)
         $managedTicks = Get-ProcessFileTimeTicks -Process $managedProc
