@@ -14,8 +14,8 @@ Sequel mod repository and multi-agent Windows timeshare tooling for **Cyberpunk 
 | --- | --- |
 | `AGENTS.md` | Agent playbook, Patch 2.51 guardrails, multi-agent timeshare workflow, and commit hygiene rules. |
 | `docs/ARCHITECTURE.md` | Authoritative `edgerunners2078_*` fact registry, module dependency graph, dialog hub IDs, and `q204_reborn` compatibility contract. |
-| `docs/REDENGINE_251_QUIRKS.md` | Reusable Cyberpunk 2077 Patch 2.51 REDscript, ArchiveXL, WolvenKit, rigging, audio, and CET engineering reference. |
-| `docs/TIMESHARE_ARCHITECTURE.md` | OS-kernel multi-agent timeshare & resource-broker architecture (`%LOCALAPPDATA%\cp_broker`). |
+| `../cp-devkit/docs/REDENGINE_251_QUIRKS.md` | Reusable Cyberpunk 2077 Patch 2.51 REDscript, ArchiveXL, WolvenKit, rigging, audio, and CET engineering reference (canonical in `../cp-devkit`). |
+| `../cp-devkit/docs/TIMESHARE_ARCHITECTURE.md` | OS-kernel multi-agent timeshare & resource-broker architecture (`%LOCALAPPDATA%\cp_broker`, canonical in `../cp-devkit`). |
 | `r6/scripts/Edgerunners2078/` | Six Patch 2.51 REDscript 1.0.5 modules (`Config`, global-namespace `Requests`, `StateSystem`, `CastSystem`, `FeedbackSystem`, `EncounterSystem`). |
 | `r6/tweaks/Edgerunners2078/` | Standalone TweakXL NPC records (`edgerunners2078_npcs.yaml`). |
 | `source/archive/edgerunners2078/` | CR2W 0.0.9 localization (`onscreens.json`) and journal (`edgerunners2078.journal.json`) sources. |
@@ -26,10 +26,10 @@ Sequel mod repository and multi-agent Windows timeshare tooling for **Cyberpunk 
 | `tools/verify_2078.ps1` | Offline 4-gate verifier (Check 0 static/PS5.1/privacy, Check 1 vanilla-cache `scc_lib.dll` compile + negative test, Check 2 parity + VO leak guard + CET check, Check 3 WolvenKit round-trip including Check 3C audio/voice archives). |
 | `tools/cet_dev_harness/` | Dev-only CET 1.39 File-RPC v2 harness (`init.lua`, `scenarios.lua`) for automated GITL smoke testing. |
 | `tools/run_live_tests_2078.ps1` | `cp_lock.ps1`-integrated live GITL runner (`active_save_journal.json`, `managed_game.json`, log/crash diff, screenshots, offline `-SelfTest`). |
-| `tools/cp_lock.ps1` | OS-kernel (`FileShare.None` + Win32 Job Object) FIFO resource lock broker, pre-acquire reconciler, and lease runner. |
-| `tools/deploy_to_gamedir.ps1` | Guarded, content-hashed mod deployment helper for `<GameDir>` with stale-archive cleanup and CET state preservation. |
-| `tools/init_vanilla_cache.ps1` | Populates and verifies the immutable `%LOCALAPPDATA%\cp_broker\vanilla_251_cache` for offline REDscript compilation. |
-| `tools/test_cp_lock.ps1` | Self-contained, sandboxed offline test suite for `cp_lock.ps1`, `deploy_to_gamedir.ps1`, and `init_vanilla_cache.ps1`. |
+| `tools/cp_lock.ps1` | Thin typed forwarding shim -> `../cp-devkit/tools/cp_lock.ps1` (OS-kernel FIFO lock broker, pre-acquire reconciler, and lease runner). |
+| `tools/deploy_to_gamedir.ps1` | Thin typed forwarding shim -> `../cp-devkit/tools/deploy_to_gamedir.ps1` (`Edgerunners2078` defaults + `Edgerunners2079` incompatibility guard). |
+| `tools/init_vanilla_cache.ps1` | Thin typed forwarding shim -> `../cp-devkit/tools/init_vanilla_cache.ps1` (immutable `%LOCALAPPDATA%\cp_broker\vanilla_251_cache`). |
+| `../cp-devkit/tools/test_cp_lock.ps1` | Self-contained, sandboxed offline test suite for `cp_lock.ps1`, `deploy_to_gamedir.ps1`, `init_vanilla_cache.ps1`, and repo shims. |
 
 ## Quick Start: `tools/cp_lock.ps1`
 
@@ -100,7 +100,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run 
 
 # 5. Run the offline GITL runner self-test and timeshare broker self-test (zero GameDir/SavedGames touch)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\run_live_tests_2078.ps1 -SelfTest
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test_cp_lock.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ..\cp-devkit\tools\test_cp_lock.ps1
 
 # 6. Run live GITL suites strictly under cp_lock.ps1 gitl_live_test (-Suite smoke | step3 | step4 | voice | all | gameplay | full)
 #    -Suite voice executes voice_pack_parity (FrenchVanilla pack ID, subtitle parity, gender-routed V, co-install with cb2076)
@@ -115,5 +115,5 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run 
 ## Documentation
 
 - [AGENTS.md](AGENTS.md) - Agent workflow rules, guardrails, and producer contracts.
-- [docs/REDENGINE_251_QUIRKS.md](docs/REDENGINE_251_QUIRKS.md) - Reusable Patch 2.51 engine & modding reference.
-- [docs/TIMESHARE_ARCHITECTURE.md](docs/TIMESHARE_ARCHITECTURE.md) - Multi-agent timeshare & resource-broker specification.
+- [../cp-devkit/docs/REDENGINE_251_QUIRKS.md](../cp-devkit/docs/REDENGINE_251_QUIRKS.md) - Reusable Patch 2.51 engine & modding reference.
+- [../cp-devkit/docs/TIMESHARE_ARCHITECTURE.md](../cp-devkit/docs/TIMESHARE_ARCHITECTURE.md) - Multi-agent timeshare & resource-broker specification.

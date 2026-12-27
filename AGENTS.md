@@ -1,8 +1,8 @@
 # cb2078 - Cyberpunk 2077 (Patch 2.51) Agent Playbook
 
 Read only the doc(s) relevant to your task before planning, auditing, or editing:
-- `docs/REDENGINE_251_QUIRKS.md` - Reusable Patch 2.51 REDscript, UI, thread-safety, ArchiveXL, WolvenKit, rigging, audio, and CET guardrails.
-- `docs/TIMESHARE_ARCHITECTURE.md` - Multi-agent host timeshare architecture (`%LOCALAPPDATA%\cp_broker`), global lock order, and pre-acquire reconciler contract.
+- `../cp-devkit/docs/REDENGINE_251_QUIRKS.md` - Reusable Patch 2.51 REDscript, UI, thread-safety, ArchiveXL, WolvenKit, rigging, audio, and CET guardrails.
+- `../cp-devkit/docs/TIMESHARE_ARCHITECTURE.md` - Multi-agent host timeshare architecture (`%LOCALAPPDATA%\cp_broker`), global lock order, and pre-acquire reconciler contract.
 
 ## 1. Non-Negotiable Patch 2.51 Guardrails
 
@@ -19,10 +19,10 @@ Read only the doc(s) relevant to your task before planning, auditing, or editing
 - **Archives, Audio & Tooling**:
   - Non-variant ArchiveXL `worldStreamingSector`s MUST use `variantIndices = @(0)` (never `@(0, 0)`) and assert `persistentNodes.Count == N && variantNodes.Count == 0`.
   - Author ArchiveXL 1.29.0 quest pins as `gameJournalQuestMultiMapPin` with a registered `GlobalNodeIDPathRegistry` reference and direct world coordinates in `offset` (working around `Extension.cpp:247`).
-  - **Zero-Dependency Custom Voices & Multi-Mod Co-Install Allocation**: Use pure-Wwise HIRC tail-append (`54 B` pure-2D `AkPCM` `CAkSound` on root `vo` bus `0x5B770C24`, separate `Edgerunners2078_Voices_<Pack>.archive` with zero `*_VO_*` keys in `*_Loc.archive`, bottom-center `ShowSubtitle(...)` only, zero Audioware/Codeware). **Strict bank/ID ownership:** `cb2078` owns **`sfx_container.bnk`**, `CAkSound`/`.wem` IDs **`207800001u..207899998u`**, and neuter sentinel **`207899999u`** — NEVER touch `cp_music.bnk` / `2076*` (`cb2076`) or `radio.bnk` / `2079*` (`cb2079`) (see `docs/REDENGINE_251_QUIRKS.md` §7.6).
+  - **Zero-Dependency Custom Voices & Multi-Mod Co-Install Allocation**: Use pure-Wwise HIRC tail-append (`54 B` pure-2D `AkPCM` `CAkSound` on root `vo` bus `0x5B770C24`, separate `Edgerunners2078_Voices_<Pack>.archive` with zero `*_VO_*` keys in `*_Loc.archive`, bottom-center `ShowSubtitle(...)` only, zero Audioware/Codeware). **Strict bank/ID ownership:** `cb2078` owns **`sfx_container.bnk`**, `CAkSound`/`.wem` IDs **`207800001u..207899998u`**, and neuter sentinel **`207899999u`** — NEVER touch `cp_music.bnk` / `2076*` (`cb2076`) or `radio.bnk` / `2079*` (`cb2079`) (see `../cp-devkit/docs/REDENGINE_251_QUIRKS.md` §7.6).
   - All `tools/*.ps1` scripts MUST be strictly 7-bit ASCII (zero bytes `> 0x7F`) and Windows PowerShell 5.1-compatible (`Set-StrictMode -Version Latest`, no PS 7+ syntax).
 
-## 2. Multi-Agent Timeshare Rules (`tools/cp_lock.ps1`)
+## 2. Multi-Agent Timeshare Rules (`tools/cp_lock.ps1` -> `../cp-devkit/tools/cp_lock.ps1`)
 
 - **Isolated Worktrees**: Parallel agents working on the same repo MUST use separate `git worktree add` directories so per-worktree lock `workspace:<hash>` does not serialize independent edits.
 - **Always Use `cp_lock.ps1` with Finite Timeouts**: Every agent invocation of `cp_lock.ps1 run` or `cp_lock.ps1 hold` MUST pass a finite `-AcquireTimeoutSeconds` (e.g. `120`–`600`) and `-MaxRunSeconds` for `run` jobs.
