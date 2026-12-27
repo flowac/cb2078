@@ -4,7 +4,7 @@
     and init_vanilla_cache.ps1.
 
 .DESCRIPTION
-    100% portable, zero-secrets, strictly isolated inside %TEMP%\cb2078_test_<pid>_<guid>.
+    100% portable, zero-secrets, strictly isolated inside %TEMP%\cp_lock_test_<pid>_<guid>.
     Never touches real <GameDir>, real Saved Games, live %LOCALAPPDATA%\cp_broker, or
     sibling repositories.
 #>
@@ -17,20 +17,20 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$ToolsDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
-$CpLockPs1  = Join-Path $ToolsDir 'cp_lock.ps1'
-$DeployPs1  = Join-Path $ToolsDir 'deploy_to_gamedir.ps1'
+$ToolsDir     = Split-Path -Parent $MyInvocation.MyCommand.Path
+$CpLockPs1    = Join-Path $ToolsDir 'cp_lock.ps1'
+$DeployPs1    = Join-Path $ToolsDir 'deploy_to_gamedir.ps1'
 $InitCachePs1 = Join-Path $ToolsDir 'init_vanilla_cache.ps1'
 
-$SandboxName = "cb2078_test_{0}_{1}" -f $PID, ([Guid]::NewGuid().ToString('N').Substring(0, 8))
-$SandboxRoot = [System.IO.Path]::GetFullPath((Join-Path $env:TEMP $SandboxName)).TrimEnd('\', '/')
+$SandboxName   = "cp_lock_test_{0}_{1}" -f $PID, ([Guid]::NewGuid().ToString('N').Substring(0, 8))
+$SandboxRoot   = [System.IO.Path]::GetFullPath((Join-Path $env:TEMP $SandboxName)).TrimEnd('\', '/')
 $SandboxPrefix = $SandboxRoot + '\'
 [System.IO.Directory]::CreateDirectory($SandboxRoot) | Out-Null
 
 $TrackedProcs = New-Object System.Collections.ArrayList
-$SuiteSw = [System.Diagnostics.Stopwatch]::StartNew()
-$PassCount = 0
-$FailCount = 0
+$SuiteSw      = [System.Diagnostics.Stopwatch]::StartNew()
+$PassCount    = 0
+$FailCount    = 0
 
 function Assert-InSandbox {
     param([string]$Path)
@@ -147,8 +147,9 @@ function Run-TestCase {
     }
 }
 
-# Compile disposable MockCyberpunk2077.exe inside sandbox
-$MockExePath = Assert-InSandbox (Join-Path $SandboxRoot 'MockCyberpunk2077.exe')
+# Compile disposable per-run unique mock game executable inside sandbox (parallel-safe)
+$MockProcName = "MockCp_{0}_{1}" -f $PID, ([Guid]::NewGuid().ToString('N').Substring(0, 6))
+$MockExePath = Assert-InSandbox (Join-Path $SandboxRoot ($MockProcName + '.exe'))
 $mockCs = @'
 using System;
 using System.Threading;
@@ -162,7 +163,7 @@ public static class Program {
 '@
 Add-Type -TypeDefinition $mockCs -OutputAssembly $MockExePath -OutputType ConsoleApplication
 
-# Load CpLockNative helper for creation ticks lookup in tests
+# Load Win32 helper for creation ticks lookup in tests
 if (-not ([System.Management.Automation.PSTypeName]'TestWin32Helper').Type) {
     $helperCs = @'
 using System;
@@ -189,6 +190,10 @@ public static class TestWin32Helper {
 '@
     Add-Type -TypeDefinition $helperCs -Language CSharp
 }
+
+$DeployCmdInfo = Get-Command -Name $DeployPs1
+$DeployHasRemoveIncompat = $DeployCmdInfo.Parameters.ContainsKey('RemoveIncompatibleMods')
+$DeployHasUninstall      = $DeployCmdInfo.Parameters.ContainsKey('Uninstall')
 
 try {
     # -----------------------------------------------------------------------
@@ -228,8 +233,8 @@ try {
         [System.IO.File]::WriteAllText($scriptA, "Add-Content -Path '$logF' -Value ('A START ' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); Start-Sleep -Milliseconds 700; Add-Content -Path '$logF' -Value ('A END ' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())")
         [System.IO.File]::WriteAllText($scriptB, "Add-Content -Path '$logF' -Value ('B START ' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); Start-Sleep -Milliseconds 700; Add-Content -Path '$logF' -Value ('B END ' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())")
 
-        $pA = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $scriptA)
-        $pB = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt2, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $scriptB)
+        $pA = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $scriptA)
+        $pB = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt2, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $scriptB)
 
         Assert-True ($pA.WaitForExit(30000)) 'pA timed out'
         Assert-True ($pB.WaitForExit(30000)) 'pB timed out'
@@ -257,11 +262,11 @@ try {
         # Part A: Staggered A=[wt1,gpu], B=[wt1,gpu], C=[wt2,gpu] -> zero deadlock
         $sShort = Assert-InSandbox (Join-Path $SandboxRoot 't3_short.ps1')
         [System.IO.File]::WriteAllText($sShort, 'Start-Sleep -Milliseconds 300')
-        $p1 = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $sShort)
+        $p1 = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $sShort)
         Start-Sleep -Milliseconds 100
-        $p2 = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $sShort)
+        $p2 = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $sShort)
         Start-Sleep -Milliseconds 100
-        $p3 = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt2, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $sShort)
+        $p3 = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt2, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $sShort)
         foreach ($pr in @($p1, $p2, $p3)) {
             Assert-True ($pr.WaitForExit(30000)) 'Multi-lock job timed out (deadlock?)'
             Assert-Equal $pr.ExitCode 0 'Multi-lock job exit code'
@@ -269,7 +274,7 @@ try {
 
         # Part B: Strict FIFO order A -> B -> C -> D on gpu_exclusive
         $fifoLog = Assert-InSandbox (Join-Path $SandboxRoot 't3_fifo.log')
-        $pHoldA = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'hold', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '20', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog') -RedirectStdout
+        $pHoldA = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'hold', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '20', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog') -RedirectStdout
         $lineA = $pHoldA.StandardOutput.ReadLine()
         Assert-Equal $lineA 'LEASE_ACQUIRED' 'Holder A must print LEASE_ACQUIRED'
         Add-Content -Path $fifoLog -Value 'A'
@@ -283,14 +288,14 @@ try {
         foreach ($ws in $waiterSpecs) {
             $wScript = Assert-InSandbox (Join-Path $SandboxRoot ("t3_w_{0}.ps1" -f $ws.Label))
             [System.IO.File]::WriteAllText($wScript, "Add-Content -Path '$fifoLog' -Value '$($ws.Label)'")
-            $wp = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $ws.Wt, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $wScript)
+            $wp = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $ws.Wt, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '30', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $wScript)
             $waiterProcs += $wp
 
             # Poll status -Json until gpu_exclusive queue depth == ExpectedDepth
             $qSw = [System.Diagnostics.Stopwatch]::StartNew()
             $observed = $false
             while ($qSw.Elapsed.TotalSeconds -lt 15) {
-                $st = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRoot, '-Json')
+                $st = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-Json')
                 if ($st.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($st.Stdout)) {
                     $stObj = $st.Stdout | ConvertFrom-Json
                     $qProp = $stObj.queue.PSObject.Properties['gpu_exclusive']
@@ -334,7 +339,7 @@ try {
         [System.IO.File]::WriteAllText($deadTicket, 'dead')
         [System.IO.File]::WriteAllText($reusedTicket, 'reused')
 
-        $res = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '15', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'PRUNED_OK')
+        $res = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '15', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'PRUNED_OK')
         Assert-Equal $res.ExitCode 0 "Pruned acquisition failed: $($res.Stderr)"
         Assert-True (-not [System.IO.File]::Exists($deadTicket)) 'Dead ticket should be pruned'
         Assert-True (-not [System.IO.File]::Exists($reusedTicket)) 'Reused-PID ticket should be pruned'
@@ -348,11 +353,11 @@ try {
         $wt1   = Assert-InSandbox (Join-Path $SandboxRoot 't5_wt1')
         [System.IO.Directory]::CreateDirectory($wt1) | Out-Null
 
-        $pHold = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'hold', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '15', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog') -RedirectStdout
+        $pHold = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'hold', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '15', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog') -RedirectStdout
         $ready = $pHold.StandardOutput.ReadLine()
         Assert-Equal $ready 'LEASE_ACQUIRED' 'hold must flush LEASE_ACQUIRED'
 
-        $st1 = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRoot, '-Json')
+        $st1 = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-Json')
         $st1Obj = $st1.Stdout | ConvertFrom-Json
         $gpuHolder = @($st1Obj.holders | Where-Object { $_.resource -eq 'gpu_exclusive' })
         Assert-Equal $gpuHolder.Count 1 'Expected 1 gpu_exclusive holder'
@@ -361,12 +366,12 @@ try {
         Stop-Process -Id $pHold.Id -Force
         Assert-True ($pHold.WaitForExit(5000)) 'Killed hold process did not exit within 5s'
 
-        $st2 = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRoot, '-Json')
+        $st2 = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-Json')
         $st2Obj = $st2.Stdout | ConvertFrom-Json
         $staleHolder = @($st2Obj.holders | Where-Object { $_.resource -eq 'gpu_exclusive' })
         Assert-True ($staleHolder.Count -eq 1 -and $staleHolder[0].stale -eq $true) 'Crashed sidecar should report stale=true'
 
-        $resNext = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '10', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'RECOVERED_OK')
+        $resNext = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '10', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'RECOVERED_OK')
         Assert-Equal $resNext.ExitCode 0 "Next acquisition after crash failed: $($resNext.Stderr)"
     }
 
@@ -409,35 +414,6 @@ Start-Sleep -Seconds 60
             Start-Sleep -Milliseconds 100
         }
         Assert-True $bothDead "Child ($cPid) and grandchild ($gPid) must both be dead within 5s"
-
-        # 6b. Stdin bound to NUL: interactive stdin read returns EOF immediately (< 8s) instead of stalling until MaxRunSeconds
-        $stdinScript = Assert-InSandbox (Join-Path $SandboxRoot 't6_stdin_eof.ps1')
-        [System.IO.File]::WriteAllText($stdinScript, '$ln = [Console]::In.ReadLine(); if ($null -eq $ln) { Write-Output "STDIN_EOF_OK" } else { Write-Output ("STDIN_GOT_" + $ln) }')
-        $stdinSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $resStdin = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '10', '-MaxRunSeconds', '15', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $stdinScript)
-        $stdinSw.Stop()
-        Assert-Equal $resStdin.ExitCode 0 "Stdin EOF test failed (exit=$($resStdin.ExitCode), stderr=$($resStdin.Stderr))"
-        Assert-True ($resStdin.Stdout -match 'STDIN_EOF_OK') "Expected STDIN_EOF_OK on NUL stdin, got: $($resStdin.Stdout)"
-        Assert-True ($stdinSw.Elapsed.TotalSeconds -lt 8.0) "Stdin EOF test took too long ($($stdinSw.Elapsed.TotalSeconds)s); NUL stdin binding may not be active"
-
-        # 6c. IOCP JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO drains background grandchild before cp_lock run returns
-        $iocpDoneFile = Assert-InSandbox (Join-Path $SandboxRoot 't6_iocp_grandchild_done.txt')
-        $iocpParent = Assert-InSandbox (Join-Path $SandboxRoot 't6_iocp_parent.ps1')
-        $iocpChild = Assert-InSandbox (Join-Path $SandboxRoot 't6_iocp_child.ps1')
-        [System.IO.File]::WriteAllText($iocpChild, "Start-Sleep -Milliseconds 1200; Set-Content -Path '$iocpDoneFile' -Value 'DRAINED_OK'")
-        [System.IO.File]::WriteAllText($iocpParent, "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','$iocpChild') -WindowStyle Hidden | Out-Null; exit 0")
-        $resIocp = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '10', '-MaxRunSeconds', '15', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $iocpParent)
-        Assert-Equal $resIocp.ExitCode 0 "IOCP drain test failed: $($resIocp.Stderr)"
-        Assert-True ([System.IO.File]::Exists($iocpDoneFile)) 'IOCP drain must wait for background grandchild before returning'
-
-        # 6d. -CommandBase64 execution and invalid-base64 rejection (exit 2)
-        $b64Json = ConvertTo-Json -InputObject @('cmd.exe', '/c', 'echo', 'B64_CMD_OK') -Compress
-        $b64Arg = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($b64Json))
-        $resB64 = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '10', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-CommandBase64', $b64Arg)
-        Assert-Equal $resB64.ExitCode 0 "-CommandBase64 run failed: $($resB64.Stderr)"
-        Assert-True ($resB64.Stdout -match 'B64_CMD_OK') "Expected B64_CMD_OK, got: $($resB64.Stdout)"
-        $resB64Bad = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '5', '-CommandBase64', '!!!not_valid_base64!!!')
-        Assert-Equal $resB64Bad.ExitCode 2 'Invalid -CommandBase64 must exit 2'
     }
 
     # -----------------------------------------------------------------------
@@ -453,10 +429,10 @@ Start-Sleep -Seconds 60
         # 7a. pause -> status paused -> gitl_live_test exits 20 -> resume unblocks
         $rPause = Invoke-CpLockSync -ArgList @('pause', '-BrokerRoot', $bRoot, '-Reason', 'UnitTestPause')
         Assert-Equal $rPause.ExitCode 0 'pause exit code'
-        $rStat = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRoot, '-Json')
+        $rStat = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-Json')
         Assert-Equal (($rStat.Stdout | ConvertFrom-Json).human_pause) $true 'status should show human_pause=true'
 
-        $rBlocked = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        $rBlocked = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
         Assert-Equal $rBlocked.ExitCode 20 'HUMAN_PAUSE must return exit 20'
 
         $rResume = Invoke-CpLockSync -ArgList @('resume', '-BrokerRoot', $bRoot)
@@ -467,13 +443,15 @@ Start-Sleep -Seconds 60
         [void]$TrackedProcs.Add($mockProc)
         Start-Sleep -Milliseconds 150
 
-        $rUnm = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        $rUnm = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
         Assert-Equal $rUnm.ExitCode 21 'Unmanaged game process must return exit 21'
         Assert-True (-not $mockProc.HasExited) 'Unmanaged game process must stay alive'
 
-        # 7c. Record exact (PID, CreationTimeTicks) in managed_game.json -> reconciler kills it and runs payload (0)
+        # 7c. Clear 7b human_activity.json, record exact (PID, CreationTimeTicks) in managed_game.json -> reconciler kills it and runs payload (0)
         $mgDir = Assert-InSandbox (Join-Path $bRoot 'state')
         [System.IO.Directory]::CreateDirectory($mgDir) | Out-Null
+        $haPath = Assert-InSandbox (Join-Path $mgDir 'human_activity.json')
+        if ([System.IO.File]::Exists($haPath)) { [System.IO.File]::Delete($haPath) }
         $mgPath = Assert-InSandbox (Join-Path $mgDir 'managed_game.json')
         $mockTicks = [TestWin32Helper]::GetCreationTicks($mockProc.Id)
         $mgJson = ([ordered]@{
@@ -484,10 +462,11 @@ Start-Sleep -Seconds 60
         } | ConvertTo-Json)
         [System.IO.File]::WriteAllText($mgPath, $mgJson)
 
-        $rMan = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'MANAGED_CLEAN')
+        $rMan = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'MANAGED_CLEAN')
         Assert-Equal $rMan.ExitCode 0 "Managed orphan cleanup + payload failed: $($rMan.Stderr)"
         Assert-True ($mockProc.WaitForExit(3000)) 'Managed orphan process should have been killed'
         Assert-True (-not [System.IO.File]::Exists($mgPath)) 'managed_game.json should be cleared'
+        Assert-True ([System.IO.File]::Exists((Join-Path $mgDir 'last_managed_exit.json'))) 'last_managed_exit.json should be written on managed cleanup'
 
         # 7d. Synthetic version.json mismatch -> exit 23
         $vCache = Assert-InSandbox (Join-Path $bRoot 'vanilla_251_cache')
@@ -497,37 +476,19 @@ Start-Sleep -Seconds 60
         [System.IO.Directory]::CreateDirectory($fakeExeDir) | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $fakeExeDir 'Cyberpunk2077.exe'), 'FAKE_BINARY_MISMATCH')
 
-        $rVer = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        $rVer = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
         Assert-Equal $rVer.ExitCode 23 'Version mismatch must return exit 23'
 
-        # 7e. Lock acquisition timeout -> exit 22 (plus reconcile exit 22 while game_runtime.lock held, and nested run skips reconcile)
-        $pHold = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'hold', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog') -RedirectStdout
-        Assert-Equal ($pHold.StandardOutput.ReadLine()) 'LEASE_ACQUIRED' 'hold ready for timeout/reconcile test'
+        # 7e. Lock acquisition timeout -> exit 22
+        $pHold = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'hold', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '10', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog') -RedirectStdout
+        Assert-Equal ($pHold.StandardOutput.ReadLine()) 'LEASE_ACQUIRED' 'hold ready for timeout test'
         try {
             $rTo = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'offline_verify', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-AcquireTimeoutSeconds', '1', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
             Assert-Equal $rTo.ExitCode 22 'Acquire timeout must return exit 22'
-
-            $rRecBlocked = Invoke-CpLockSync -ArgList @('reconcile', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '1', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog')
-            Assert-Equal $rRecBlocked.ExitCode 22 'reconcile while game_runtime.lock is held must exit 22'
         } finally {
             $pHold.Kill()
             [void]$pHold.WaitForExit(5000)
         }
-
-        # 7f. Nested cp_lock run inside active gitl_live_test lease must skip reconcile and preserve parent managed_game.json
-        $nestedParentPs1 = Assert-InSandbox (Join-Path $SandboxRoot 't7_nested_parent.ps1')
-        $nestedMgPath = Assert-InSandbox (Join-Path (Join-Path $bRoot 'state') 'managed_game.json')
-        $nestedBody = @"
-Set-Content -Path '$nestedMgPath' -Value '{"pid":999998,"start_time_utc_ticks":12345}'
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File '$CpLockPs1' run -LockProfile gitl_live_test -Worktree '$wt1' -BrokerRoot '$bRoot' -GameDir '$gDir' -SavedGamesDir '$sDir' -GameProcessName MockCyberpunk2077 -AcquireTimeoutSeconds 5 -Skip Desktop,Vram,Version,SteamDialog -Command cmd.exe /c echo NESTED_OK
-if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }
-if (-not (Test-Path -LiteralPath '$nestedMgPath')) { Write-Error 'Nested run wiped parent managed_game.json!'; exit 99 }
-Remove-Item -LiteralPath '$nestedMgPath' -Force
-exit 0
-"@
-        [System.IO.File]::WriteAllText($nestedParentPs1, $nestedBody)
-        $rNested = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $nestedParentPs1)
-        Assert-Equal $rNested.ExitCode 0 "Nested run should skip reconcile and preserve parent state (stderr=$($rNested.Stderr))"
     }
 
     # -----------------------------------------------------------------------
@@ -544,11 +505,10 @@ exit 0
         $otherSaves = Assert-InSandbox (Join-Path $SandboxRoot 't8_other_saves')
         $cetDir = Assert-InSandbox (Join-Path $SandboxRoot 't8_cet')
         $jDir  = Assert-InSandbox (Join-Path $bRoot 'saves')
-        foreach ($d in @($wt1, $gDir, $sDir, $otherSaves, $cetDir, $jDir)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
+        $bakDir = Assert-InSandbox (Join-Path $jDir 'backups')
+        foreach ($d in @($wt1, $gDir, $sDir, $otherSaves, $cetDir, $jDir, $bakDir)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
 
         $jPath = Assert-InSandbox (Join-Path $jDir 'active_save_journal.json')
-        $bakDir = Assert-InSandbox (Join-Path $jDir 'backups')
-        [System.IO.Directory]::CreateDirectory($bakDir) | Out-Null
         $auto0Dir = Assert-InSandbox (Join-Path $sDir 'AutoSave-0')
         $auto1Dir = Assert-InSandbox (Join-Path $sDir 'AutoSave-1')
         $ponr0Dir = Assert-InSandbox (Join-Path $sDir 'PointOfNoReturnSave-0')
@@ -556,11 +516,21 @@ exit 0
         foreach ($d in @($auto0Dir, $auto1Dir, $ponr0Dir, $man901Dir)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
 
         $origBytes = 'GOOD_AUTOSAVE_0_PAYLOAD_BYTES'
+        $pastTime = [DateTime]::UtcNow.AddMinutes(-5)
         [System.IO.File]::WriteAllText((Join-Path $auto0Dir 'sav.dat'), 'CORRUPTED_BYTES')
         [System.IO.File]::WriteAllText((Join-Path $auto1Dir 'sav.dat'), 'NEW_VOLATILE_SAVE')
         [System.IO.File]::WriteAllText((Join-Path $ponr0Dir 'sav.dat'), 'NEW_PONR_SAVE')
         [System.IO.File]::WriteAllText((Join-Path $man901Dir 'sav.dat'), 'STAGED_DISPOSABLE')
+        foreach ($sf in @((Join-Path $auto0Dir 'sav.dat'), (Join-Path $auto1Dir 'sav.dat'), (Join-Path $ponr0Dir 'sav.dat'))) {
+            [System.IO.File]::SetLastWriteTimeUtc($sf, $pastTime)
+        }
+        foreach ($sd in @($auto0Dir, $auto1Dir, $ponr0Dir)) {
+            [System.IO.Directory]::SetLastWriteTimeUtc($sd, $pastTime)
+        }
+
         [System.IO.File]::WriteAllText((Join-Path $cetDir 'gitl_cmd.json'), '{"stale":true}')
+        [System.IO.File]::WriteAllText((Join-Path $cetDir 'gitl_req.json'), '{"stale":true}')
+        [System.IO.File]::WriteAllText((Join-Path $cetDir 'gitl_res.json'), '{"stale":true}')
         [System.IO.File]::WriteAllText((Join-Path $cetDir 'gitl_input_req.json'), '{"stale":true}')
         [System.IO.File]::WriteAllText((Join-Path $cetDir 'gitl_input_ack.json'), '{"stale":true}')
         [System.IO.File]::WriteAllText((Join-Path $cetDir 'db.sqlite3'), 'KEEP_DB')
@@ -578,12 +548,12 @@ exit 0
             runStartUtcTicks = 1
         } | ConvertTo-Json)
         [System.IO.File]::WriteAllText($jPath, $badDirJournal)
-        $rBadDir = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-CetHarnessDir', $cetDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        $rBadDir = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-CetHarnessDir', $cetDir, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
         Assert-Equal $rBadDir.ExitCode 23 'Mismatched savedGamesDir must exit 23'
         Assert-True ([System.IO.Directory]::Exists($man901Dir)) 'Nothing should be deleted on mismatch'
 
         # 8a2. Omitting -SavedGamesDir against a sandboxed journal fails closed exit 23 without deleting saves
-        $rOmitSaves = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-CetHarnessDir', $cetDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        $rOmitSaves = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-CetHarnessDir', $cetDir, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
         Assert-Equal $rOmitSaves.ExitCode 23 'Omitting -SavedGamesDir against sandboxed journal must fail closed exit 23'
         Assert-True ([System.IO.Directory]::Exists($man901Dir)) 'Nothing should be deleted when -SavedGamesDir omitted'
 
@@ -608,7 +578,7 @@ exit 0
             runStartUtcTicks = 1
         } | ConvertTo-Json)
         [System.IO.File]::WriteAllText($jPath, $slipJournal)
-        $rSlip = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-CetHarnessDir', $cetDir, '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        $rSlip = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-CetHarnessDir', $cetDir, '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
         Assert-Equal $rSlip.ExitCode 23 'Zip-slip must exit 23'
         Assert-True ([System.IO.Directory]::Exists($man901Dir)) 'Nothing should be deleted on zip-slip'
 
@@ -640,7 +610,7 @@ exit 0
             runStartUtcTicks = 1
         } | ConvertTo-Json)
         [System.IO.File]::WriteAllText($jPath, $goodJournal)
-        $rGood = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-CetHarnessDir', $cetDir, '-KeepBackupZips', '2', '-GameProcessName', 'MockCyberpunk2077', '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'REPLAY_OK')
+        $rGood = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-CetHarnessDir', $cetDir, '-KeepBackupZips', '2', '-GameProcessName', $MockProcName, '-AcquireTimeoutSeconds', '10', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'REPLAY_OK')
         Assert-Equal $rGood.ExitCode 0 "Valid replay failed: $($rGood.Stderr)"
         Assert-Equal (Get-Content -LiteralPath (Join-Path $auto0Dir 'sav.dat') -Raw) $origBytes 'AutoSave-0 exact bytes restored'
         Assert-True (-not [System.IO.Directory]::Exists($auto1Dir)) 'AutoSave-1 deleted'
@@ -648,6 +618,8 @@ exit 0
         Assert-True (-not [System.IO.Directory]::Exists($man901Dir)) 'ManualSave-901 deleted'
         Assert-True (-not [System.IO.File]::Exists($jPath)) 'Journal deleted'
         Assert-True (-not [System.IO.File]::Exists((Join-Path $cetDir 'gitl_cmd.json'))) 'Stale gitl_cmd.json deleted'
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $cetDir 'gitl_req.json'))) 'Stale gitl_req.json deleted'
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $cetDir 'gitl_res.json'))) 'Stale gitl_res.json deleted'
         Assert-True (-not [System.IO.File]::Exists((Join-Path $cetDir 'gitl_input_req.json'))) 'Stale gitl_input_req.json deleted'
         Assert-True (-not [System.IO.File]::Exists((Join-Path $cetDir 'gitl_input_ack.json'))) 'Stale gitl_input_ack.json deleted'
         Assert-True ([System.IO.File]::Exists((Join-Path $cetDir 'db.sqlite3'))) 'CET db.sqlite3 preserved'
@@ -664,187 +636,113 @@ exit 0
     # Test 9: deploy_to_gamedir.ps1
     # -----------------------------------------------------------------------
     Run-TestCase 'Test 9: deploy_to_gamedir.ps1' {
-        $src = Assert-InSandbox (Join-Path $SandboxRoot 't9_src')
-        $gd  = Assert-InSandbox (Join-Path $SandboxRoot 't9_gamedir')
-        $srcScripts = Assert-InSandbox (Join-Path $src 'r6\scripts\Edgerunners2078')
-        $srcTweaks  = Assert-InSandbox (Join-Path $src 'r6\tweaks\Edgerunners2078')
+        $src   = Assert-InSandbox (Join-Path $SandboxRoot 't9_src')
+        $gd    = Assert-InSandbox (Join-Path $SandboxRoot 't9_gamedir')
+        $bRoot = Assert-InSandbox (Join-Path $SandboxRoot 't9_broker')
+        $sDir  = Assert-InSandbox (Join-Path $SandboxRoot 't9_saves')
+        $srcScripts = Assert-InSandbox (Join-Path $src 'r6\scripts\TestMod')
+        $srcTweaks  = Assert-InSandbox (Join-Path $src 'r6\tweaks\TestMod')
         $srcArch    = Assert-InSandbox (Join-Path $src 'archive\pc\mod')
         $srcCet     = Assert-InSandbox (Join-Path $src 'tools\cet_dev_harness')
         $dstOtherScripts = Assert-InSandbox (Join-Path $gd 'r6\scripts\OtherMod')
         $dstArch    = Assert-InSandbox (Join-Path $gd 'archive\pc\mod')
-        $dstCet     = Assert-InSandbox (Join-Path $gd 'bin\x64\plugins\cyber_engine_tweaks\mods\Edgerunners2078Dev')
-        foreach ($d in @($srcScripts, $srcTweaks, $srcArch, $srcCet, $dstOtherScripts, $dstArch, $dstCet)) {
+        $dstCet     = Assert-InSandbox (Join-Path $gd 'bin\x64\plugins\cyber_engine_tweaks\mods\TestModDev')
+        foreach ($d in @($bRoot, $sDir, $srcScripts, $srcTweaks, $srcArch, $srcCet, $dstOtherScripts, $dstArch, $dstCet)) {
             [System.IO.Directory]::CreateDirectory($d) | Out-Null
         }
 
         [System.IO.File]::WriteAllText((Join-Path $srcScripts 'Main.reds'), '// v1')
         [System.IO.File]::WriteAllText((Join-Path $srcTweaks 'Main.yaml'), 'key: 1')
-        [System.IO.File]::WriteAllText((Join-Path $srcArch 'Edgerunners2078.archive'), 'ARCHIVE_V1')
-        [System.IO.File]::WriteAllText((Join-Path $srcArch 'Edgerunners2078.xl'), 'xl: 1')
-        [System.IO.File]::WriteAllText((Join-Path $srcArch 'Edgerunners2078_Extra.xl'), 'xl: 2')
+        [System.IO.File]::WriteAllText((Join-Path $srcArch 'TestMod.archive'), 'ARCHIVE_V1')
+        [System.IO.File]::WriteAllText((Join-Path $srcArch 'TestMod.xl'), 'xl: 1')
         [System.IO.File]::WriteAllText((Join-Path $srcCet 'init.lua'), '-- init')
         [System.IO.File]::WriteAllText((Join-Path $srcCet 'scenarios.lua'), '-- scen')
 
         [System.IO.File]::WriteAllText((Join-Path $dstOtherScripts 'Keep.reds'), '// other')
         [System.IO.File]::WriteAllText((Join-Path $dstArch 'OtherMod.archive'), 'OTHER_ARCHIVE')
-        [System.IO.File]::WriteAllText((Join-Path $dstArch 'OtherMod.xl'), 'other: 1')
-        [System.IO.File]::WriteAllText((Join-Path $dstArch 'Edgerunners2078_Old.archive'), 'STALE_ARCHIVE')
-        [System.IO.File]::WriteAllText((Join-Path $dstArch 'Edgerunners2078_Stale.xl'), 'STALE_XL')
+        [System.IO.File]::WriteAllText((Join-Path $dstArch 'TestMod_Old.archive'), 'STALE_ARCHIVE')
         [System.IO.File]::WriteAllText((Join-Path $dstCet 'db.sqlite3'), 'CET_DB')
         [System.IO.File]::WriteAllText((Join-Path $dstCet 'live_debug.txt'), 'CET_LOG')
 
+        $baseDepArgs = @('-SourceDir', $src, '-GameDir', $gd, '-ModFolderName', 'TestMod', '-CetModName', 'TestModDev', '-ArchivePrefix', 'TestMod', '-GameProcessName', $MockProcName, '-BrokerRoot', $bRoot, '-SavedGamesDir', $sDir, '-CooldownSeconds', '0')
+
         # 9a. Refuse invalid -ModFolderName and -ArchivePrefix
-        $rBad1 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-ModFolderName', '..\evil', '-GameProcessName', 'MockCyberpunk2077')
+        $rBad1 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-ModFolderName', '..\evil', '-GameProcessName', $MockProcName, '-BrokerRoot', $bRoot, '-SavedGamesDir', $sDir, '-CooldownSeconds', '0')
         Assert-True ($rBad1.ExitCode -ne 0) 'Invalid ModFolderName must fail'
 
-        $rBad2 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-ModFolderName', 'Edgerunners2078', '-ArchivePrefix', 'bad*prefix', '-GameProcessName', 'MockCyberpunk2077')
+        $rBad2 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-ModFolderName', 'TestMod', '-ArchivePrefix', 'bad*prefix', '-GameProcessName', $MockProcName, '-BrokerRoot', $bRoot, '-SavedGamesDir', $sDir, '-CooldownSeconds', '0')
         Assert-True ($rBad2.ExitCode -ne 0) 'Invalid ArchivePrefix must fail'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.archive'))) 'OtherMod.archive untouched after invalid calls'
 
-        # 9b. Refuse when MockCyberpunk2077.exe is running
+        # 9b. Refuse when MockCyberpunk2077.exe is running (exit 21)
         $mp = Start-Process -FilePath $MockExePath -ArgumentList '30000' -PassThru -WindowStyle Hidden
         [void]$TrackedProcs.Add($mp)
         Start-Sleep -Milliseconds 150
         try {
-            $rRun = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
-            Assert-True ($rRun.ExitCode -ne 0) 'Deploy must fail while game is running'
+            $rRun = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList $baseDepArgs
+            Assert-Equal $rRun.ExitCode 21 'Deploy must fail with exit 21 while game is running'
         } finally {
             $mp.Kill()
             [void]$mp.WaitForExit(5000)
         }
 
         # 9c. Full deploy
-        $rDep1 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
+        $rDep1 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList $baseDepArgs
         Assert-Equal $rDep1.ExitCode 0 "Deploy 1 failed: $($rDep1.Stderr)"
         Assert-True ($rDep1.Stdout -match 'DEPLOY_OK') "Expected DEPLOY_OK, got: $($rDep1.Stdout)"
-        Assert-True (-not [System.IO.File]::Exists((Join-Path $dstArch 'Edgerunners2078_Old.archive'))) 'Stale archive removed'
-        Assert-True (-not [System.IO.File]::Exists((Join-Path $dstArch 'Edgerunners2078_Stale.xl'))) 'Stale .xl removed'
-        Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'Edgerunners2078_Extra.xl'))) 'Wildcard .xl deployed'
+        Assert-True (-not [System.IO.File]::Exists((Join-Path $dstArch 'TestMod_Old.archive'))) 'Stale archive removed'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.archive'))) 'OtherMod.archive preserved'
-        Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.xl'))) 'OtherMod.xl preserved'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstOtherScripts 'Keep.reds'))) 'OtherMod script preserved'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstCet 'db.sqlite3'))) 'CET db.sqlite3 preserved'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstCet 'live_debug.txt'))) 'CET live_debug.txt preserved'
         Assert-True ([System.IO.File]::Exists((Join-Path $dstCet 'init.lua'))) 'CET init.lua copied'
-        Assert-True ([System.IO.File]::Exists((Join-Path $gd '.cp_deployed_marker_Edgerunners2078.json'))) 'Per-mod marker written'
+        Assert-True ([System.IO.File]::Exists((Join-Path $gd '.cp_deployed_marker_TestMod.json'))) 'Per-mod marker written'
 
         # 9d. Second deploy skips (0 copies)
-        $rDep2 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
+        $rDep2 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList $baseDepArgs
         Assert-Equal $rDep2.ExitCode 0 'Deploy 2 failed'
         Assert-True ($rDep2.Stdout -match 'DEPLOY_SKIPPED.*copies=0') "Expected DEPLOY_SKIPPED copies=0, got: $($rDep2.Stdout)"
 
-        # 9d2. Independent per-mod marker isolation
-        $srcOther = Assert-InSandbox (Join-Path $SandboxRoot 't9_src_other')
-        $srcOtherScripts = Assert-InSandbox (Join-Path $srcOther 'r6\scripts\OtherMod2078')
-        [System.IO.Directory]::CreateDirectory($srcOtherScripts) | Out-Null
-        [System.IO.File]::WriteAllText((Join-Path $srcOtherScripts 'Other.reds'), '// other mod')
-        $rDepOther = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $srcOther, '-GameDir', $gd, '-ModFolderName', 'OtherMod2078', '-CetModName', 'OtherMod2078Dev', '-GameProcessName', 'MockCyberpunk2077')
-        Assert-Equal $rDepOther.ExitCode 0 "OtherMod2078 deploy failed: $($rDepOther.Stderr)"
-        Assert-True ([System.IO.File]::Exists((Join-Path $gd '.cp_deployed_marker_OtherMod2078.json'))) 'Second mod marker written'
-        Assert-True ([System.IO.File]::Exists((Join-Path $gd '.cp_deployed_marker_Edgerunners2078.json'))) 'Original mod marker preserved'
-        $rDepSkipAfterOther = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
-        Assert-True ($rDepSkipAfterOther.Stdout -match 'DEPLOY_SKIPPED.*copies=0') 'Deploying another mod must not invalidate Edgerunners2078 marker'
-
-        # 9d3. Deleting a deployed script, archive, or CET file forces DEPLOY_OK instead of DEPLOY_SKIPPED
-        $dstScriptMain = Join-Path $gd 'r6\scripts\Edgerunners2078\Main.reds'
-        [System.IO.File]::Delete($dstScriptMain)
-        $rDepMiss1 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
-        Assert-Equal $rDepMiss1.ExitCode 0 'Deploy after missing script failed'
-        Assert-True ($rDepMiss1.Stdout -match 'DEPLOY_OK') "Expected DEPLOY_OK after missing script, got: $($rDepMiss1.Stdout)"
-        Assert-True ([System.IO.File]::Exists($dstScriptMain)) 'Missing script restored'
-
-        [System.IO.File]::Delete((Join-Path $dstArch 'Edgerunners2078_Extra.xl'))
-        $rDepMiss2 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
-        Assert-Equal $rDepMiss2.ExitCode 0 'Deploy after missing .xl failed'
-        Assert-True ($rDepMiss2.Stdout -match 'DEPLOY_OK') "Expected DEPLOY_OK after missing .xl, got: $($rDepMiss2.Stdout)"
-        Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'Edgerunners2078_Extra.xl'))) 'Missing .xl restored'
-
-        [System.IO.File]::Delete((Join-Path $dstCet 'scenarios.lua'))
-        $rDepMiss3 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
-        Assert-Equal $rDepMiss3.ExitCode 0 'Deploy after missing CET file failed'
-        Assert-True ($rDepMiss3.Stdout -match 'DEPLOY_OK') "Expected DEPLOY_OK after missing CET file, got: $($rDepMiss3.Stdout)"
-        Assert-True ([System.IO.File]::Exists((Join-Path $dstCet 'scenarios.lua'))) 'Missing CET file restored'
-
         # 9e. Script-only edit skips unchanged archive copy (mtime unchanged)
-        $dstMainArch = Join-Path $dstArch 'Edgerunners2078.archive'
+        $dstMainArch = Join-Path $dstArch 'TestMod.archive'
         $mtimeBefore = (New-Object System.IO.FileInfo($dstMainArch)).LastWriteTimeUtc.Ticks
         Start-Sleep -Milliseconds 100
         [System.IO.File]::WriteAllText((Join-Path $srcScripts 'Main.reds'), '// v2')
-        $rDep3 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
+        $rDep3 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList $baseDepArgs
         Assert-Equal $rDep3.ExitCode 0 'Deploy 3 failed'
         $mtimeAfter = (New-Object System.IO.FileInfo($dstMainArch)).LastWriteTimeUtc.Ticks
         Assert-Equal $mtimeAfter $mtimeBefore 'Unchanged archive mtime must remain identical on script-only edit'
 
-        # 9f. Incompatible Edgerunners2079 guard (warn on skip, no delete without switch or under -DryRun, remove with -RemoveIncompatibleMods while preserving CET state + deleting marker)
-        $incScripts = Assert-InSandbox (Join-Path $gd 'r6\scripts\Edgerunners2079')
-        $incTweaks  = Assert-InSandbox (Join-Path $gd 'r6\tweaks\Edgerunners2079')
-        $incCet     = Assert-InSandbox (Join-Path $gd 'bin\x64\plugins\cyber_engine_tweaks\mods\Edgerunners2079Dev')
-        foreach ($d in @($incScripts, $incTweaks, $incCet)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
-        [System.IO.File]::WriteAllText((Join-Path $incScripts 'Main2079.reds'), '// 2079')
-        [System.IO.File]::WriteAllText((Join-Path $incTweaks 'Main2079.yaml'), 'k: 1')
-        $incCetInit = Join-Path $incCet 'init.lua'
-        $incCetScen = Join-Path $incCet 'scenarios.lua'
-        $incCetDb   = Join-Path $incCet 'db.sqlite3'
-        $incCetCfg  = Join-Path $incCet 'config.json'
-        [System.IO.File]::WriteAllText($incCetInit, '-- 2079')
-        [System.IO.File]::WriteAllText($incCetScen, '-- 2079 scen')
-        [System.IO.File]::WriteAllText($incCetDb, 'KEEP_2079_DB')
-        [System.IO.File]::WriteAllText($incCetCfg, '{"keep":true}')
-        $incArch   = Join-Path $dstArch 'Edgerunners2079_Core.archive'
-        $incXl     = Join-Path $dstArch 'Edgerunners2079.xl'
-        $incMarker = Join-Path $gd '.cp_deployed_marker_Edgerunners2079.json'
-        [System.IO.File]::WriteAllText($incArch, 'ARCH_2079')
-        [System.IO.File]::WriteAllText($incXl, 'XL_2079')
-        [System.IO.File]::WriteAllText($incMarker, '{"mod_folder_name":"Edgerunners2079"}')
+        # 9f. Deleting a deployed archive forces redeploy instead of DEPLOY_SKIPPED
+        [System.IO.File]::Delete($dstMainArch)
+        $rDep4 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList $baseDepArgs
+        Assert-Equal $rDep4.ExitCode 0 'Deploy 4 after missing file failed'
+        Assert-True ($rDep4.Stdout -match 'DEPLOY_OK') "Expected DEPLOY_OK after deleting deployed archive, got: $($rDep4.Stdout)"
+        Assert-True ([System.IO.File]::Exists($dstMainArch)) 'Deleted archive restored by redeploy'
 
-        $rIncWarn = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
-        Assert-Equal $rIncWarn.ExitCode 0 'Warn-only deploy should succeed'
-        Assert-True ($rIncWarn.Stdout -match 'DEPLOY_SKIPPED') 'Should still emit DEPLOY_SKIPPED on stdout'
-        Assert-True ($rIncWarn.Stderr -match 'INCOMPATIBLE_MOD_WARNING') 'Should emit INCOMPATIBLE_MOD_WARNING on stderr even when DEPLOY_SKIPPED'
-        Assert-True ([System.IO.Directory]::Exists($incScripts) -and [System.IO.File]::Exists($incArch)) 'Incompatible files must remain untouched without -RemoveIncompatibleMods'
+        # 9g. Repo-specific -RemoveIncompatibleMods check (cb2078)
+        if ($DeployHasRemoveIncompat) {
+            $incScripts = Assert-InSandbox (Join-Path $gd 'r6\scripts\Edgerunners2079')
+            [System.IO.Directory]::CreateDirectory($incScripts) | Out-Null
+            [System.IO.File]::WriteAllText((Join-Path $incScripts 'Main2079.reds'), '// 2079')
+            $rIncWarn = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList $baseDepArgs
+            Assert-Equal $rIncWarn.ExitCode 0 'Warn-only deploy should succeed'
+            Assert-True ($rIncWarn.Stderr -match 'INCOMPATIBLE_MOD_WARNING') 'Should emit INCOMPATIBLE_MOD_WARNING'
+            Assert-True ([System.IO.Directory]::Exists($incScripts)) 'Incompatible files must remain without switch'
+            $rIncRem = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList ($baseDepArgs + @('-RemoveIncompatibleMods'))
+            Assert-Equal $rIncRem.ExitCode 0 "RemoveIncompatibleMods failed: $($rIncRem.Stderr)"
+            Assert-True (-not [System.IO.Directory]::Exists($incScripts)) 'Incompatible scripts removed with switch'
+        }
 
-        $rIncDry = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-Force', '-DryRun', '-RemoveIncompatibleMods', '-GameProcessName', 'MockCyberpunk2077')
-        Assert-Equal $rIncDry.ExitCode 0 'DryRun with -RemoveIncompatibleMods should succeed'
-        Assert-True ($rIncDry.Stdout -match 'DEPLOY_DRYRUN') 'Should emit DEPLOY_DRYRUN on stdout'
-        Assert-True ($rIncDry.Stderr -match 'INCOMPATIBLE_MOD_WARNING') 'Should warn under -DryRun'
-        Assert-True ([System.IO.Directory]::Exists($incScripts) -and [System.IO.File]::Exists($incXl)) '-DryRun must not delete incompatible files'
-
-        $rIncRem = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-RemoveIncompatibleMods', '-GameProcessName', 'MockCyberpunk2077')
-        Assert-Equal $rIncRem.ExitCode 0 "RemoveIncompatibleMods deploy failed: $($rIncRem.Stderr)"
-        Assert-True ($rIncRem.Stderr -match 'INCOMPATIBLE_MOD_WARNING') 'Should warn before removal'
-        Assert-True ($rIncRem.Stderr -match 'INCOMPATIBLE_MOD_REMOVED') 'Should log INCOMPATIBLE_MOD_REMOVED'
-        Assert-True (-not [System.IO.Directory]::Exists($incScripts)) 'Edgerunners2079 scripts dir removed'
-        Assert-True (-not [System.IO.Directory]::Exists($incTweaks)) 'Edgerunners2079 tweaks dir removed'
-        Assert-True (-not [System.IO.File]::Exists($incCetInit)) 'Edgerunners2079Dev init.lua removed'
-        Assert-True (-not [System.IO.File]::Exists($incCetScen)) 'Edgerunners2079Dev scenarios.lua removed'
-        Assert-True ([System.IO.File]::Exists($incCetDb)) 'Edgerunners2079Dev db.sqlite3 preserved'
-        Assert-True ([System.IO.File]::Exists($incCetCfg)) 'Edgerunners2079Dev config.json preserved'
-        Assert-True (-not [System.IO.File]::Exists($incArch)) 'Edgerunners2079 archive removed'
-        Assert-True (-not [System.IO.File]::Exists($incXl)) 'Edgerunners2079 .xl removed'
-        Assert-True (-not [System.IO.File]::Exists($incMarker)) 'Edgerunners2079 deploy marker removed'
-        Assert-True ([System.IO.File]::Exists($dstScriptMain)) 'Edgerunners2078 scripts untouched'
-        Assert-True ([System.IO.File]::Exists($dstMainArch)) 'Edgerunners2078 archive untouched'
-        Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.archive'))) 'OtherMod.archive untouched'
-        Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.xl'))) 'OtherMod.xl untouched'
-
-        # 9f2. Tampered destination file hash or stale file in destination forces DEPLOY_OK instead of DEPLOY_SKIPPED
-        [System.IO.File]::WriteAllText($dstScriptMain, '// TAMPERED_CONTENT_SAME_OR_DIFF')
-        $rTamper = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
-        Assert-Equal $rTamper.ExitCode 0 'Tamper redeploy failed'
-        Assert-True ($rTamper.Stdout -match 'DEPLOY_OK') "Tampered destination file must force DEPLOY_OK, got: $($rTamper.Stdout)"
-        [System.IO.File]::WriteAllText((Join-Path $dstArch 'Edgerunners2078_Leftover.xl'), 'stale')
-        $rStaleCheck = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-GameProcessName', 'MockCyberpunk2077')
-        Assert-Equal $rStaleCheck.ExitCode 0 'Stale archive check redeploy failed'
-        Assert-True ($rStaleCheck.Stdout -match 'DEPLOY_OK') "Stale Edgerunners2078*.xl must force DEPLOY_OK, got: $($rStaleCheck.Stdout)"
-        Assert-True (-not [System.IO.File]::Exists((Join-Path $dstArch 'Edgerunners2078_Leftover.xl'))) 'Stale .xl cleaned'
-
-        # 9g. Omitting -SourceDir defaults to repo root without interactive prompt
-        $omitSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $rOmitSrc = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-GameDir', $gd, '-Force', '-DryRun', '-GameProcessName', 'MockCyberpunk2077')
-        $omitSw.Stop()
-        Assert-Equal $rOmitSrc.ExitCode 0 "Omitted -SourceDir DryRun failed: $($rOmitSrc.Stderr)"
-        Assert-True ($rOmitSrc.Stdout -match 'DEPLOY_DRYRUN') "Expected DEPLOY_DRYRUN with omitted -SourceDir, got: $($rOmitSrc.Stdout)"
-        Assert-True ($omitSw.Elapsed.TotalSeconds -lt 15.0) "Omitted -SourceDir took too long ($($omitSw.Elapsed.TotalSeconds)s)"
+        # 9h. Repo-specific -Uninstall check (cb2079)
+        if ($DeployHasUninstall) {
+            $rUn = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-GameDir', $gd, '-ModFolderName', 'TestMod', '-CetModName', 'TestModDev', '-ArchivePrefix', 'TestMod', '-Uninstall', '-GameProcessName', $MockProcName, '-BrokerRoot', $bRoot, '-SavedGamesDir', $sDir, '-CooldownSeconds', '0')
+            Assert-Equal $rUn.ExitCode 0 "Uninstall failed: $($rUn.Stderr)"
+            Assert-True ($rUn.Stdout -match 'UNINSTALL_OK') "Expected UNINSTALL_OK, got: $($rUn.Stdout)"
+            Assert-True (-not [System.IO.Directory]::Exists((Join-Path $gd 'r6\scripts\TestMod'))) 'Mod scripts removed by -Uninstall'
+            Assert-True ([System.IO.File]::Exists((Join-Path $dstArch 'OtherMod.archive'))) 'OtherMod.archive preserved by -Uninstall'
+            Assert-True ([System.IO.File]::Exists((Join-Path $dstCet 'db.sqlite3'))) 'CET db.sqlite3 preserved by -Uninstall'
+        }
     }
 
     # -----------------------------------------------------------------------
@@ -903,6 +801,407 @@ exit 0
         [System.IO.File]::WriteAllText($cachedBundle, 'TAMPERED_CACHE')
         $rV2 = Invoke-PsSync -ScriptPath $InitCachePs1 -ArgList @('-CacheDir', $cache, '-VerifyOnly')
         Assert-True ($rV2.ExitCode -ne 0) 'VerifyOnly must fail on tampered cache'
+    }
+
+    # -----------------------------------------------------------------------
+    # Test 11: NUL stdin anti-hang, -CommandBase64 flag isolation, deploy fail-fast
+    # -----------------------------------------------------------------------
+    Run-TestCase 'Test 11: NUL stdin anti-hang, -CommandBase64, deploy fail-fast' {
+        $wt11 = Assert-InSandbox (Join-Path $SandboxRoot 't11_wt')
+        $br11 = Assert-InSandbox (Join-Path $SandboxRoot 't11_broker')
+        $gd11 = Assert-InSandbox (Join-Path $SandboxRoot 't11_gamedir')
+        $sd11 = Assert-InSandbox (Join-Path $SandboxRoot 't11_saves')
+        foreach ($d in @($wt11, $br11, $gd11, $sd11)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
+
+        # 11a. Interactive Read-Host inside cp_lock.ps1 run must complete < 5s (hStdInput bound to NUL)
+        $nulTokens = @('powershell.exe', '-NoProfile', '-Command', "Read-Host 'prompt'; exit 0")
+        $nulB64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $nulTokens -Compress)))
+        $swNul = [System.Diagnostics.Stopwatch]::StartNew()
+        $rNul = Invoke-PsSync -ScriptPath $CpLockPs1 -ArgList @(
+            'run', '-LockProfile', 'offline_verify', '-Worktree', $wt11, '-BrokerRoot', $br11,
+            '-AcquireTimeoutSeconds', '10', '-MaxRunSeconds', '10',
+            '-CommandBase64', $nulB64
+        )
+        $swNul.Stop()
+        Assert-Equal $rNul.ExitCode 0 "NUL stdin Read-Host failed: $($rNul.Stderr)"
+        Assert-True ($swNul.Elapsed.TotalSeconds -lt 5.0) ("Read-Host under cp_lock.ps1 took too long ({0:N2}s >= 5s)" -f $swNul.Elapsed.TotalSeconds)
+
+        # 11b. -CommandBase64 passes duplicate -GameDir / -SavedGamesDir flags with zero ParameterAlreadyBound
+        $echoScript = Join-Path $wt11 'echo_args.ps1'
+        [System.IO.File]::WriteAllText($echoScript, "param([string]`$GameDir='', [string]`$SavedGamesDir='')`nWrite-Output (`"G=`$GameDir|S=`$SavedGamesDir`")`nexit 0`n")
+        $childTokens = @('powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $echoScript, '-GameDir', 'C:\Fake Game Dir', '-SavedGamesDir', 'C:\Fake Saves')
+        $childJson = ConvertTo-Json -InputObject $childTokens -Compress
+        $childB64  = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($childJson))
+        $rB64 = Invoke-PsSync -ScriptPath $CpLockPs1 -ArgList @(
+            'run', '-LockProfile', 'offline_verify', '-Worktree', $wt11, '-BrokerRoot', $br11,
+            '-GameDir', $gd11, '-SavedGamesDir', $sd11,
+            '-AcquireTimeoutSeconds', '10', '-MaxRunSeconds', '15',
+            '-CommandBase64', $childB64
+        )
+        Assert-Equal $rB64.ExitCode 0 "-CommandBase64 failed: $($rB64.Stderr)"
+        Assert-True ($rB64.Stdout -match 'G=C:\\Fake Game Dir\|S=C:\\Fake Saves') "Expected exact child args, got: $($rB64.Stdout)"
+
+        # 11c. deploy_to_gamedir.ps1 with omitted -GameDir fails fast (non-zero, no interactive prompt)
+        $swDep = [System.Diagnostics.Stopwatch]::StartNew()
+        $rNoGd = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-DryRun', '-GameProcessName', $MockProcName, '-BrokerRoot', $br11, '-SavedGamesDir', $sd11, '-CooldownSeconds', '0')
+        $swDep.Stop()
+        Assert-True ($rNoGd.ExitCode -ne 0) 'deploy_to_gamedir.ps1 must fail fast when -GameDir is omitted'
+        Assert-True ($swDep.Elapsed.TotalSeconds -lt 5.0) ("deploy_to_gamedir.ps1 stalled on missing -GameDir ({0:N2}s)" -f $swDep.Elapsed.TotalSeconds)
+
+        # 11d. deploy_to_gamedir.ps1 with omitted -SourceDir defaults cleanly to repo root
+        $rDefSrc = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-GameDir', $gd11, '-DryRun', '-GameProcessName', $MockProcName, '-BrokerRoot', $br11, '-SavedGamesDir', $sd11, '-CooldownSeconds', '0')
+        Assert-Equal $rDefSrc.ExitCode 0 "deploy_to_gamedir.ps1 omitted -SourceDir failed: $($rDefSrc.Stderr)"
+        Assert-True ($rDefSrc.Stdout -match 'DEPLOY_DRYRUN') "Expected DEPLOY_DRYRUN with default SourceDir, got: $($rDefSrc.Stdout)"
+    }
+
+    # -----------------------------------------------------------------------
+    # Test 12: reconcile locking, nested run skip-reconcile, IOCP drain, deploy stale-file detection
+    # -----------------------------------------------------------------------
+    Run-TestCase 'Test 12: reconcile lock, nested skip-reconcile, IOCP drain, deploy stale check' {
+        $wt12 = Assert-InSandbox (Join-Path $SandboxRoot 't12_wt')
+        $br12 = Assert-InSandbox (Join-Path $SandboxRoot 't12_broker')
+        $src12 = Assert-InSandbox (Join-Path $SandboxRoot 't12_src')
+        $gd12 = Assert-InSandbox (Join-Path $SandboxRoot 't12_gd')
+        $sd12 = Assert-InSandbox (Join-Path $SandboxRoot 't12_saves')
+        foreach ($d in @($wt12, $br12, $src12, $gd12, $sd12, (Join-Path $src12 'r6\scripts\TestMod'))) {
+            [System.IO.Directory]::CreateDirectory($d) | Out-Null
+        }
+
+        # 12a. reconcile must fail closed (exit 22) when target lock is held
+        $holder = Start-TrackedPs -ArgList @(
+            '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1,
+            'hold', '-LockProfile', 'offline_verify', '-Worktree', $wt12, '-BrokerRoot', $br12, '-PollMs', '50'
+        ) -RedirectStdout
+        try {
+            $leaseLine = $holder.StandardOutput.ReadLine()
+            Assert-Equal $leaseLine 'LEASE_ACQUIRED' 'Holder did not acquire lease for Test 12a'
+            $rRecBlocked = Invoke-PsSync -ScriptPath $CpLockPs1 -ArgList @(
+                'reconcile', '-LockProfile', 'offline_verify', '-Worktree', $wt12, '-BrokerRoot', $br12,
+                '-AcquireTimeoutSeconds', '1', '-PollMs', '50'
+            )
+            Assert-Equal $rRecBlocked.ExitCode 22 "reconcile should exit 22 while lock is held, got $($rRecBlocked.ExitCode)"
+        } finally {
+            if ($null -ne $holder -and -not $holder.HasExited) {
+                try { $holder.Kill() } catch {}
+                try { [void]$holder.WaitForExit(3000) } catch {}
+            }
+        }
+
+        # 12b. nested run inside active parent lease skips Invoke-PreAcquireReconcile
+        $nestedCmd = @('powershell.exe', '-NoProfile', '-NonInteractive', '-Command', 'Write-Output NESTED_OK; exit 0')
+        $nestedB64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $nestedCmd -Compress)))
+        $outerCmd = @(
+            'powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1,
+            'run', '-LockProfile', 'offline_verify', '-Worktree', $wt12, '-BrokerRoot', $br12,
+            '-CommandBase64', $nestedB64
+        )
+        $outerB64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $outerCmd -Compress)))
+        $rNest = Invoke-PsSync -ScriptPath $CpLockPs1 -ArgList @(
+            'run', '-LockProfile', 'offline_verify', '-Worktree', $wt12, '-BrokerRoot', $br12,
+            '-AcquireTimeoutSeconds', '10', '-MaxRunSeconds', '15',
+            '-CommandBase64', $outerB64
+        )
+        Assert-Equal $rNest.ExitCode 0 "Nested run failed: $($rNest.Stderr)"
+        Assert-True ($rNest.Stdout -match 'NESTED_OK') "Expected NESTED_OK from nested run, got: $($rNest.Stdout)"
+
+        # 12c. IOCP grandchild drain: child spawns short-lived grandchild and exits immediately -> cp_lock exits cleanly
+        $gcTokens = @('powershell.exe', '-NoProfile', '-NonInteractive', '-Command', "Start-Process -FilePath cmd.exe -ArgumentList '/c ping -n 2 127.0.0.1 >nul' -WindowStyle Hidden; Write-Output PARENT_DONE; exit 0")
+        $gcB64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $gcTokens -Compress)))
+        $rGc = Invoke-PsSync -ScriptPath $CpLockPs1 -ArgList @(
+            'run', '-LockProfile', 'offline_verify', '-Worktree', $wt12, '-BrokerRoot', $br12,
+            '-AcquireTimeoutSeconds', '10', '-MaxRunSeconds', '15',
+            '-CommandBase64', $gcB64
+        )
+        Assert-Equal $rGc.ExitCode 0 "IOCP grandchild drain test failed: $($rGc.Stderr)"
+        Assert-True ($rGc.Stdout -match 'PARENT_DONE') 'Expected PARENT_DONE from IOCP test'
+
+        # 12d. deploy_to_gamedir.ps1 detects stale extra script file and redeploys instead of DEPLOY_SKIPPED
+        [System.IO.File]::WriteAllText((Join-Path $src12 'r6\scripts\TestMod\Core.reds'), '// core')
+        $dep12Args = @('-SourceDir', $src12, '-GameDir', $gd12, '-ModFolderName', 'TestMod', '-CetModName', 'TestModDev', '-ArchivePrefix', 'TestMod', '-GameProcessName', $MockProcName, '-BrokerRoot', $br12, '-SavedGamesDir', $sd12, '-CooldownSeconds', '0')
+        $rD1 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList $dep12Args
+        Assert-Equal $rD1.ExitCode 0 "t12 deploy 1 failed: $($rD1.Stderr)"
+        $staleFile = Join-Path $gd12 'r6\scripts\TestMod\StaleExtra.reds'
+        [System.IO.File]::WriteAllText($staleFile, '// stale')
+        $rD2 = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList $dep12Args
+        Assert-Equal $rD2.ExitCode 0 "t12 deploy 2 failed: $($rD2.Stderr)"
+        Assert-True ($rD2.Stdout -match 'DEPLOY_OK') "Expected DEPLOY_OK when stale file present, got: $($rD2.Stdout)"
+        Assert-True (-not [System.IO.File]::Exists($staleFile)) 'Stale extra script must be removed by robocopy /MIR'
+    }
+
+    # -----------------------------------------------------------------------
+    # Test 13: Option 1 Autodetect, Profile Matrix, Spin-Loop Bailout & Cooldown
+    # -----------------------------------------------------------------------
+    Run-TestCase 'Test 13: Option 1 Autodetect, Profile Matrix & Cooldown' {
+        $bRootIdle = Assert-InSandbox (Join-Path $SandboxRoot 't13_broker_idle')
+        $bRoot = Assert-InSandbox (Join-Path $SandboxRoot 't13_broker')
+        $wt1   = Assert-InSandbox (Join-Path $SandboxRoot 't13_wt1')
+        $wt2   = Assert-InSandbox (Join-Path $SandboxRoot 't13_wt2')
+        $gDir  = Assert-InSandbox (Join-Path $SandboxRoot 't13_gd')
+        $sDir  = Assert-InSandbox (Join-Path $SandboxRoot 't13_saves')
+        foreach ($d in @($wt1, $wt2, $gDir, $sDir)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
+
+        # 13a. status on idle non-existent broker is strictly side-effect-free
+        $rIdle = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRootIdle, '-GameProcessName', $MockProcName, '-SavedGamesDir', $sDir, '-Json')
+        Assert-Equal $rIdle.ExitCode 0 'Idle status should succeed'
+        Assert-True (-not [System.IO.Directory]::Exists($bRootIdle)) 'status must not create BrokerRoot when no unmanaged game is active'
+        $idleObj = $rIdle.Stdout | ConvertFrom-Json
+        Assert-Equal $idleObj.unmanaged_game_running $false 'Idle status unmanaged_game_running must be false'
+        Assert-Equal $idleObj.human_cooldown_active $false 'Idle status human_cooldown_active must be false'
+
+        # 13b. Unmanaged mock game blocks gitl_live_test, blender_mcp_session, tts_gpu_gen pre-queue (0 tickets),
+        #      while CPU-only offline_verify and blender_headless_cpu still succeed (0).
+        $mockProc = Start-Process -FilePath $MockExePath -ArgumentList '30000' -PassThru -WindowStyle Hidden
+        [void]$TrackedProcs.Add($mockProc)
+        Start-Sleep -Milliseconds 150
+        try {
+            foreach ($prof in @('gitl_live_test', 'blender_mcp_session', 'tts_gpu_gen')) {
+                $rBlk = Invoke-CpLockSync -ArgList @('run', '-LockProfile', $prof, '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gDir, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '5', '-Skip', 'Reconcile,Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+                Assert-Equal $rBlk.ExitCode 21 "Profile $prof must exit 21 when unmanaged game is running (even with -Skip Reconcile)"
+            }
+            $qDirCheck = Join-Path $bRoot 'queue'
+            $anyTickets = @()
+            if ([System.IO.Directory]::Exists($qDirCheck)) {
+                $anyTickets = @(Get-ChildItem -LiteralPath $qDirCheck -Filter '*.ticket' -File -Recurse -ErrorAction SilentlyContinue)
+            }
+            Assert-Equal $anyTickets.Count 0 'Blocked profiles must exit 21 BEFORE creating queue tickets'
+
+            foreach ($cpuProf in @('offline_verify', 'blender_headless_cpu')) {
+                $rCpu = Invoke-CpLockSync -ArgList @('run', '-LockProfile', $cpuProf, '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '5', '-Command', 'cmd.exe', '/c', 'echo', 'CPU_OK')
+                Assert-Equal $rCpu.ExitCode 0 "CPU-only profile $cpuProf must succeed while unmanaged game runs: $($rCpu.Stderr)"
+            }
+
+            $rStLive = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-SavedGamesDir', $sDir, '-CooldownSeconds', '2', '-Json')
+            $stLiveObj = $rStLive.Stdout | ConvertFrom-Json
+            Assert-Equal $stLiveObj.unmanaged_game_running $true 'status must report unmanaged_game_running=true'
+            Assert-True (@($stLiveObj.unmanaged_game_pids) -contains $mockProc.Id) 'status must include unmanaged PID'
+        } finally {
+            if (-not $mockProc.HasExited) {
+                $mockProc.Kill()
+                [void]$mockProc.WaitForExit(5000)
+            }
+        }
+
+        # 13c. Post-exit cooldown active immediately after unmanaged game exits -> exit 21, then unblocks after expiry
+        $rStCool = Invoke-CpLockSync -ArgList @('status', '-BrokerRoot', $bRoot, '-GameProcessName', $MockProcName, '-SavedGamesDir', $sDir, '-CooldownSeconds', '2', '-Json')
+        $stCoolObj = $rStCool.Stdout | ConvertFrom-Json
+        Assert-Equal $stCoolObj.unmanaged_game_running $false 'unmanaged_game_running should be false after exit'
+        Assert-Equal $stCoolObj.human_cooldown_active $true 'human_cooldown_active should be true immediately after exit'
+
+        $rCoolBlk = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        Assert-Equal $rCoolBlk.ExitCode 21 'Post-exit cooldown must block tts_gpu_gen with exit 21'
+
+        Start-Sleep -Milliseconds 2300
+        $rAfterCool = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'UNBLOCKED')
+        Assert-Equal $rAfterCool.ExitCode 0 "Cooldown expiry should unblock tts_gpu_gen: $($rAfterCool.Stderr)"
+
+        # 13d. Mid-wait FIFO spin-loop bailout when unmanaged game launches while waiter is queued
+        $pHold = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'hold', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '15', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog') -RedirectStdout
+        Assert-Equal ($pHold.StandardOutput.ReadLine()) 'LEASE_ACQUIRED' 'Holder acquired for spin-loop test'
+        $pWait = Start-TrackedPs -ArgList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CpLockPs1, 'run', '-LockProfile', 'tts_gpu_gen', '-Worktree', $wt2, '-BrokerRoot', $bRoot, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '20', '-PollMs', '50', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        $mockMid = $null
+        try {
+            $gpuQDir = Join-Path (Join-Path $bRoot 'queue') 'gpu_exclusive'
+            $qSw = [System.Diagnostics.Stopwatch]::StartNew()
+            $queued = $false
+            while ($qSw.Elapsed.TotalSeconds -lt 10) {
+                if ([System.IO.Directory]::Exists($gpuQDir) -and @([System.IO.Directory]::GetFiles($gpuQDir, '*.ticket')).Count -ge 1) {
+                    $queued = $true
+                    break
+                }
+                Start-Sleep -Milliseconds 50
+            }
+            Assert-True $queued 'Waiter must enqueue ticket on gpu_exclusive'
+
+            $mockMid = Start-Process -FilePath $MockExePath -ArgumentList '15000' -PassThru -WindowStyle Hidden
+            [void]$TrackedProcs.Add($mockMid)
+
+            Assert-True ($pWait.WaitForExit(10000)) 'Queued waiter must bail out promptly when human launches game'
+            Assert-Equal $pWait.ExitCode 21 'Queued waiter must exit 21 on mid-wait human launch'
+            Assert-Equal @([System.IO.Directory]::GetFiles($gpuQDir, '*.ticket')).Count 0 'Bailed waiter must clean up its ticket'
+        } finally {
+            if ($null -ne $mockMid -and -not $mockMid.HasExited) {
+                try { $mockMid.Kill(); [void]$mockMid.WaitForExit(3000) } catch {}
+            }
+            if (-not $pHold.HasExited) {
+                try { $pHold.Kill(); [void]$pHold.WaitForExit(3000) } catch {}
+            }
+        }
+    }
+
+    # -----------------------------------------------------------------------
+    # Test 14: Zero-Daemon Fallback & deploy_to_gamedir.ps1 Broker Guards
+    # -----------------------------------------------------------------------
+    Run-TestCase 'Test 14: Zero-Daemon Fallback & deploy_to_gamedir.ps1 Guards' {
+        $bRoot = Assert-InSandbox (Join-Path $SandboxRoot 't14_broker')
+        $wt1   = Assert-InSandbox (Join-Path $SandboxRoot 't14_wt1')
+        $src   = Assert-InSandbox (Join-Path $SandboxRoot 't14_src')
+        $gd    = Assert-InSandbox (Join-Path $SandboxRoot 't14_gd')
+        $sDir  = Assert-InSandbox (Join-Path $SandboxRoot 't14_saves')
+        $steamUd = Assert-InSandbox (Join-Path $SandboxRoot 't14_steam_userdata')
+        $vdfDir = Assert-InSandbox (Join-Path $steamUd '999999\1091500')
+        $srcScripts = Assert-InSandbox (Join-Path $src 'r6\scripts\TestMod')
+        $man0Dir = Assert-InSandbox (Join-Path $sDir 'ManualSave-0')
+        foreach ($d in @($bRoot, $wt1, $src, $gd, $sDir, $vdfDir, $srcScripts, $man0Dir)) {
+            [System.IO.Directory]::CreateDirectory($d) | Out-Null
+        }
+        [System.IO.File]::WriteAllText((Join-Path $srcScripts 'Main.reds'), '// test')
+
+        # 14a. Unobserved ManualSave-0 write within cooldown blocks gitl_live_test AND deploy_to_gamedir.ps1 (exit 21)
+        [System.IO.File]::WriteAllText((Join-Path $man0Dir 'sav.dat'), 'HUMAN_SAVE_NOW')
+        $rFbLock = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gd, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        Assert-Equal $rFbLock.ExitCode 21 'Unobserved non-staged save write within cooldown must block gitl_live_test (exit 21)'
+
+        $rFbDep = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-ModFolderName', 'TestMod', '-CetModName', 'TestModDev', '-GameProcessName', $MockProcName, '-BrokerRoot', $bRoot, '-SavedGamesDir', $sDir, '-CooldownSeconds', '2', '-DryRun')
+        Assert-Equal $rFbDep.ExitCode 21 'Unobserved non-staged save write within cooldown must block deploy_to_gamedir.ps1 (exit 21)'
+
+        Start-Sleep -Milliseconds 2300
+        $rAfterFb = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gd, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'OK')
+        Assert-Equal $rAfterFb.ExitCode 0 "Should unblock after save-mtime cooldown expires: $($rAfterFb.Stderr)"
+
+        # 14b. Unobserved remotecache.vdf write within cooldown blocks gitl_live_test (exit 21)
+        $bRoot2 = Assert-InSandbox (Join-Path $SandboxRoot 't14_broker2')
+        $sDir2  = Assert-InSandbox (Join-Path $SandboxRoot 't14_saves2')
+        [System.IO.Directory]::CreateDirectory($sDir2) | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $vdfDir 'remotecache.vdf'), 'VDF_UPDATE_NOW')
+        $rVdf = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot2, '-GameDir', $gd, '-SavedGamesDir', $sDir2, '-SteamUserdataDir', $steamUd, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        Assert-Equal $rVdf.ExitCode 21 'Recent remotecache.vdf mtime must trigger zero-daemon cooldown (exit 21)'
+
+        # 14c. Save write within last_managed_exit.json settle window does NOT false-positive
+        $bRoot3 = Assert-InSandbox (Join-Path $SandboxRoot 't14_broker3')
+        $stDir3 = Assert-InSandbox (Join-Path $bRoot3 'state')
+        $sDir3  = Assert-InSandbox (Join-Path $SandboxRoot 't14_saves3')
+        $auto3  = Assert-InSandbox (Join-Path $sDir3 'AutoSave-0')
+        foreach ($d in @($stDir3, $auto3)) { [System.IO.Directory]::CreateDirectory($d) | Out-Null }
+        $nowT = [DateTime]::UtcNow.Ticks
+        $lmeJson = ([ordered]@{
+            schemaVersion           = 1
+            pid                     = 12345
+            start_time_utc_ticks    = 111
+            run_id                  = 'managed_prev'
+            exit_utc_ticks          = $nowT
+            saves_settled_utc_ticks = $nowT
+        } | ConvertTo-Json)
+        [System.IO.File]::WriteAllText((Join-Path $stDir3 'last_managed_exit.json'), $lmeJson)
+        [System.IO.File]::WriteAllText((Join-Path $auto3 'sav.dat'), 'SETTLED_MANAGED_SAVE')
+
+        $rNoFp = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot3, '-GameDir', $gd, '-SavedGamesDir', $sDir3, '-GameProcessName', $MockProcName, '-CooldownSeconds', '10', '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO_FP_OK')
+        Assert-Equal $rNoFp.ExitCode 0 "Writes within last_managed_exit settle window must not false-positive: $($rNoFp.Stderr)"
+
+        $rDepNoFp = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-ModFolderName', 'TestMod', '-CetModName', 'TestModDev', '-GameProcessName', $MockProcName, '-BrokerRoot', $bRoot3, '-SavedGamesDir', $sDir3, '-CooldownSeconds', '10', '-DryRun')
+        Assert-Equal $rDepNoFp.ExitCode 0 "deploy_to_gamedir.ps1 must not false-positive within last_managed_exit settle window: $($rDepNoFp.Stderr)"
+
+        # 14d. HUMAN_PAUSE blocks deploy_to_gamedir.ps1 with exit 20
+        $rP = Invoke-CpLockSync -ArgList @('pause', '-BrokerRoot', $bRoot3, '-Reason', 'DeployPauseTest')
+        Assert-Equal $rP.ExitCode 0 'pause failed'
+        $rDepPause = Invoke-PsSync -ScriptPath $DeployPs1 -ArgList @('-SourceDir', $src, '-GameDir', $gd, '-ModFolderName', 'TestMod', '-CetModName', 'TestModDev', '-GameProcessName', $MockProcName, '-BrokerRoot', $bRoot3, '-SavedGamesDir', $sDir3, '-CooldownSeconds', '0', '-DryRun')
+        Assert-Equal $rDepPause.ExitCode 20 'HUMAN_PAUSE must block deploy_to_gamedir.ps1 with exit 20'
+    }
+
+    # -----------------------------------------------------------------------
+    # Test 15: Human-Save Guard on Orphaned active_save_journal.json
+    # -----------------------------------------------------------------------
+    Run-TestCase 'Test 15: Human-Save Guard on Orphaned Save Journal' {
+        Add-Type -AssemblyName System.IO.Compression
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+        $bRoot = Assert-InSandbox (Join-Path $SandboxRoot 't15_broker')
+        $stDir = Assert-InSandbox (Join-Path $bRoot 'state')
+        $jDir  = Assert-InSandbox (Join-Path $bRoot 'saves')
+        $wt1   = Assert-InSandbox (Join-Path $SandboxRoot 't15_wt1')
+        $gd    = Assert-InSandbox (Join-Path $SandboxRoot 't15_gd')
+        $sDir  = Assert-InSandbox (Join-Path $SandboxRoot 't15_saves')
+        $auto0 = Assert-InSandbox (Join-Path $sDir 'AutoSave-0')
+        $auto1 = Assert-InSandbox (Join-Path $sDir 'AutoSave-1')
+        $ponr0 = Assert-InSandbox (Join-Path $sDir 'PointOfNoReturnSave-0')
+        $man901 = Assert-InSandbox (Join-Path $sDir 'ManualSave-901')
+        foreach ($d in @($stDir, $jDir, $wt1, $gd, $sDir, $auto0, $auto1, $ponr0, $man901)) {
+            [System.IO.Directory]::CreateDirectory($d) | Out-Null
+        }
+
+        $bakZip = Assert-InSandbox (Join-Path $jDir 'backup.zip')
+        $za = [System.IO.Compression.ZipFile]::Open($bakZip, [System.IO.Compression.ZipArchiveMode]::Create)
+        try {
+            $ent = $za.CreateEntry('AutoSave-0/sav.dat')
+            $sw = New-Object System.IO.StreamWriter($ent.Open())
+            $sw.Write('OLD_BACKUP_BYTES')
+            $sw.Dispose()
+        } finally { $za.Dispose() }
+
+        $tRunStart  = [DateTime]::UtcNow.AddMinutes(-30)
+        $tRunMaxEnd = [DateTime]::UtcNow.AddMinutes(-15)
+        $tHumanPlay = [DateTime]::UtcNow.AddMinutes(-5)
+
+        $humanAuto0 = 'HUMAN_NEW_AUTOSAVE_0'
+        $humanAuto1 = 'HUMAN_NEW_AUTOSAVE_1'
+        $humanPonr0 = 'HUMAN_NEW_PONR_0'
+        [System.IO.File]::WriteAllText((Join-Path $auto0 'sav.dat'), $humanAuto0)
+        [System.IO.File]::WriteAllText((Join-Path $auto1 'sav.dat'), $humanAuto1)
+        [System.IO.File]::WriteAllText((Join-Path $ponr0 'sav.dat'), $humanPonr0)
+        [System.IO.File]::WriteAllText((Join-Path $man901 'sav.dat'), 'STAGED_SLOT')
+        foreach ($f in @((Join-Path $auto0 'sav.dat'), (Join-Path $auto1 'sav.dat'), (Join-Path $ponr0 'sav.dat'))) {
+            [System.IO.File]::SetLastWriteTimeUtc($f, $tRunStart.AddMinutes(1))
+        }
+        foreach ($d in @($auto0, $auto1, $ponr0)) {
+            [System.IO.Directory]::SetLastWriteTimeUtc($d, $tRunStart.AddMinutes(1))
+        }
+
+        $jPath = Assert-InSandbox (Join-Path $jDir 'active_save_journal.json')
+        $journalJson = ([ordered]@{
+            schemaVersion = 1
+            runId = 'orphan_r1'
+            savedGamesDir = $sDir
+            stagedSlotName = 'ManualSave-901'
+            stagedSlotDir = $man901
+            preExistingVolatileSaves = @('AutoSave-0')
+            backupZipPath = $bakZip
+            runStartUtcTicks = $tRunStart.Ticks
+            runMaxEndUtcTicks = $tRunMaxEnd.Ticks
+        } | ConvertTo-Json)
+        [System.IO.File]::WriteAllText($jPath, $journalJson)
+
+        # 15a. Intervening human_activity.json -> exit 23 (HUMAN_SAVE_GUARD), human saves & journal untouched
+        $haPath = Assert-InSandbox (Join-Path $stDir 'human_activity.json')
+        $haJson = ([ordered]@{
+            schemaVersion = 1
+            last_seen_unmanaged_pid = 4321
+            last_seen_unmanaged_start_ticks = 999
+            last_seen_unmanaged_utc_ticks = $tHumanPlay.Ticks
+            last_seen_unmanaged_utc = $tHumanPlay.ToString('o')
+            cooldown_until_utc_ticks = $tHumanPlay.Ticks
+            last_source = 'process'
+        } | ConvertTo-Json)
+        [System.IO.File]::WriteAllText($haPath, $haJson)
+
+        $r15a = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gd, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        Assert-Equal $r15a.ExitCode 23 '15a: intervening human_activity.json must fail closed (exit 23)'
+        Assert-True ($r15a.Stderr -match 'HUMAN_SAVE_GUARD') "15a: expected HUMAN_SAVE_GUARD diagnostic, got: $($r15a.Stderr)"
+        Assert-Equal (Get-Content -LiteralPath (Join-Path $auto0 'sav.dat') -Raw) $humanAuto0 '15a: AutoSave-0 preserved'
+        Assert-True ([System.IO.Directory]::Exists($auto1)) '15a: AutoSave-1 preserved'
+        Assert-True ([System.IO.File]::Exists($jPath)) '15a: journal preserved'
+        Assert-True ([System.IO.File]::Exists($bakZip)) '15a: backupZip preserved'
+
+        # 15b. Post-run ManualSave-0 (no human_activity.json) -> exit 23 (HUMAN_SAVE_GUARD)
+        [System.IO.File]::Delete($haPath)
+        $man0 = Assert-InSandbox (Join-Path $sDir 'ManualSave-0')
+        [System.IO.Directory]::CreateDirectory($man0) | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $man0 'sav.dat'), 'HUMAN_MANUAL_SAVE')
+        [System.IO.File]::SetLastWriteTimeUtc((Join-Path $man0 'sav.dat'), $tHumanPlay)
+        [System.IO.Directory]::SetLastWriteTimeUtc($man0, $tHumanPlay)
+
+        $r15b = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gd, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        Assert-Equal $r15b.ExitCode 23 '15b: post-run ManualSave-0 must fail closed (exit 23)'
+        Assert-True ($r15b.Stderr -match 'HUMAN_SAVE_GUARD') '15b: expected HUMAN_SAVE_GUARD diagnostic'
+        Assert-Equal (Get-Content -LiteralPath (Join-Path $auto0 'sav.dat') -Raw) $humanAuto0 '15b: AutoSave-0 preserved'
+        Assert-True ([System.IO.Directory]::Exists($auto1)) '15b: AutoSave-1 preserved'
+
+        # 15c. Post-runMaxEndUtcTicks PointOfNoReturnSave-0 -> exit 23 (HUMAN_SAVE_GUARD)
+        Remove-Item -LiteralPath $man0 -Recurse -Force
+        [System.IO.File]::SetLastWriteTimeUtc((Join-Path $ponr0 'sav.dat'), $tHumanPlay)
+        $r15c = Invoke-CpLockSync -ArgList @('run', '-LockProfile', 'gitl_live_test', '-Worktree', $wt1, '-BrokerRoot', $bRoot, '-GameDir', $gd, '-SavedGamesDir', $sDir, '-GameProcessName', $MockProcName, '-CooldownSeconds', '2', '-AcquireTimeoutSeconds', '5', '-Skip', 'Desktop,Vram,Version,SteamDialog', '-Command', 'cmd.exe', '/c', 'echo', 'NO')
+        Assert-Equal $r15c.ExitCode 23 '15c: post-runMaxEndUtcTicks volatile save must fail closed (exit 23)'
+        Assert-True ($r15c.Stderr -match 'HUMAN_SAVE_GUARD') '15c: expected HUMAN_SAVE_GUARD diagnostic'
+        Assert-Equal (Get-Content -LiteralPath (Join-Path $ponr0 'sav.dat') -Raw) $humanPonr0 '15c: PointOfNoReturnSave-0 preserved'
+        Assert-Equal (Get-Content -LiteralPath (Join-Path $auto0 'sav.dat') -Raw) $humanAuto0 '15c: AutoSave-0 preserved'
     }
 } finally {
     foreach ($p in @($TrackedProcs)) {

@@ -32,8 +32,11 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$BrokerRoot = Join-Path $env:LOCALAPPDATA 'cp_broker'
-$ManagedGamePath = Join-Path (Join-Path $BrokerRoot 'state') 'managed_game.json'
+$BrokerRoot = if (-not [string]::IsNullOrWhiteSpace($env:CP_LOCK_BROKER_ROOT)) { $env:CP_LOCK_BROKER_ROOT } else { Join-Path $env:LOCALAPPDATA 'cp_broker' }
+$BrokerStateDir = Join-Path $BrokerRoot 'state'
+$ManagedGamePath = Join-Path $BrokerStateDir 'managed_game.json'
+$HumanActivityPath = Join-Path $BrokerStateDir 'human_activity.json'
+$LastManagedExitPath = Join-Path $BrokerStateDir 'last_managed_exit.json'
 $SaveJournalPath = Join-Path (Join-Path $BrokerRoot 'saves') 'active_save_journal.json'
 $SaveBackupsDir = Join-Path (Join-Path $BrokerRoot 'saves') 'backups'
 $SavedGamesDir = Join-Path (Join-Path (Join-Path $env:USERPROFILE 'Saved Games') 'CD Projekt Red') 'Cyberpunk 2077'
@@ -515,13 +518,130 @@ function Invoke-PruneSaveBackups {
     return $deleted
 }
 
+function Get-SaveDirNewestWriteUtcTicks {
+    param([string]$DirPath)
+    if ([string]::IsNullOrWhiteSpace($DirPath) -or -not (Test-Path -LiteralPath $DirPath)) { return [long]0 }
+    $newest = [long]0
+    try {
+        foreach ($f in [System.IO.Directory]::GetFiles($DirPath, '*', [System.IO.SearchOption]::AllDirectories)) {
+            try {
+                $t = [System.IO.File]::GetLastWriteTimeUtc($f).Ticks
+                if ($t -gt $newest) { $newest = $t }
+            } catch {}
+        }
+    } catch {}
+    if ($newest -le 0) {
+        try { $newest = [System.IO.Directory]::GetLastWriteTimeUtc($DirPath).Ticks } catch {}
+    }
+    return $newest
+}
+
+function Write-LastManagedExitRecord {
+    param(
+        [string]$RecordPath = $LastManagedExitPath,
+        [int]$GamePid = 0,
+        [long]$StartFileTimeTicks = 0,
+        [string]$CurrentRunId = '',
+        [long]$ExitUtcTicks = 0,
+        [long]$SavesSettledUtcTicks = 0
+    )
+    if ([string]::IsNullOrWhiteSpace($RecordPath)) { return }
+    $existing = $null
+    if ([System.IO.File]::Exists($RecordPath)) {
+        try { $existing = Get-Content -LiteralPath $RecordPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
+    }
+    $nowTicks = [DateTime]::UtcNow.Ticks
+    if ($GamePid -le 0 -and $null -ne $existing -and $null -ne $existing.PSObject.Properties['pid']) { $GamePid = [int]$existing.pid }
+    if ($StartFileTimeTicks -le 0 -and $null -ne $existing -and $null -ne $existing.PSObject.Properties['start_time_utc_ticks']) { $StartFileTimeTicks = [long]$existing.start_time_utc_ticks }
+    if ([string]::IsNullOrWhiteSpace($CurrentRunId) -and $null -ne $existing -and $null -ne $existing.PSObject.Properties['run_id']) { $CurrentRunId = [string]$existing.run_id }
+    if ($ExitUtcTicks -le 0) {
+        $prevExit = if ($null -ne $existing -and $null -ne $existing.PSObject.Properties['exit_utc_ticks']) { [long]$existing.exit_utc_ticks } else { [long]0 }
+        $ExitUtcTicks = if ($prevExit -gt 0) { $prevExit } else { $nowTicks }
+    }
+    if ($SavesSettledUtcTicks -le 0) {
+        $prevSettle = if ($null -ne $existing -and $null -ne $existing.PSObject.Properties['saves_settled_utc_ticks']) { [long]$existing.saves_settled_utc_ticks } else { [long]0 }
+        $SavesSettledUtcTicks = [Math]::Max($prevSettle, $ExitUtcTicks)
+    }
+    $rec = [ordered]@{
+        schemaVersion           = 1
+        pid                     = $GamePid
+        start_time_utc_ticks    = $StartFileTimeTicks
+        run_id                  = $CurrentRunId
+        exit_utc_ticks          = $ExitUtcTicks
+        saves_settled_utc_ticks = $SavesSettledUtcTicks
+    }
+    Write-TextAtomic -Path $RecordPath -Content ($rec | ConvertTo-Json -Depth 4)
+}
+
+function Assert-HumanSaveGuardSafe {
+    param(
+        [object]$JournalObj,
+        [string]$SavedGamesDirNorm,
+        [string]$StateDir = $BrokerStateDir,
+        [bool]$WitnessedManagedCleanup = $false
+    )
+    $runStartTicks = if ($null -ne $JournalObj.PSObject.Properties['runStartUtcTicks']) { [long]$JournalObj.runStartUtcTicks } else { [long]0 }
+    if ($runStartTicks -le 0) { return }
+
+    $haFile = Join-Path $StateDir 'human_activity.json'
+    if ([System.IO.File]::Exists($haFile)) {
+        try {
+            $haObj = Get-Content -LiteralPath $haFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            $lastUnm = if ($null -ne $haObj.PSObject.Properties['last_seen_unmanaged_utc_ticks']) { [long]$haObj.last_seen_unmanaged_utc_ticks } else { [long]0 }
+            if ($lastUnm -ge $runStartTicks) {
+                throw "HUMAN_SAVE_GUARD: human_activity.json recorded unmanaged session ($lastUnm >= runStartUtcTicks $runStartTicks). Refusing save-journal replay."
+            }
+        } catch {
+            if ($_.Exception.Message -match 'HUMAN_SAVE_GUARD') { throw }
+            throw "HUMAN_SAVE_GUARD: failed to parse human_activity.json (fail-closed): $($_.Exception.Message)"
+        }
+    }
+
+    if ($WitnessedManagedCleanup) { return }
+
+    $runMaxEndTicks = if ($null -ne $JournalObj.PSObject.Properties['runMaxEndUtcTicks']) { [long]$JournalObj.runMaxEndUtcTicks } else { [long]0 }
+    $jRunId = if ($null -ne $JournalObj.PSObject.Properties['runId']) { [string]$JournalObj.runId } else { '' }
+    $matchedExitTicks = [long]0
+    $lmeFile = Join-Path $StateDir 'last_managed_exit.json'
+    if (-not [string]::IsNullOrWhiteSpace($jRunId) -and [System.IO.File]::Exists($lmeFile)) {
+        try {
+            $lmeObj = Get-Content -LiteralPath $lmeFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            $lmeRun = if ($null -ne $lmeObj.PSObject.Properties['run_id']) { [string]$lmeObj.run_id } else { '' }
+            $lmeEx  = if ($null -ne $lmeObj.PSObject.Properties['exit_utc_ticks']) { [long]$lmeObj.exit_utc_ticks } else { [long]0 }
+            if ($lmeRun -eq $jRunId -and $lmeEx -gt 0) { $matchedExitTicks = $lmeEx }
+        } catch {}
+    }
+
+    if (Test-Path -LiteralPath $SavedGamesDirNorm) {
+        foreach ($sd in @(Get-ChildItem -LiteralPath $SavedGamesDirNorm -Directory -ErrorAction SilentlyContinue)) {
+            if ($sd.Name -match '^ManualSave-9\d\d$') { continue }
+            $isVol = ($sd.Name -match '^(AutoSave|QuickSave|PointOfNoReturnSave|EndGameSave)-\d+$')
+            $newest = Get-SaveDirNewestWriteUtcTicks -DirPath $sd.FullName
+            if (-not $isVol) {
+                if ($newest -gt $runStartTicks) {
+                    throw "HUMAN_SAVE_GUARD: non-volatile save '$($sd.Name)' modified after runStartUtcTicks ($newest > $runStartTicks). Refusing orphaned save-journal replay."
+                }
+            } else {
+                if ($runMaxEndTicks -gt 0 -and $newest -gt $runMaxEndTicks) {
+                    throw "HUMAN_SAVE_GUARD: volatile save '$($sd.Name)' modified after runMaxEndUtcTicks ($newest > $runMaxEndTicks). Refusing orphaned save-journal replay."
+                }
+                if ($matchedExitTicks -gt 0 -and $newest -gt ($matchedExitTicks + 50000000L)) {
+                    throw "HUMAN_SAVE_GUARD: volatile save '$($sd.Name)' modified >5s after managed exit ($newest > $matchedExitTicks). Refusing orphaned save-journal replay."
+                }
+            }
+        }
+    }
+}
+
 function Invoke-SaveJournalRecovery {
     param(
         [string]$JournalPath,
         [string]$ExpectedSavedGamesDir,
         [bool]$GameIsRunning = $false,
         [string]$BackupsDir = '',
-        [int]$KeepCount = -1
+        [int]$KeepCount = -1,
+        [bool]$WitnessedManagedCleanup = $false,
+        [string]$StateDir = $BrokerStateDir
     )
     if (-not [System.IO.File]::Exists($JournalPath)) {
         return $false
@@ -547,6 +667,8 @@ function Invoke-SaveJournalRecovery {
     if (-not $actualSlotDir.Equals($expectedSlotDir, [StringComparison]::OrdinalIgnoreCase)) {
         throw "Save-journal stagedSlotDir mismatch: '$actualSlotDir' vs '$expectedSlotDir'"
     }
+
+    Assert-HumanSaveGuardSafe -JournalObj $jObj -SavedGamesDirNorm $normExpected -StateDir $StateDir -WitnessedManagedCleanup $WitnessedManagedCleanup
 
     $backupZip = [string]$jObj.backupZipPath
     $tmpRestore = Join-Path $env:TEMP ("cb2078_restore_{0}_{1}" -f $PID, ([Guid]::NewGuid().ToString('N').Substring(0, 8)))
@@ -586,6 +708,10 @@ function Invoke-SaveJournalRecovery {
         }
 
         Remove-Item -LiteralPath $JournalPath -Force
+        $jRunId = if ($null -ne $jObj.PSObject.Properties['runId']) { [string]$jObj.runId } else { '' }
+        try {
+            Write-LastManagedExitRecord -RecordPath (Join-Path $StateDir 'last_managed_exit.json') -CurrentRunId $jRunId -SavesSettledUtcTicks ([DateTime]::UtcNow.Ticks)
+        } catch {}
         $effectiveKeep = if ($KeepCount -ge 0) { $KeepCount } else { $KeepBackupZips }
         if (-not [string]::IsNullOrWhiteSpace($BackupsDir)) {
             $null = Invoke-PruneSaveBackups -BackupsDir $BackupsDir -JournalPath $JournalPath -KeepCount $effectiveKeep
@@ -648,6 +774,16 @@ function Stage-DisposableSaveFixture {
         }
     }
 
+    $runStartTicks = [DateTime]::UtcNow.Ticks
+    $effMaxRunSec = 900
+    $envMaxSec = 0
+    if (-not [string]::IsNullOrWhiteSpace($env:CP_LOCK_MAX_RUN_SECONDS) -and [int]::TryParse($env:CP_LOCK_MAX_RUN_SECONDS, [ref]$envMaxSec) -and $envMaxSec -gt 0) {
+        $effMaxRunSec = $envMaxSec
+    } elseif ($MaxRunSeconds -gt 0) {
+        $effMaxRunSec = $MaxRunSeconds
+    }
+    $runMaxEndTicks = $runStartTicks + ([long]($effMaxRunSec + 120) * 10000000L)
+
     $journalObj = [ordered]@{
         schemaVersion            = 1
         runId                    = $CurrentRunId
@@ -656,7 +792,8 @@ function Stage-DisposableSaveFixture {
         stagedSlotDir            = $slotDir
         preExistingVolatileSaves = @($preExistingNames)
         backupZipPath            = $backupZipPath
-        runStartUtcTicks         = [DateTime]::UtcNow.Ticks
+        runStartUtcTicks         = $runStartTicks
+        runMaxEndUtcTicks        = $runMaxEndTicks
     }
     Write-TextAtomic -Path $JournalPath -Content ($journalObj | ConvertTo-Json -Depth 6)
 
@@ -1264,6 +1401,35 @@ if ($SelfTest) {
             if (-not (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2078_Voices_FrenchVanilla.archive'))) { throw 'FrenchVanilla not restored' }
             if (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2078_Voices_Chatterbox.archive')) { throw 'Chatterbox not removed on restore' }
         }
+
+        Run-UnitTest 'Human-Save Guard on orphaned active_save_journal.json' {
+            $hsgSaves = Join-Path $stRoot 'hsg_saves'
+            $hsgState = Join-Path $stRoot 'hsg_state'
+            $hsgAuto0 = Join-Path $hsgSaves 'AutoSave-0'
+            $hsgMan0  = Join-Path $hsgSaves 'ManualSave-0'
+            $hsgMan901 = Join-Path $hsgSaves 'ManualSave-901'
+            foreach ($d in @($hsgSaves, $hsgState, $hsgAuto0, $hsgMan0, $hsgMan901)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+            [System.IO.File]::WriteAllText((Join-Path $hsgAuto0 'sav.dat'), 'HUMAN_AUTOSAVE')
+            [System.IO.File]::WriteAllText((Join-Path $hsgMan0 'sav.dat'), 'HUMAN_MANUAL')
+            [System.IO.File]::WriteAllText((Join-Path $hsgMan901 'sav.dat'), 'STAGED')
+            $tOld = [DateTime]::UtcNow.AddMinutes(-20)
+            [System.IO.File]::SetLastWriteTimeUtc((Join-Path $hsgMan0 'sav.dat'), [DateTime]::UtcNow.AddMinutes(-5))
+            $hsgJ = Join-Path $stRoot 'hsg_journal.json'
+            $hsgObj = [ordered]@{
+                schemaVersion = 1; runId = 'hsg1'; savedGamesDir = $hsgSaves; stagedSlotName = 'ManualSave-901'; stagedSlotDir = $hsgMan901;
+                preExistingVolatileSaves = @(); backupZipPath = ''; runStartUtcTicks = $tOld.Ticks; runMaxEndUtcTicks = $tOld.AddMinutes(5).Ticks
+            }
+            Write-TextAtomic -Path $hsgJ -Content ($hsgObj | ConvertTo-Json -Depth 6)
+            $threwHsg = $false
+            try {
+                $null = Invoke-SaveJournalRecovery -JournalPath $hsgJ -ExpectedSavedGamesDir $hsgSaves -GameIsRunning $false -WitnessedManagedCleanup $false -StateDir $hsgState
+            } catch {
+                if ($_.Exception.Message -match 'HUMAN_SAVE_GUARD') { $threwHsg = $true }
+            }
+            if (-not $threwHsg -or -not (Test-Path -LiteralPath (Join-Path $hsgAuto0 'sav.dat')) -or -not (Test-Path -LiteralPath $hsgJ)) {
+                throw 'Human-Save Guard did not fail closed or mutated saves/journal'
+            }
+        }
     } finally {
         if (Test-Path -LiteralPath $stRoot) {
             Remove-Item -LiteralPath $stRoot -Recurse -Force -ErrorAction SilentlyContinue
@@ -1628,6 +1794,10 @@ try {
         if ([System.IO.File]::Exists($ManagedGamePath)) {
             Remove-Item -LiteralPath $ManagedGamePath -Force -ErrorAction SilentlyContinue
         }
+        $nowExitTicks = [DateTime]::UtcNow.Ticks
+        try {
+            Write-LastManagedExitRecord -RecordPath $LastManagedExitPath -GamePid $managedProc.Id -StartFileTimeTicks $managedTicks -CurrentRunId $RunId -ExitUtcTicks $nowExitTicks -SavesSettledUtcTicks $nowExitTicks
+        } catch {}
     }
     if ($voicePackSwapped) {
         $stillRunningVp = (@(Get-Process -Name 'Cyberpunk2077' -ErrorAction SilentlyContinue).Count -gt 0)
@@ -1643,7 +1813,7 @@ try {
     if (-not [string]::IsNullOrEmpty($stagedSlotName) -and [System.IO.File]::Exists($SaveJournalPath)) {
         $stillRunning = (@(Get-Process -Name 'Cyberpunk2077' -ErrorAction SilentlyContinue).Count -gt 0)
         if (-not $stillRunning) {
-            try { $null = Invoke-SaveJournalRecovery -JournalPath $SaveJournalPath -ExpectedSavedGamesDir $SavedGamesDir -GameIsRunning $false -BackupsDir $SaveBackupsDir -KeepCount $KeepBackupZips } catch {
+            try { $null = Invoke-SaveJournalRecovery -JournalPath $SaveJournalPath -ExpectedSavedGamesDir $SavedGamesDir -GameIsRunning $false -BackupsDir $SaveBackupsDir -KeepCount $KeepBackupZips -WitnessedManagedCleanup $true } catch {
                 Write-Warning "Save-journal teardown failed: $($_.Exception.Message)"
             }
         }

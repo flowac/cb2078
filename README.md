@@ -62,9 +62,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 resu
 | `0` | Success (or wrapped payload exited `0`). |
 | `2` | CLI usage error, invalid parameter, or disallowed nested lock-upgrade attempt. |
 | `20` | Blocked by `HUMAN_PAUSE` sentinel (`%LOCALAPPDATA%\cp_broker\HUMAN_PAUSE`). |
-| `21` | Human-owned / unmanaged game process (`Cyberpunk2077`) is currently running (never killed). |
+| `21` | Human-owned / unmanaged game process (`Cyberpunk2077`) is running or post-exit 30s human cooldown (`human_activity.json`) is active (never killed; enforced pre-queue, in FIFO spin-loop, in `Invoke-PreAcquireReconcile` for `gitl_live_test`/`blender_mcp_session`/`tts_gpu_gen`, and in `deploy_to_gamedir.ps1`). |
 | `22` | Lock acquisition timed out (`-AcquireTimeoutSeconds` exceeded). |
-| `23` | Pre-acquire safety gate failed (Desktop probe, VRAM threshold, Patch 2.51 version mismatch, Steam conflict/update dialog, or fail-closed save-journal validation error). |
+| `23` | Pre-acquire safety gate failed (Desktop probe, VRAM threshold, Patch 2.51 version mismatch, Steam conflict/update dialog, or fail-closed save-journal / `HUMAN_SAVE_GUARD` validation error). |
 | `124` | Wrapped payload exceeded `-MaxRunSeconds` and was terminated via Win32 Job Object (`TerminateJobObject`). |
 | *Other* | Exact Win32 exit code passed through from the wrapped payload process (`GetExitCodeProcess`). |
 
