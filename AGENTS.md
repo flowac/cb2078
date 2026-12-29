@@ -1,8 +1,11 @@
 # cb2078 - Cyberpunk 2077 (Patch 2.51) Agent Playbook
 
 Read only the doc(s) relevant to your task before planning, auditing, or editing:
+- `docs/ARCHITECTURE.md` - Authoritative `edgerunners2078_*` fact registry, 6-module map, dialog hub IDs (`207801..207899`), and `q204_reborn` compatibility contract.
+- `README.md` - Repository layout, `cp_lock.ps1` exit-code contract, offline build/verify commands, and live/warm GITL runner usage.
 - `../cp-devkit/docs/REDENGINE_251_QUIRKS.md` - Reusable Patch 2.51 REDscript, UI, thread-safety, ArchiveXL, WolvenKit, rigging, audio, and CET guardrails.
 - `../cp-devkit/docs/TIMESHARE_ARCHITECTURE.md` - Multi-agent host timeshare architecture (`%LOCALAPPDATA%\cp_broker`), global lock order, and pre-acquire reconciler contract.
+- **`/pi` Swarm Brief & Warm GITL Workflow**: Fresh Stage 1 (`ingest`), Stage 2 (`plan`), and Stage 4 (`author`) workers do not inherit previously read docs — explicitly list `AGENTS.md`, `docs/ARCHITECTURE.md`, `../cp-devkit/docs/REDENGINE_251_QUIRKS.md`, and `../cp-devkit/docs/TIMESHARE_ARCHITECTURE.md` in every brief. For fast inner-loop scenario/Lua iteration (`~2-8s` per batch), start `tools/run_live_tests_2078.ps1 -WarmServe` inside one outer `cp_lock.ps1 run -LockProfile gitl_live_test` lease and iterate with `-WarmSend [-ReloadSave]`, `-WarmStatus`, and `-StopWarm` (always `-StopWarm` -> `deploy_to_gamedir.ps1` -> restart after `.reds`/`.yaml`/`.archive` edits); final sign-off always requires a cold one-shot `-LaunchGame -ExitAfterRun` run.
 
 ## 1. Non-Negotiable Patch 2.51 Guardrails
 
@@ -32,7 +35,7 @@ Read only the doc(s) relevant to your task before planning, auditing, or editing
 
 ## 3. Global Save-Journal Producer Contract (`active_save_journal.json`)
 
-When a future live GITL test runner stages disposable saves into `<SavedGames>`, it MUST coordinate crash recovery with `cp_lock.ps1` by atomically writing `%LOCALAPPDATA%\cp_broker\saves\active_save_journal.json` **before** staging any save files (and removing it only after normal teardown completes):
+`tools/run_live_tests_2078.ps1` coordinates live GITL crash recovery and exclusive dev-harness isolation with `cp_lock.ps1` by staging `Edgerunners2078Dev` exclusively from the active worktree (purging sibling `Edgerunners207*Dev` dirs on start and removing all `Edgerunners207*Dev` dirs on teardown after archiving logs and pruning `test_results` to the newest `10` runs) and atomically writing `%LOCALAPPDATA%\cp_broker\saves\active_save_journal.json` **before** staging any disposable `ManualSave-9xx` fixture into `<SavedGames>` (removing it only after normal teardown completes):
 
 ```json
 {
@@ -41,6 +44,7 @@ When a future live GITL test runner stages disposable saves into `<SavedGames>`,
   "savedGamesDir": "<SavedGames>",
   "stagedSlotName": "ManualSave-901",
   "stagedSlotDir": "<SavedGames>\\ManualSave-901",
+  "stagedSlotDirs": ["<SavedGames>\\ManualSave-901"],
   "preExistingVolatileSaves": ["AutoSave-0"],
   "backupZipPath": "%LOCALAPPDATA%\\cp_broker\\saves\\backups\\20261225_120000_abcd1234.zip",
   "runStartUtcTicks": 639000000000000000,
@@ -49,7 +53,8 @@ When a future live GITL test runner stages disposable saves into `<SavedGames>`,
 ```
 
 - **Write Atomicity**: Write to a sibling temp file in `%LOCALAPPDATA%\cp_broker\saves\` and replace via `[IO.File]::Replace` / `[IO.File]::Move`.
-- **Fail-Closed Replay & Human-Save Guard**: On the next `game_runtime` acquisition (when 0 game processes are running), `cp_lock.ps1` validates `schemaVersion == 1`, exact normalized `savedGamesDir` match, `stagedSlotDir` direct-child `^ManualSave-9\d\d$` match, the `HUMAN_SAVE_GUARD` (refusing replay if `human_activity.json`, post-run `ManualSave-0..899`, or post-`runMaxEndUtcTicks` volatile saves indicate intervening human play), and zip-slip-free backup extraction to temp **before** deleting any file in `<SavedGames>`. Any mismatch or guard trigger exits `23` without mutating saves.
+- **Optional Additive `stagedSlotDirs` (Warm Pre-Staging)**: Because Patch 2.51 caches `<SavedGames>` at boot, `-WarmServe` pre-stages repo fixtures into distinct `^ManualSave-9\d\d$` slots before launching `Cyberpunk2077.exe` and records all of them in `"stagedSlotDirs"` so teardown and crash recovery clean every pre-staged slot.
+- **Fail-Closed Replay & Human-Save Guard**: On the next `game_runtime` acquisition (when 0 game processes are running), `cp_lock.ps1` validates `schemaVersion == 1`, exact normalized `savedGamesDir` match, `stagedSlotDir` (and every `stagedSlotDirs` entry) direct-child `^ManualSave-9\d\d$` match, the `HUMAN_SAVE_GUARD` (refusing replay if `human_activity.json`, post-run `ManualSave-0..899`, or post-`runMaxEndUtcTicks` volatile saves indicate intervening human play), and zip-slip-free backup extraction to temp **before** deleting any file in `<SavedGames>`. Any mismatch or guard trigger exits `23` without mutating saves.
 
 ## 4. Git Identity & Privacy Hygiene
 

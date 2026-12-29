@@ -25,7 +25,7 @@ Sequel mod repository and multi-agent Windows timeshare tooling for **Cyberpunk 
 | `tools/build_voice_pack_2078.ps1` | Drop-in voice pack builder (`MP3 -> 0x60`-aligned `AkPCM` `.wem` + `onscreens_voice.json` for FrenchVanilla / Chatterbox packs). |
 | `tools/verify_2078.ps1` | Offline 4-gate verifier (Check 0 static/PS5.1/privacy, Check 1 vanilla-cache `scc_lib.dll` compile + negative test, Check 2 parity + VO leak guard + CET check, Check 3 WolvenKit round-trip including Check 3C audio/voice archives). |
 | `tools/cet_dev_harness/` | Dev-only CET 1.39 File-RPC v2 harness (`init.lua`, `scenarios.lua`) for automated GITL smoke testing. |
-| `tools/run_live_tests_2078.ps1` | `cp_lock.ps1`-integrated live GITL runner (`active_save_journal.json`, `managed_game.json`, log/crash diff, screenshots, offline `-SelfTest`). |
+| `tools/run_live_tests_2078.ps1` | `cp_lock.ps1`-integrated live GITL runner (cold `-LaunchGame -ExitAfterRun` sign-off, warm `-WarmServe`/`-WarmSend`/`-WarmStatus`/`-StopWarm` inner loop with live `scenarios.lua` hot-reload, exclusive worktree `Edgerunners2078Dev` staging + teardown purge, `active_save_journal.json`, `managed_game.json`, log/crash diff, screenshots, `test_results` pruning to 10, offline `-SelfTest`). |
 | `tools/cp_lock.ps1` | Thin typed forwarding shim -> `../cp-devkit/tools/cp_lock.ps1` (OS-kernel FIFO lock broker, pre-acquire reconciler, and lease runner). |
 | `tools/deploy_to_gamedir.ps1` | Thin typed forwarding shim -> `../cp-devkit/tools/deploy_to_gamedir.ps1` (`Edgerunners2078` defaults + `Edgerunners2079` incompatibility guard). |
 | `tools/init_vanilla_cache.ps1` | Thin typed forwarding shim -> `../cp-devkit/tools/init_vanilla_cache.ps1` (immutable `%LOCALAPPDATA%\cp_broker\vanilla_251_cache`). |
@@ -107,13 +107,25 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File ..\cp-devkit\tools\test_
 #    -Suite all executes the 9-scenario Act 0-4 regression (auto-defaults runner timeout to 840s)
 #    -Suite gameplay executes voice_pack_parity + the 5 real-player gameplay-faithful scenarios (6 total; default 900s)
 #    -Suite full executes all 15 scenarios (all + gameplay; default 1500s)
+#    Cold one-shot -LaunchGame -ExitAfterRun is required for final sign-off:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
   -LockProfile gitl_live_test -Worktree . -GameDir "<GameDir>" -SavedGamesDir "<SavedGames>" -AcquireTimeoutSeconds 600 -MaxRunSeconds 960 `
   -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\run_live_tests_2078.ps1', '-LaunchGame', '-DeployMod', '-SaveFixture', 'S0_PostEnding_Base', '-Suite', 'gameplay', '-ExitAfterRun')
+
+# 7. Fast inner-loop warm GITL session (~2-8s per scenario batch; stop + redeploy after .reds/.yaml/.archive changes)
+#    Start one warm server inside a single outer gitl_live_test lease:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\cp_lock.ps1 run `
+  -LockProfile gitl_live_test -Worktree . -GameDir "<GameDir>" -SavedGamesDir "<SavedGames>" -AcquireTimeoutSeconds 600 -MaxRunSeconds 900 `
+  -Command @('powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '.\tools\run_live_tests_2078.ps1', '-WarmServe', '-IdleTimeoutSec', '600', '-SaveFixture', 'S0_PostEnding_Base')
+#    From another shell, check status, dispatch batches (auto-hot-reloads scenarios.lua), and stop cleanly:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\run_live_tests_2078.ps1 -WarmStatus
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\run_live_tests_2078.ps1 -WarmSend -Suite smoke -ReloadSave
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\run_live_tests_2078.ps1 -StopWarm
 ```
 
 ## Documentation
 
 - [AGENTS.md](AGENTS.md) - Agent workflow rules, guardrails, and producer contracts.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Authoritative `edgerunners2078_*` fact registry, 6-module map, dialog hub IDs, and `q204_reborn` contract.
 - [../cp-devkit/docs/REDENGINE_251_QUIRKS.md](../cp-devkit/docs/REDENGINE_251_QUIRKS.md) - Reusable Patch 2.51 engine & modding reference.
 - [../cp-devkit/docs/TIMESHARE_ARCHITECTURE.md](../cp-devkit/docs/TIMESHARE_ARCHITECTURE.md) - Multi-agent timeshare & resource-broker specification.
