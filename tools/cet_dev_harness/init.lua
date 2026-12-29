@@ -36,6 +36,33 @@ local Edgerunners2078Dev = {
 }
 
 local Scenarios = nil
+local lastScenarioLoadError = nil
+
+local function reloadScenarios()
+  local chunk, loadErr = loadfile("scenarios.lua")
+  if not chunk then
+    Scenarios = nil
+    lastScenarioLoadError = "loadfile error: " .. tostring(loadErr)
+    print("[Edgerunners2078Dev] Failed to load scenarios.lua: " .. lastScenarioLoadError)
+    return false, lastScenarioLoadError
+  end
+  local okExec, modOrErr = pcall(chunk)
+  if not okExec then
+    Scenarios = nil
+    lastScenarioLoadError = "exec error: " .. tostring(modOrErr)
+    print("[Edgerunners2078Dev] Failed to execute scenarios.lua: " .. lastScenarioLoadError)
+    return false, lastScenarioLoadError
+  end
+  if type(modOrErr) ~= "table" or type(modOrErr.build) ~= "function" then
+    Scenarios = nil
+    lastScenarioLoadError = "scenarios.lua did not return a table with a build() function"
+    print("[Edgerunners2078Dev] " .. lastScenarioLoadError)
+    return false, lastScenarioLoadError
+  end
+  Scenarios = modOrErr
+  lastScenarioLoadError = nil
+  return true, nil
+end
 
 -- ---------------------------------------------------------------------------
 -- JSON & Atomic File Helpers
@@ -165,13 +192,13 @@ end
 
 local function getLiveRequestsHandler()
   local rpc = Edgerunners2078Dev.rpc
-  if rpc.requestsHandler then
-    return rpc.requestsHandler
-  end
   local ok, h = pcall(function() return Game.GetSystemRequestsHandler() end)
   if ok and h then
     rpc.requestsHandler = h
     return h
+  end
+  if rpc.requestsHandler then
+    return rpc.requestsHandler
   end
   return nil
 end
@@ -1236,13 +1263,33 @@ local function handleRpcCommand(cmd)
     return
   end
 
+  if action == "reload_scenarios" then
+    local okRel, relErr = reloadScenarios()
+    writeJsonAtomic(rpc.resultFile, {
+      id = id,
+      ok = (okRel == true),
+      scenario = "reload_scenarios",
+      durationSec = 0.0,
+      checks = { { name = "scenarios_reloaded", ok = (okRel == true), detail = tostring(relErr or "ok") } },
+      metrics = { scenariosLoaded = (Scenarios ~= nil) },
+      error = (not okRel) and tostring(relErr) or nil
+    })
+    return
+  end
+
   if action == "run_scenario" then
     local scName = tostring(cmd.scenario or "")
-    if not Scenarios then
-      writeJsonAtomic(rpc.resultFile, { id = id, ok = false, scenario = scName, error = "scenarios.lua failed to load" })
+    local okRel, relErr = reloadScenarios()
+    if not okRel or not Scenarios then
+      writeJsonAtomic(rpc.resultFile, { id = id, ok = false, scenario = scName, error = "scenarios.lua reload failed: " .. tostring(relErr or lastScenarioLoadError or "unknown") })
       return
     end
-    local steps = Scenarios.build(scName, scenarioHelpers, cmd.params)
+    local okBuild, stepsOrErr = pcall(Scenarios.build, scName, scenarioHelpers, cmd.params)
+    if not okBuild then
+      writeJsonAtomic(rpc.resultFile, { id = id, ok = false, scenario = scName, error = "scenarios.lua build error: " .. tostring(stepsOrErr) })
+      return
+    end
+    local steps = stepsOrErr
     if not steps then
       writeJsonAtomic(rpc.resultFile, { id = id, ok = false, scenario = scName, error = "Unknown scenario: " .. scName })
       return
@@ -1415,15 +1462,10 @@ end
 -- ---------------------------------------------------------------------------
 
 registerForEvent("onInit", function()
-  local okSc, modSc = pcall(require, "scenarios")
-  if okSc then
-    Scenarios = modSc
-  else
-    print("[Edgerunners2078Dev] Failed to load scenarios.lua: " .. tostring(modSc))
-  end
+  reloadScenarios()
   registerSaveLoadObservers()
   writeReadyStatus()
-  print("[Edgerunners2078Dev] File-RPC v2 initialized.")
+  print("[Edgerunners2078Dev] File-RPC v2 initialized (live scenarios.lua reload enabled).")
 end)
 
 registerForEvent("onUpdate", function(rawDt)
@@ -1463,7 +1505,15 @@ registerForEvent("onUpdate", function(rawDt)
     rpc.pollAccum = 0.0
     local cmd = consumeJsonFile(rpc.cmdFile)
     if cmd then
-      handleRpcCommand(cmd)
+      local okRpc, errRpc = pcall(handleRpcCommand, cmd)
+      if not okRpc then
+        writeJsonAtomic(rpc.resultFile, {
+          id = tostring(cmd.id or "error"),
+          ok = false,
+          scenario = tostring(cmd.cmd or cmd.action or "error"),
+          error = "Unhandled RPC error: " .. tostring(errRpc)
+        })
+      end
     end
   end
 
