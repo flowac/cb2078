@@ -32,3 +32,13 @@ archive/pc/mod/Edgerunners2078_Voices_*.archive
 *.bak
 Thumbs.db
 .DS_Store
+
+# Parallel agent/Kimi runtime scratch, stray saves, and CET harness logs
+.claude/
+.gemini/
+.cursor/
+.kimi/
+.kimi-code/
+*.sav
+b2_save_slot.txt
+tools/cet_dev_harness/*.log

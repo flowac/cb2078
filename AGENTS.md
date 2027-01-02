@@ -5,11 +5,14 @@ Read only the doc(s) relevant to your task before planning, auditing, or editing
 - `README.md` - Repository layout, `cp_lock.ps1` exit-code contract, offline build/verify commands, and live/warm GITL runner usage.
 - `../cp-devkit/docs/REDENGINE_251_QUIRKS.md` - Reusable Patch 2.51 REDscript, UI, thread-safety, ArchiveXL, WolvenKit, rigging, audio, and CET guardrails.
 - `../cp-devkit/docs/TIMESHARE_ARCHITECTURE.md` - Multi-agent host timeshare architecture (`%LOCALAPPDATA%\cp_broker`), global lock order, and pre-acquire reconciler contract.
+- `../cp-devkit/AGENTS.md` - Shared `cp-devkit` playbook, PowerShell 5.1/ASCII tool guardrails, and config/parity rules.
+- `../cp-devkit/.kimi/README.md` - Parallel Kimi Code domain skills and runtime coexistence guide.
 - **`/pi` Swarm Brief & Warm GITL Workflow**: Fresh Stage 1 (`ingest`), Stage 2 (`plan`), and Stage 4 (`author`) workers do not inherit previously read docs — explicitly list `AGENTS.md`, `docs/ARCHITECTURE.md`, `../cp-devkit/docs/REDENGINE_251_QUIRKS.md`, and `../cp-devkit/docs/TIMESHARE_ARCHITECTURE.md` in every brief. For fast inner-loop scenario/Lua iteration (`~2-8s` per batch), start `tools/run_live_tests_2078.ps1 -WarmServe` inside one outer `cp_lock.ps1 run -LockProfile gitl_live_test` lease and iterate with `-WarmSend [-ReloadSave]`, `-WarmStatus`, and `-StopWarm` (always `-StopWarm` -> `deploy_to_gamedir.ps1` -> restart after `.reds`/`.yaml`/`.archive` edits); final sign-off always requires a cold one-shot `-LaunchGame -ExitAfterRun` run.
 
 ## 1. Non-Negotiable Patch 2.51 Guardrails
 
 - **Runtime Dependency Stance**: Core stack is pure zero-extra-dep (`RED4ext 1.32.0+`, `REDscript 1.0.5+`, `TweakXL 1.13.0+`, `ArchiveXL 1.29.0+`). **`Codeware 2.51` is explicitly optional/gated** and must NOT be added as a required dependency unless explicitly opted in for `InkUI` / `ScriptableService` features. CET `1.39` is strictly dev-only.
+- **Runtime Coexistence (Antigravity vs Kimi)**: Antigravity uses `~/.gemini/config` + `../cp-devkit/{skills,agents,rules}`; Kimi Code uses `~/.kimi-code` + `../cp-devkit/.kimi`. Use only the paths belonging to your current runtime and never modify the other runtime's config. In Kimi `/skill:pi` runs, each fresh `pi-author` self-tests atomic probes and self-checks contact sheets first via `Read`, while `pi-verify` runs the final sign-off gate; keep `cb2078`'s zero-extra-dep runtime stance intact across both runtimes.
 - **REDscript 1.0.5 Static Rules**:
   - Zero `persistent let` on `ScriptableSystem` (persist state via `QuestsSystem` facts).
   - Zero `new` on RED4 structs (`Vector2/3/4`, `inkMargin`, `HDRColor`, `MappinData`, `WorldTransform`, etc.), zero `new inkBorder()` (abstract), zero non-public enums, and zero mixed `wref<T>`/`ref<T>` ternaries.
@@ -61,3 +64,4 @@ Read only the doc(s) relevant to your task before planning, auditing, or editing
 - **Commit Identity**: Always commit as `Alan <6239170+flowac@users.noreply.github.com>`. Audit both author and committer (`git log -n 5 --format="%H | %an <%ae> | %cn <%ce> | %s"`) before every push.
 - **No Force Push**: Push with plain `git push origin master` (fetch + rebase if remote moved). Preserve the repository's `sha256` Git object format.
 - **Zero Private Leaks**: Never commit local usernames, `C:\Users\<name>\` paths, real Steam userdata numeric IDs (`Steam\userdata\<id>\1091500`), or personal emails. Use placeholders (`<GameDir>`, `<SavedGames>`, `<Worktree>`, `%LOCALAPPDATA%\cp_broker`) in all docs, comments, and scripts.
+- **Pre-Commit & Offline Hygiene Gate**: Run `.\tools\check_repo_hygiene.ps1` alongside `.\tools\verify_2078.ps1 -RunNegativeCompileTest -WolvenKitCheck` before committing or pushing (also enforced automatically inside Check 0 and by the managed `.git/hooks/pre-commit` hook via `-Staged`).

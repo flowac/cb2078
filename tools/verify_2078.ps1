@@ -397,6 +397,26 @@ try {
         Write-Pass 'Dynamic privacy scan passed (zero leaked user paths, Steam IDs, or personal emails).'
     }
 
+    $hygieneScript = Join-Path $RepoRoot 'tools\check_repo_hygiene.ps1'
+    if (-not (Test-Path -LiteralPath $hygieneScript)) {
+        Add-Failure "Missing repo hygiene shim: $hygieneScript"
+    } else {
+        $prevEapH = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $hygieneOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $hygieneScript -RepoRoot $RepoRoot 2>&1 | Out-String
+            $hygieneCode = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $prevEapH
+        }
+        if ($hygieneCode -ne 0) {
+            Add-Failure ("Shared repo hygiene gate failed (exit {0}): {1}" -f $hygieneCode, $hygieneOut.Trim())
+        } else {
+            $summaryLine = ($hygieneOut -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Last 1)
+            Write-Pass ("Shared repo hygiene gate passed ({0})." -f $summaryLine)
+        }
+    }
+
     # =========================================================================
     # Check 1: Offline Shadow-Root Compile against Immutable Vanilla 2.51 Cache
     # =========================================================================
