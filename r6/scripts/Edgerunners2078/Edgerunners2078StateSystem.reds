@@ -40,6 +40,9 @@ public abstract class Edgerunners2078Facts {
   public static func WaitTargetDay() -> CName { return n"edgerunners2078_wait_target_day"; }
   public static func WaitTargetSec() -> CName { return n"edgerunners2078_wait_target_sec"; }
 
+  // Runtime Voice Pack Mode (0 = FrenchVanilla, 1 = Chatterbox, 2 = None; preserved across story resets)
+  public static func VoicePackMode() -> CName { return n"edgerunners2078_voice_pack_mode"; }
+
   // Read-Only cb2076 Fact Bridge (never mutated in Step 1)
   public static func Bridge2076KiwiDead() -> CName { return n"edgerunners_kiwi_dead"; }
   public static func Bridge2076KiwiTrackerAccepted() -> CName { return n"edgerunners_kiwi_tracker_accepted"; }
@@ -275,6 +278,19 @@ public class Edgerunners2078StateSystem extends ScriptableSystem {
 
   public func SetFlatlineReason(reasonCode: Int32) -> Void {
     this.SetFactValue(Edgerunners2078Facts.FlatlineReason(), reasonCode);
+  }
+
+  public func GetVoicePackMode() -> Int32 {
+    let raw: Int32 = this.GetFactValue(Edgerunners2078Facts.VoicePackMode());
+    if raw < 0 || raw > 2 {
+      return 0;
+    }
+    return raw;
+  }
+
+  public func SetVoicePackMode(mode: Int32) -> Void {
+    let clamped: Int32 = (mode >= 0 && mode <= 2) ? mode : 0;
+    this.SetFactValue(Edgerunners2078Facts.VoicePackMode(), clamped);
   }
 
   // ---------------------------------------------------------------------------

@@ -52,6 +52,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
   private let m_judySpawned: Bool;
   private let m_judySafeZoneBypassActive: Bool;
   private let m_lucyWait2ConfrontationSpawned: Bool;
+  private let m_penthouseSpawned: Bool;
   private let m_motelRoomSpawned: Bool;
   private let m_rebeccaFighting: Bool;
   private let m_takemuraFighting: Bool;
@@ -102,6 +103,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     this.m_judySpawned = false;
     this.m_judySafeZoneBypassActive = false;
     this.m_lucyWait2ConfrontationSpawned = false;
+    this.m_penthouseSpawned = false;
     this.m_motelRoomSpawned = false;
     this.m_rebeccaFighting = false;
     this.m_takemuraFighting = false;
@@ -353,6 +355,11 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       return;
     }
 
+    // Deferred post-load knockout restriction sanitization once PlayerPuppet is attached
+    if stateSys.IsKnockoutPending() && !fbSys.HasActiveKnockoutTimer() {
+      fbSys.SanitizePlayerRestrictionsOnLoad();
+    }
+
     let stage: Int32 = stateSys.GetStageInt();
     let playerPos: Vector4 = player.GetWorldPosition();
     this.UpdateJudySafeZoneBypassCache(player, playerPos, stateSys, stage);
@@ -501,6 +508,13 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       if stateSys.GetHanakoMurderSeen() == 0 {
         let safePos: Vector4 = Edgerunners2078Config.KonpekiPenthouseSafePosition();
         let murderPos: Vector4 = Edgerunners2078Config.KonpekiPenthouseMurderPosition();
+        let liftTop: Vector4 = Edgerunners2078Config.KonpekiPenthouseLiftPosition();
+        if !this.m_penthouseSpawned
+          && !castSys.IsIndoorTeleportSettling()
+          && playerPos.Z >= 290.0
+          && (Vector4.Distance(playerPos, liftTop) <= 30.0 || Vector4.Distance(playerPos, safePos) <= 30.0 || Vector4.Distance(playerPos, murderPos) <= 30.0) {
+          this.SpawnKonpekiPenthouseCast(stateSys, castSys);
+        }
         if (Vector4.Distance(playerPos, safePos) <= 22.0 || Vector4.Distance(playerPos, murderPos) <= 22.0) && this.m_activeDialogHubID == 0 {
           if stateSys.GetKonpekiBranch() == 2 {
             this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiPenthouse(), n"Edgerunners2078_Dlg_Penthouse_Title", "Yorinobu's Penthouse Safe", n"Edgerunners2078_Dlg_Penthouse_Hide", "[Check Safe & Hide Behind Screen]");
@@ -520,7 +534,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     // Stage 9: KonpekiEscape -> Hard Escape to Waterfront Exit -> NoTellReady (11)
     if stage == EnumInt(Edgerunners2078Stage.KonpekiEscape) {
       let exitPos: Vector4 = Edgerunners2078Config.KonpekiWaterfrontExitPosition();
-      if Vector4.Distance(playerPos, exitPos) <= 22.0 {
+      if Vector4.Distance(playerPos, exitPos) <= 12.0 {
         this.CompleteKonpekiEscape(stateSys, castSys, fbSys);
       } else if Vector4.Distance(playerPos, Edgerunners2078Config.KonpekiEntrancePosition()) <= 18.0 && this.m_activeDialogHubID == 0 {
         this.OpenSingleChoiceHub(fbSys, Edgerunners2078Config.DialogHubKonpekiEscapeExit(), n"Edgerunners2078_Dlg_EscapeExit_Title", "Konpeki Lobby Exit", n"Edgerunners2078_Dlg_EscapeExit_Go", "[Breach Exit to Waterfront] Escape Konpeki Plaza.");
@@ -1099,8 +1113,8 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       castSys.SpawnMemberAt(Edgerunners2078CastRole.Rebecca, Edgerunners2078Config.RecordRebecca(), allyPos, 45.0, false, false, t"Items.Preset_Carnage_Edgerunners");
     }
 
-    let g1: Vector4 = mdPos; g1.X += 7.0; g1.Y += 8.0;
-    let g2: Vector4 = mdPos; g2.X += 10.0; g2.Y += 12.0;
+    let g1: Vector4 = mdPos; g1.X += 7.0; g1.Y += 8.0; g1.Z = 19.10;
+    let g2: Vector4 = mdPos; g2.X += 5.0; g2.Y += 4.0; g2.Z = 19.10;
     let g3: Vector4 = Edgerunners2078Config.KonpekiLobbyLiftPosition(); g3.Y -= 6.0;
     castSys.SpawnMemberAt(Edgerunners2078CastRole.ArasakaGuard, Edgerunners2078Config.RecordArasakaGuard(), g1, 225.0, true, false);
     castSys.SpawnMemberAt(Edgerunners2078CastRole.ArasakaGuard, Edgerunners2078Config.RecordArasakaGuard(), g2, 225.0, true, false);
@@ -1120,17 +1134,9 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     }
   }
 
-  private func EnterKonpekiPenthouse(stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
-    this.ClearScrollableDialogHub(0);
-    // PSS ~65m despawn envelope: despawn ALL lobby cast BEFORE lifting up to Z=308.0
-    castSys.DespawnAllActiveCast();
-
-    stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.KonpekiPenthouse));
-
+  private func SpawnKonpekiPenthouseCast(stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>) -> Void {
+    this.m_penthouseSpawned = true;
     let liftTop: Vector4 = Edgerunners2078Config.KonpekiPenthouseLiftPosition();
-    castSys.TeleportToIndoorSafe(liftTop.X, liftTop.Y, liftTop.Z, 135.0);
-
-    // Spawn penthouse cast AFTER arriving at Z=308.0
     let branch: Int32 = stateSys.GetKonpekiBranch();
     let allyPos: Vector4 = liftTop;
     allyPos.X += 2.0;
@@ -1147,6 +1153,21 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       yoriPos.X += 1.5;
       castSys.SpawnMemberAt(Edgerunners2078CastRole.Yorinobu, Edgerunners2078Config.RecordYorinobu(), yoriPos, 180.0, false, true);
     }
+  }
+
+  private func EnterKonpekiPenthouse(stateSys: ref<Edgerunners2078StateSystem>, castSys: ref<Edgerunners2078CastSystem>, fbSys: ref<Edgerunners2078FeedbackSystem>) -> Void {
+    this.ClearScrollableDialogHub(0);
+    // PSS ~65m despawn envelope: despawn ALL lobby cast BEFORE lifting up to Z=308.0
+    castSys.DespawnAllActiveCast();
+
+    stateSys.SetStageInt(EnumInt(Edgerunners2078Stage.KonpekiPenthouse));
+
+    let liftTop: Vector4 = Edgerunners2078Config.KonpekiPenthouseLiftPosition();
+    castSys.TeleportToIndoorSafe(liftTop.X, liftTop.Y, liftTop.Z, 135.0);
+
+    // Spawn penthouse cast AFTER arriving at Z=308.0
+    let branch: Int32 = stateSys.GetKonpekiBranch();
+    this.SpawnKonpekiPenthouseCast(stateSys, castSys);
 
     fbSys.CompleteQuestObjective("08_konpeki_lobby", "pin_konpeki_lobby");
     fbSys.ActivateQuestObjective("09_konpeki_penthouse", "pin_konpeki_penthouse", true);
@@ -1249,8 +1270,15 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
       castSys.SpawnMemberAt(Edgerunners2078CastRole.Rebecca, Edgerunners2078Config.RecordRebecca(), allyPos, 225.0, false, false, t"Items.Preset_Carnage_Edgerunners");
     }
 
-    let k1: Vector4 = Edgerunners2078Config.KonpekiMetalDetectorPosition();
-    let k2: Vector4 = Edgerunners2078Config.KonpekiEntrancePosition();
+    let mdPos: Vector4 = Edgerunners2078Config.KonpekiMetalDetectorPosition();
+    let k1: Vector4 = mdPos;
+    k1.X += 7.0;
+    k1.Y += 8.0;
+    k1.Z = 19.10;
+    let k2: Vector4 = mdPos;
+    k2.X += 5.0;
+    k2.Y += 4.0;
+    k2.Z = 19.10;
     castSys.SpawnMemberAt(Edgerunners2078CastRole.ArasakaElite, Edgerunners2078Config.RecordArasakaElite(), k1, 45.0, true, false);
     castSys.SpawnMemberAt(Edgerunners2078CastRole.ArasakaGuard, Edgerunners2078Config.RecordArasakaGuard(), k2, 45.0, true, false);
 
@@ -1485,6 +1513,7 @@ public class Edgerunners2078EncounterSystem extends ScriptableSystem {
     this.ResetRuntimeEncounterFlags();
     let fbSys: ref<Edgerunners2078FeedbackSystem> = this.GetFeedbackSystem();
     if IsDefined(fbSys) {
+      fbSys.StopActiveVoiceLine();
       fbSys.ClearSubtitle();
       fbSys.DebugSetSuppressLethalKillForTest(false);
     }

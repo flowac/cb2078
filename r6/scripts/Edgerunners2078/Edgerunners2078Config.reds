@@ -81,12 +81,12 @@ public abstract class Edgerunners2078Config {
     return 67.0;
   }
 
-  // Meredith Stout Convoy Meet (Northside POI-free lot)
+  // Meredith Stout Convoy Meet (Northside POI-free open street pavement Z=51.05)
   public static func MeredithConvoyPosition() -> Vector4 {
     let v: Vector4;
     v.X = -920.0;
-    v.Y = 2180.0;
-    v.Z = 53.0;
+    v.Y = 2173.5;
+    v.Z = 51.05;
     v.W = 1.0;
     return v;
   }
@@ -323,7 +323,7 @@ public abstract class Edgerunners2078Config {
   }
 
   public static func SystemCollapseTeleportDelaySeconds() -> Float {
-    return 2.6;
+    return 4.2;
   }
 
   // ---------------------------------------------------------------------------

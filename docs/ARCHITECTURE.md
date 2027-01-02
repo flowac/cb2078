@@ -2,20 +2,24 @@
 
 ## 1. Runtime Stack & Isolation Contract
 
-- **Core Runtime Dependencies:** `RED4ext 1.32.0+`, `REDscript 1.0.5+`, `TweakXL 1.13.0+`, `ArchiveXL 1.29.0+`.
-- **Optional / Gated:** `Codeware 2.51` is **not** required or referenced by Step 1.
-- **Dev-Only:** `Cyber Engine Tweaks (CET) 1.39` is strictly for automated testing and never a runtime requirement.
-- **Standalone Mod Boundary:** `cb2078` has zero hard dependency on `cb2076` archives or custom `.ent` files. All Step 1 NPCs clone verified vanilla Patch 2.51 TweakDB records.
+- **Required Pinned Runtime Stack (Zero REDmod / No `-modded`):**
+  - `RED4ext 1.32.0+`, `REDscript 1.0.5+`, `TweakXL 1.13.0+`, `ArchiveXL 1.29.0+`.
+  - **Codeware `1.23.1`** (`Codeware.dll` SHA-256 `2B50B6F33F8F302C25CDFBBACF16C08C906B81B8E972312EBD0ADAE52AB9993F`) — provides `Codeware.Localization.ModLocalizationProvider` / `LocalizationSystem` and `InkSystem` (`inkHUDLayer` `VirtualWindow`) subtitle & pure in-RAM capture-hide mounting.
+  - **Audioware `1.12.3`** (`audioware.dll` SHA-256 `547846096CAA5F6B4287BA48BF7FF67663882307187CC5696C117D9525A2C755`) — loads `r6/audioware/Edgerunners2078/audios.yml` (86 `.ogg` voice assets: 43 `fv_*` + 43 `cb_*`) for spatial cast emitters (`DynamicEmitterEvent`) and 2D holo/V playback (`DynamicSoundEvent`). Legacy `.bnk`/`.wem` voice archives and `onscreens_voice.json` are retired.
+  - Vendor REDscript `1.0.5` normalizations (`Codeware.Global.reds` `GetInnerNode` + 2 Audioware array-literal hoists) are managed by `tools/sync_dep_scripts.ps1` and `tools/install_audio_deps.ps1`.
+- **Dev-Only:** `Cyber Engine Tweaks (CET) 1.39` is strictly for automated GITL testing and never a runtime requirement.
+- **3-Mod Co-Install & Standalone Boundary:** `cb2078` has zero `.bnk` overrides and zero hard dependency on `cb2076` or `cb2079` archives/custom `.ent` files. All NPCs clone verified vanilla Patch 2.51 TweakDB records, and `cb2076` (`cp_music.bnk`) + `cb2078` (pure Audioware) + `cb2079` (`radio.bnk` + Audioware) co-install cleanly.
 
-## 2. Module Dependency Diagram
+## 2. Module Dependency Diagram (9 REDscript Modules)
 
 ```mermaid
 flowchart TD
     Config["Edgerunners2078Config.reds\n(coords, tunables, dialog IDs)"]
     Requests["Edgerunners2078Requests.reds\n(GLOBAL namespace ScriptableSystemRequests)"]
-    State["Edgerunners2078StateSystem.reds\n(QuestsSystem facts, overflow-safe clock, cb2076 bridge)"]
-    Cast["Edgerunners2078CastSystem.reds\n(PSS spawn/despawn, attitude isolation, indoor-safe TP)"]
-    Feedback["Edgerunners2078FeedbackSystem.reds\n(HUD root, subtitles, voices, banners, Journal/SMS, System Collapse)"]
+    State["Edgerunners2078StateSystem.reds\n(QuestsSystem facts, overflow-safe clock, voice_pack_mode, cb2076 bridge)"]
+    Loc["Edgerunners2078Localization.reds\n(Codeware ModLocalizationProvider: UI/dialog + FV/CB/gendered V subtitles)"]
+    Cast["Edgerunners2078CastSystem.reds\n(PSS spawn/despawn, attitude isolation, indoor-safe TP & floor snap)"]
+    Feedback["Edgerunners2078FeedbackSystem.reds\n(inkHUDLayer subtitles, capture-hide, Audioware spatial/2D VO, Journal/SMS, System Collapse)"]
     DialogHub["Edgerunners2078DialogHub.reds\n(ListChoiceData builders, anti-wipe UI & SMS wraps)"]
     SafeZone["Edgerunners2078SafeZone.reds\n(scoped safe-zone firearm unlock helpers & wraps)"]
     Encounter["Edgerunners2078EncounterSystem.reds\n(Steps 1-4 tick director, encounters, DialogChoiceHubs state)"]
@@ -29,6 +33,7 @@ flowchart TD
     State --> Cast
     State --> Feedback
     State --> Encounter
+    Loc --> Feedback
     Cast --> Feedback
     Cast --> Encounter
     Feedback --> Encounter
@@ -83,6 +88,12 @@ Every `edgerunners2078_*` fact referenced in `r6/scripts/Edgerunners2078/*.reds`
 | `edgerunners2078_wait_active` | `0` none, `1` lucy_wait1, `2` lucy_wait2, `3` motel_wait3 | Indicates an active in-game wait countdown. |
 | `edgerunners2078_wait_target_day` | `Int32` day | Target `GameTime.Days(now)` expiration day (avoids `Int32` seconds overflow). |
 | `edgerunners2078_wait_target_sec` | `0..86399` | Target seconds-of-day expiration (`Hours*3600 + Minutes*60 + Seconds`). |
+
+### Runtime Voice Configuration Fact
+
+| Fact Name | Values | Description |
+| --- | --- | --- |
+| `edgerunners2078_voice_pack_mode` | `0` FrenchVanilla, `1` Chatterbox, `2` None | Runtime-selectable Audioware voice pack mode (preserved across `Reset2078StoryFacts()`). |
 
 ### Read-Only `cb2076` Fact Bridge
 
@@ -145,3 +156,12 @@ To guarantee zero interference with `q204_reborn` or any other epilogue/scene:
 | Kiwi Final Meet (`Watson_Waterfront_NorthPier`) | `(-1620.0, 2960.0, 7.5)` | Verified POI-free (`396.9m` from nearest `ma_*`, `114.5m` from nearest POI). |
 | Vik's Clinic Basement Wakeup | `(-1544.5, 1231.0, 11.65)` | Yaw `45.0`; strictly indoor-safe `+2.0m..-3.0m` raycast, zero `+40m` sky ray. |
 | `q204` Pacifica Apartment Exclusion | `(-2477.21, -2440.08, 17.59)` | `120.0m` exclusion radius for `stage 0 -> 1` kickoff. |
+
+## 7. Verification Boundaries (`Proves vs. Does Not Prove`)
+
+| Verification Layer | What It Proves | What It Does Not Prove (Remaining Boundaries) |
+| --- | --- | --- |
+| Offline `verify_2078.ps1` + `check_repo_hygiene.ps1` + `run_live_tests_2078.ps1 -SelfTest` | REDscript `1.0.5` zero-warning compile against vanilla `2.51` cache + pinned Codeware `1.23.1` / Audioware `1.12.3` `dep_scripts` (+ negative syntax rejection); 86-asset `audios.yml` + `.ogg` integrity; 43-clip REDscript parity; fact/LocKey/YAML/Journal parity & WolvenKit round-trip; zero retired `.bnk`/`.wem` leaks; PS 5.1/ASCII/size/privacy hygiene. | Live in-engine streaming, physics/navmesh collisions, actual runtime audio decoding, or visual rendering quality. |
+| Live GITL `vo_*` (`-Suite voice`) | Codeware `LocalizationSystem` & Audioware `1.12.3` attached in live 3-mod co-install (`cb2076`+`cb2078`+`cb2079`); 43/43 clip `Duration() > 0` & exact subtitle parity across `FrenchVanilla`/`Chatterbox` + silent `None` mode; live PCM `Position()` advancement, spatial cast `RegisterEmitter` vs. 2D holo/V routing, immediate `StopActiveVoiceLine()` cutoff, `ESC` pause freeze/resume, Female/Male V routing, and `inkHUDLayer` subtitle lifecycle. | Physical speaker/headphone acoustic output, OS mixer/device routing, or subjective vocal timbre/prosody quality (proves Audioware PCM decode `Duration`/`Position`, not hardware DAC playback). |
+| Live GITL `gp_*` + `freeroam` (`-Suite gameplay`, `q204`, `freeroam`, `all`) | Organic `stage 0 -> 1` free-roam kickoff (`S1_FreeRoam_Base`) and `q204_reborn` 120m Pacifica / `cb2076` deferral & mortality guards (`S0_PostEnding_Base`); real hardware `SendInput` dialog hubs (`207801..207816`), phone `MessengerDialogViewController.ActivateReply` SMS replies, physical `W` doorway walk-throughs (Konpeki & Room 204), real player firearm combat + `x` inhaler healing across Warm-Ups, All Foods, Konpeki escapes, and Rebecca/Takemura bosses, unsuppressed lethal flatline (`IsDead`, `flatline_reason == 1`), and real `F5` QuickSave + `OnRestored` reload recovery. | Arbitrary human free-form combat aim/movement variance, non-standard cyberware/quickhack builds, full 60-hour basegame quest interactions outside `q204_reborn` & tested world anchors, and post-ending `q204_reborn` weapon-unlock ownership (deferred to `cb2076`). |
+| Live GITL `vqa_*` (`-Suite visual`) | Pure in-RAM HUD-hidden (`SetForceHiddenForCapture`) & traffic/crowd/NCPD-suppressed captures (`UserSettings.json` 100% unchanged on disk) across Acts 1-4 cast/encounters plus HUD-restored bottom-center rendered subtitles (`FrenchVanilla`, `Chatterbox`, `None`); `Compare-CpPng.ps1` non-black (`LitPixelRatio >= 0.15`) & distinct frame deltas; `< 2 MB` `contact_sheet_*.png` adversarial visual inspection. | Full-resolution motion artifacts, lighting/weather edge cases across all 24h time-of-day states, or ultrawide/non-16:9 DPI scaling outside the host's active display mode. |

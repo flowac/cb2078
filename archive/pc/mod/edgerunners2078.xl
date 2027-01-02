@@ -2,6 +2,5 @@ localization:
   onscreens:
     en-us:
       - edgerunners2078\localization\en-us\onscreens.json
-      - edgerunners2078\localization\en-us\onscreens_voice.json
 journal:
   - edgerunners2078\journal\edgerunners2078.journal

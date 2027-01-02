@@ -331,7 +331,32 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
       let npc: ref<NPCPuppet> = requestResult.spawnedObjects[i] as NPCPuppet;
       if IsDefined(npc) {
         if IsDefined(tp) {
-          tp.Teleport(npc, pending.targetPos, pending.targetRot);
+          let spawnPos: Vector4 = pending.targetPos;
+          let isOutdoorConvoyRole: Bool = Equals(pending.role, Edgerunners2078CastRole.Meredith)
+            || Equals(pending.role, Edgerunners2078CastRole.MilitechEscort);
+          let rTop: Vector4 = spawnPos;
+          let rBot: Vector4 = spawnPos;
+          let minHitZ: Float;
+          let maxHitZ: Float;
+          if isOutdoorConvoyRole {
+            rTop.Z = spawnPos.Z + 0.5;
+            rBot.Z = spawnPos.Z - 15.0;
+            minHitZ = spawnPos.Z - 14.95;
+            maxHitZ = spawnPos.Z + 0.5;
+          } else {
+            rTop.Z = spawnPos.Z + 2.0;
+            rBot.Z = spawnPos.Z - 3.0;
+            minHitZ = spawnPos.Z - 2.95;
+            maxHitZ = spawnPos.Z + 1.5;
+          }
+          let floorTrace: TraceResult;
+          if this.RaycastIndoorGround(rTop, rBot, floorTrace) {
+            let hitZ: Float = floorTrace.position.Z;
+            if hitZ >= minHitZ && hitZ <= maxHitZ {
+              spawnPos.Z = hitZ + 0.05;
+            }
+          }
+          tp.Teleport(npc, spawnPos, pending.targetRot);
         }
 
         let agent: ref<AttitudeAgent> = npc.GetAttitudeAgent();
@@ -420,6 +445,10 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     let idx: Int32 = this.FindSpawnedIndexByEntityID(entityID);
     if idx < 0 {
       return false;
+    }
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(this.GetGameInstance());
+    if IsDefined(fbSys) {
+      fbSys.StopVoiceForEntity(entityID);
     }
     ArrayErase(this.m_spawnedCast, idx);
     return true;
@@ -530,16 +559,23 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
   }
 
   public func DespawnAllActiveCast() -> Void {
-    let pss: ref<PreventionSpawnSystem> = GameInstance.GetPreventionSpawnSystem(this.GetGameInstance());
-    if IsDefined(pss) {
-      let i: Int32 = 0;
-      while i < ArraySize(this.m_spawnedCast) {
-        let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
-        if IsDefined(member) && EntityID.IsDefined(member.entityID) {
+    let gi: GameInstance = this.GetGameInstance();
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
+    let pss: ref<PreventionSpawnSystem> = GameInstance.GetPreventionSpawnSystem(gi);
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_spawnedCast) {
+      let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
+      if IsDefined(member) && EntityID.IsDefined(member.entityID) {
+        if IsDefined(fbSys) {
+          fbSys.StopVoiceForEntity(member.entityID);
+        }
+        if IsDefined(pss) {
           pss.RequestDespawn(member.entityID);
         }
-        i += 1;
       }
+      i += 1;
+    }
+    if IsDefined(pss) {
       let pIdx: Int32 = 0;
       while pIdx < ArraySize(this.m_pendingSpawns) {
         let pending: ref<Edgerunners2078PendingSpawn> = this.m_pendingSpawns[pIdx];
@@ -727,11 +763,15 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
     let player: ref<GameObject> = this.GetLocalPlayer();
     let playerAgent: ref<AttitudeAgent> = IsDefined(player) ? player.GetAttitudeAgent() : null;
     let pss: ref<PreventionSpawnSystem> = GameInstance.GetPreventionSpawnSystem(gi);
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(gi);
 
     let i: Int32 = ArraySize(this.m_spawnedCast) - 1;
     while i >= 0 {
       let member: ref<Edgerunners2078SpawnedMember> = this.m_spawnedCast[i];
       if IsDefined(member) && Equals(member.role, role) {
+        if IsDefined(fbSys) && EntityID.IsDefined(member.entityID) {
+          fbSys.StopVoiceForEntity(member.entityID);
+        }
         let npc: ref<NPCPuppet> = member.puppet;
         if IsDefined(npc) && npc.IsAttached() {
           let agent: ref<AttitudeAgent> = npc.GetAttitudeAgent();
@@ -1018,6 +1058,10 @@ public class Edgerunners2078CastSystem extends ScriptableSystem {
   }
 
   private func ApplySilentKill(npc: ref<NPCPuppet>, role: Edgerunners2078CastRole, hideVisible: Bool) -> Void {
+    let fbSys: ref<Edgerunners2078FeedbackSystem> = Edgerunners2078FeedbackSystem.GetInstance(this.GetGameInstance());
+    if IsDefined(fbSys) {
+      fbSys.StopVoiceForEntity(npc.GetEntityID());
+    }
     npc.DisableKillReward(true);
     npc.SetIsDefeatMechanicActive(false);
     npc.Kill(null, true, false);

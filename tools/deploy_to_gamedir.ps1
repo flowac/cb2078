@@ -42,7 +42,7 @@ if (-not $fwd.ContainsKey('CetModName')) {
     $fwd['CetModName'] = 'Edgerunners2078Dev'
 }
 if (-not $fwd.ContainsKey('IncompatibleModNames')) {
-    $fwd['IncompatibleModNames'] = @('Edgerunners2079')
+    $fwd['IncompatibleModNames'] = @()
 }
 
 & $canon @fwd

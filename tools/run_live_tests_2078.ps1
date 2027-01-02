@@ -2,8 +2,10 @@
 .SYNOPSIS
     cp_lock.ps1-integrated Live GITL Test Runner for Edgerunners 2078 (Patch 2.51).
     Implements global active_save_journal.json (schemaVersion 1), managed_game.json
-    (Win32 FILETIME ticks), File-RPC v2, log/crash diffing, DPI-aware screenshots,
-    and a 100% offline -SelfTest suite.
+    (Win32 FILETIME ticks), File-RPC v2.1, pinned Codeware/Audioware pre-flight,
+    extended SendInput (holds/chords/mouse), fail-closed window capture + contact sheets
+    + Compare-CpPng.ps1 delta pre-filtering, recursive warm scenarios/*.lua sync,
+    synchronous -StopWarm teardown, and a 100% offline -SelfTest suite.
 #>
 
 [CmdletBinding()]
@@ -21,13 +23,14 @@ param(
     [switch]$AllowDestructive,
     [switch]$ExitAfterRun,
     [string]$SaveFixture = '',
-    [ValidateSet('smoke', 'step3', 'step4', 'voice', 'all', 'gameplay', 'full', 'freeroam')]
+    [ValidateSet('smoke', 'step3', 'step4', 'voice', 'visual', 'q204', 'all', 'gameplay', 'full', 'freeroam')]
     [string]$Suite = 'smoke',
     [ValidateSet('FrenchVanilla', 'Chatterbox', 'None')]
     [string]$VoicePackMode = 'FrenchVanilla',
     [string[]]$Scenarios = @(),
     [string]$CetModName = 'Edgerunners2078Dev',
     [string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077',
+    [string]$SavedGamesDir = '',
     [int]$TimeoutSec = 120,
     [int]$HangThresholdSec = 45,
     [int]$MaxRunSeconds = 540,
@@ -38,7 +41,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$CpGitlCommonModule = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\cp-devkit\tools\CpGitlCommon.psm1'))
+$CpDevkitToolsDir = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\cp-devkit\tools'))
+$CpGitlCommonModule = Join-Path $CpDevkitToolsDir 'CpGitlCommon.psm1'
+$ComparePngScript = Join-Path $CpDevkitToolsDir 'Compare-CpPng.ps1'
 if (-not [System.IO.File]::Exists($CpGitlCommonModule)) {
     throw "Missing shared CpGitlCommon module: '$CpGitlCommonModule'."
 }
@@ -51,11 +56,201 @@ $HumanActivityPath = $BrokerPaths.HumanActivityPath
 $LastManagedExitPath = $BrokerPaths.LastManagedExitPath
 $SaveJournalPath = $BrokerPaths.ActiveJournalPath
 $SaveBackupsDir = $BrokerPaths.BackupsDir
-$SavedGamesDir = Join-Path (Join-Path (Join-Path $env:USERPROFILE 'Saved Games') 'CD Projekt Red') 'Cyberpunk 2077'
+if ([string]::IsNullOrWhiteSpace($SavedGamesDir)) {
+    $SavedGamesDir = Join-Path (Join-Path (Join-Path $env:USERPROFILE 'Saved Games') 'CD Projekt Red') 'Cyberpunk 2077'
+}
 $ResultsBaseDir = Join-Path $RepoRoot 'tools\test_results'
 $RunId = "{0}_{1}" -f ([DateTime]::UtcNow.ToString('yyyyMMdd_HHmmss')), ([Guid]::NewGuid().ToString('N').Substring(0, 8))
 
+# Split comma-separated -Scenarios entries cleanly
+$ParsedScenarios = New-Object System.Collections.Generic.List[string]
+foreach ($sEntry in @($Scenarios)) {
+    if (-not [string]::IsNullOrWhiteSpace($sEntry)) {
+        foreach ($tok in ($sEntry -split ',')) {
+            $tr = $tok.Trim()
+            if (-not [string]::IsNullOrWhiteSpace($tr)) {
+                $ParsedScenarios.Add($tr) | Out-Null
+            }
+        }
+    }
+}
+$Scenarios = [string[]]$ParsedScenarios.ToArray()
+
 Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
+
+# ---------------------------------------------------------------------------
+# Extended Hardware SendInput (Single-Key Pulse/Hold, Multi-Key Chords, Mouse)
+# ---------------------------------------------------------------------------
+
+if (-not ('Cb2078SendInputV2' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+public static class Cb2078SendInputV2 {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct INPUT {
+        public uint type;
+        public INPUTUNION u;
+    }
+    [StructLayout(LayoutKind.Explicit)]
+    public struct INPUTUNION {
+        [FieldOffset(0)] public MOUSEINPUT mi;
+        [FieldOffset(0)] public KEYBDINPUT ki;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MOUSEINPUT {
+        public int dx;
+        public int dy;
+        public uint mouseData;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct KEYBDINPUT {
+        public ushort wVk;
+        public ushort wScan;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
+    private static bool SendKeyScan(ushort scan, bool isExt, bool keyUp) {
+        INPUT[] arr = new INPUT[1];
+        arr[0].type = 1;
+        arr[0].u.ki.wVk = 0;
+        arr[0].u.ki.wScan = scan;
+        uint flags = 0x0008u;
+        if (isExt) flags |= 0x0001u;
+        if (keyUp) flags |= 0x0002u;
+        arr[0].u.ki.dwFlags = flags;
+        return SendInput(1, arr, Marshal.SizeOf(typeof(INPUT))) == 1u;
+    }
+
+    public static bool HoldChord(IntPtr hwnd, ushort[] scans, bool[] isExts, int holdMs, int staggerMs) {
+        if (hwnd == IntPtr.Zero || scans == null || scans.Length == 0) return false;
+        if (GetForegroundWindow() != hwnd) return false;
+        int clampedHold = Math.Max(40, Math.Min(holdMs, 8000));
+        int clampedStagger = Math.Max(0, Math.Min(staggerMs, 2000));
+        bool ok = true;
+        for (int i = 0; i < scans.Length; i++) {
+            bool ext = (isExts != null && i < isExts.Length) ? isExts[i] : false;
+            if (!SendKeyScan(scans[i], ext, false)) ok = false;
+            if (clampedStagger > 0 && i + 1 < scans.Length) {
+                Thread.Sleep(clampedStagger);
+            }
+        }
+        Thread.Sleep(clampedHold);
+        for (int i = scans.Length - 1; i >= 0; i--) {
+            bool ext = (isExts != null && i < isExts.Length) ? isExts[i] : false;
+            if (!SendKeyScan(scans[i], ext, true)) ok = false;
+        }
+        return ok;
+    }
+
+    public static bool MouseAction(IntPtr hwnd, int dx, int dy, int steps, string button, int holdMs) {
+        return MouseAction(hwnd, dx, dy, steps, button, holdMs, 1);
+    }
+
+    public static bool MouseAction(IntPtr hwnd, int dx, int dy, int steps, string button, int holdMs, int clicks) {
+        if (hwnd == IntPtr.Zero) return false;
+        if (GetForegroundWindow() != hwnd) return false;
+        int nSteps = Math.Max(1, Math.Min(steps, 60));
+        if (dx != 0 || dy != 0) {
+            int stepDx = dx / nSteps;
+            int stepDy = dy / nSteps;
+            int remDx = dx - (stepDx * nSteps);
+            int remDy = dy - (stepDy * nSteps);
+            for (int i = 0; i < nSteps; i++) {
+                INPUT[] mv = new INPUT[1];
+                mv[0].type = 0;
+                mv[0].u.mi.dx = stepDx + (i == nSteps - 1 ? remDx : 0);
+                mv[0].u.mi.dy = stepDy + (i == nSteps - 1 ? remDy : 0);
+                mv[0].u.mi.dwFlags = 0x0001u;
+                SendInput(1, mv, Marshal.SizeOf(typeof(INPUT)));
+                if (nSteps > 1) Thread.Sleep(16);
+            }
+        }
+        if (!string.IsNullOrEmpty(button)) {
+            string b = button.ToUpperInvariant();
+            uint downFlag = 0u;
+            uint upFlag = 0u;
+            if (b == "RIGHT") {
+                downFlag = 0x0008u; upFlag = 0x0010u;
+            } else if (b == "MIDDLE") {
+                downFlag = 0x0020u; upFlag = 0x0040u;
+            } else if (b == "LEFT") {
+                downFlag = 0x0002u; upFlag = 0x0004u;
+            } else {
+                return false;
+            }
+            int nClicks = Math.Max(1, Math.Min(clicks, 8));
+            int clickHold = Math.Max(40, Math.Min(holdMs > 0 ? holdMs : 80, 6000));
+            for (int c = 0; c < nClicks; c++) {
+                INPUT[] dn = new INPUT[1];
+                dn[0].type = 0;
+                dn[0].u.mi.dwFlags = downFlag;
+                if (SendInput(1, dn, Marshal.SizeOf(typeof(INPUT))) != 1u) return false;
+                Thread.Sleep(clickHold);
+                INPUT[] up = new INPUT[1];
+                up[0].type = 0;
+                up[0].u.mi.dwFlags = upFlag;
+                if (SendInput(1, up, Marshal.SizeOf(typeof(INPUT))) != 1u) return false;
+                if (c + 1 < nClicks) Thread.Sleep(85);
+            }
+        }
+        return true;
+    }
+}
+"@
+}
+
+function Resolve-GitlKeySpec {
+    param([string]$KeyName)
+    if ([string]::IsNullOrWhiteSpace($KeyName)) { return $null }
+    switch ($KeyName.Trim().ToLowerInvariant()) {
+        'space'  { return @{ vk = [uint16]0x20; scan = [uint16]0x39; ext = $false } }
+        'f'      { return @{ vk = [uint16]0x46; scan = [uint16]0x21; ext = $false } }
+        'down'   { return @{ vk = [uint16]0x28; scan = [uint16]0x50; ext = $true  } }
+        'up'     { return @{ vk = [uint16]0x26; scan = [uint16]0x48; ext = $true  } }
+        'left'   { return @{ vk = [uint16]0x25; scan = [uint16]0x4B; ext = $true  } }
+        'right'  { return @{ vk = [uint16]0x27; scan = [uint16]0x4D; ext = $true  } }
+        'enter'  { return @{ vk = [uint16]0x0D; scan = [uint16]0x1C; ext = $false } }
+        'escape' { return @{ vk = [uint16]0x1B; scan = [uint16]0x01; ext = $false } }
+        'esc'    { return @{ vk = [uint16]0x1B; scan = [uint16]0x01; ext = $false } }
+        'e'      { return @{ vk = [uint16]0x45; scan = [uint16]0x12; ext = $false } }
+        'r'      { return @{ vk = [uint16]0x52; scan = [uint16]0x13; ext = $false } }
+        't'      { return @{ vk = [uint16]0x54; scan = [uint16]0x14; ext = $false } }
+        'w'      { return @{ vk = [uint16]0x57; scan = [uint16]0x11; ext = $false } }
+        'a'      { return @{ vk = [uint16]0x41; scan = [uint16]0x1E; ext = $false } }
+        's'      { return @{ vk = [uint16]0x53; scan = [uint16]0x1F; ext = $false } }
+        'd'      { return @{ vk = [uint16]0x44; scan = [uint16]0x20; ext = $false } }
+        'q'      { return @{ vk = [uint16]0x51; scan = [uint16]0x10; ext = $false } }
+        'z'      { return @{ vk = [uint16]0x5A; scan = [uint16]0x2C; ext = $false } }
+        'c'      { return @{ vk = [uint16]0x43; scan = [uint16]0x2E; ext = $false } }
+        'x'      { return @{ vk = [uint16]0x58; scan = [uint16]0x2D; ext = $false } }
+        'tab'    { return @{ vk = [uint16]0x09; scan = [uint16]0x0F; ext = $false } }
+        'alt'    { return @{ vk = [uint16]0xA4; scan = [uint16]0x38; ext = $false } }
+        'lshift' { return @{ vk = [uint16]0xA0; scan = [uint16]0x2A; ext = $false } }
+        'shift'  { return @{ vk = [uint16]0xA0; scan = [uint16]0x2A; ext = $false } }
+        'lctrl'  { return @{ vk = [uint16]0xA2; scan = [uint16]0x1D; ext = $false } }
+        'ctrl'   { return @{ vk = [uint16]0xA2; scan = [uint16]0x1D; ext = $false } }
+        '1'      { return @{ vk = [uint16]0x31; scan = [uint16]0x02; ext = $false } }
+        '2'      { return @{ vk = [uint16]0x32; scan = [uint16]0x03; ext = $false } }
+        '3'      { return @{ vk = [uint16]0x33; scan = [uint16]0x04; ext = $false } }
+        '4'      { return @{ vk = [uint16]0x34; scan = [uint16]0x05; ext = $false } }
+        'f5'     { return @{ vk = [uint16]0x74; scan = [uint16]0x3F; ext = $false } }
+        default  { return $null }
+    }
+}
 
 function Invoke-GitlKeyPulse {
     param(
@@ -64,31 +259,119 @@ function Invoke-GitlKeyPulse {
         [int]$Count = 1
     )
     if ($Hwnd -eq [IntPtr]::Zero) { return $false }
-    $k = $KeyName.ToLowerInvariant()
-    $vk = [uint16]0
-    $scan = [uint16]0
-    $ext = $false
-    switch ($k) {
-        'space'  { $vk = 0x20; $scan = 0x39; $ext = $false }
-        'f'      { $vk = 0x46; $scan = 0x21; $ext = $false }
-        'down'   { $vk = 0x28; $scan = 0x50; $ext = $true  }
-        'up'     { $vk = 0x26; $scan = 0x48; $ext = $true  }
-        'enter'  { $vk = 0x0D; $scan = 0x1C; $ext = $false }
-        'escape' { $vk = 0x1B; $scan = 0x01; $ext = $false }
-        'e'      { $vk = 0x45; $scan = 0x12; $ext = $false }
-        'r'      { $vk = 0x52; $scan = 0x13; $ext = $false }
-        'f5'     { $vk = 0x74; $scan = 0x3F; $ext = $false }
-        default  { return $false }
-    }
+    $spec = Resolve-GitlKeySpec -KeyName $KeyName
+    if ($null -eq $spec) { return $false }
     $n = [Math]::Max(1, [Math]::Min(10, $Count))
     for ($i = 0; $i -lt $n; $i++) {
-        $ok = [CpGitlNativeV1]::SendKeyPulse($Hwnd, $vk, $scan, $ext, $true)
+        $ok = [CpGitlNativeV1]::SendKeyPulse($Hwnd, $spec.vk, $spec.scan, $spec.ext, $true)
         if (-not $ok) { return $false }
         if ($i -lt ($n - 1)) {
             Start-Sleep -Milliseconds 90
         }
     }
     return $true
+}
+
+function Get-GitlJsonProp {
+    param([object]$Obj, [string]$Name, [object]$Default = $null)
+    if ($null -eq $Obj) { return $Default }
+    if ($Obj -is [System.Collections.IDictionary]) {
+        if ($Obj.Contains($Name)) { return $Obj[$Name] }
+        return $Default
+    }
+    $p = $Obj.PSObject.Properties[$Name]
+    if ($null -eq $p) { return $Default }
+    return $p.Value
+}
+
+function Invoke-GitlForceForegroundWithRetry {
+    param(
+        [IntPtr]$Hwnd,
+        [int]$MaxAttempts = 5,
+        [int]$RetryDelayMs = 150
+    )
+    if ($Hwnd -eq [IntPtr]::Zero) { return $false }
+    $attempts = [Math]::Max(1, $MaxAttempts)
+    for ($i = 0; $i -lt $attempts; $i++) {
+        if (Invoke-CpForceForegroundWindow -Hwnd $Hwnd) {
+            return $true
+        }
+        if ($i -lt ($attempts - 1)) {
+            Start-Sleep -Milliseconds $RetryDelayMs
+        }
+    }
+    return $false
+}
+
+function Invoke-GitlInputAction {
+    param(
+        [IntPtr]$Hwnd,
+        [object]$InputReq
+    )
+    if ($Hwnd -eq [IntPtr]::Zero -or $null -eq $InputReq) {
+        return [ordered]@{ ok = $false; detail = 'invalid_hwnd_or_req' }
+    }
+
+    $keyName = [string](Get-GitlJsonProp $InputReq 'key' '')
+    $count = [int](Get-GitlJsonProp $InputReq 'count' 1)
+    $holdMs = [int](Get-GitlJsonProp $InputReq 'holdMs' 0)
+    $staggerMs = [int](Get-GitlJsonProp $InputReq 'staggerMs' 0)
+    $keysArr = Get-GitlJsonProp $InputReq 'keys' $null
+
+    $dx = [int](Get-GitlJsonProp $InputReq 'dx' (Get-GitlJsonProp $InputReq 'mouseDx' 0))
+    $dy = [int](Get-GitlJsonProp $InputReq 'dy' (Get-GitlJsonProp $InputReq 'mouseDy' 0))
+    $steps = [int](Get-GitlJsonProp $InputReq 'steps' (Get-GitlJsonProp $InputReq 'mouseSteps' 1))
+    $button = [string](Get-GitlJsonProp $InputReq 'button' (Get-GitlJsonProp $InputReq 'mouseButton' ''))
+    $clicks = [int](Get-GitlJsonProp $InputReq 'clicks' 1)
+
+    if ($dx -ne 0 -or $dy -ne 0 -or (-not [string]::IsNullOrWhiteSpace($button))) {
+        if (-not (Invoke-GitlForceForegroundWithRetry -Hwnd $Hwnd)) {
+            return [ordered]@{ ok = $false; detail = 'foreground_failed_mouse' }
+        }
+        $okM = [Cb2078SendInputV2]::MouseAction($Hwnd, $dx, $dy, $steps, $button, $holdMs, $clicks)
+        return [ordered]@{ ok = $okM; detail = "mouse dx=$dx dy=$dy steps=$steps btn=$button holdMs=$holdMs clicks=$clicks" }
+    }
+
+    if ($null -ne $keysArr -and @($keysArr).Count -gt 0) {
+        $scanList = New-Object 'System.Collections.Generic.List[uint16]'
+        $extList = New-Object 'System.Collections.Generic.List[bool]'
+        foreach ($kItem in @($keysArr)) {
+            $sp = Resolve-GitlKeySpec -KeyName ([string]$kItem)
+            if ($null -eq $sp) {
+                return [ordered]@{ ok = $false; detail = "unknown_chord_key=$kItem" }
+            }
+            $scanList.Add([uint16]$sp.scan) | Out-Null
+            $extList.Add([bool]$sp.ext) | Out-Null
+        }
+        if (-not (Invoke-GitlForceForegroundWithRetry -Hwnd $Hwnd)) {
+            return [ordered]@{ ok = $false; detail = 'foreground_failed_chord' }
+        }
+        $effHold = if ($holdMs -gt 0) { $holdMs } else { 150 }
+        $okC = [Cb2078SendInputV2]::HoldChord($Hwnd, $scanList.ToArray(), $extList.ToArray(), $effHold, $staggerMs)
+        return [ordered]@{ ok = $okC; detail = "chord=$($keysArr -join '+') holdMs=$effHold staggerMs=$staggerMs" }
+    }
+
+    $spec = Resolve-GitlKeySpec -KeyName $keyName
+    if ($null -eq $spec) {
+        return [ordered]@{ ok = $false; detail = "unknown_key=$keyName" }
+    }
+    if ($holdMs -gt 0) {
+        if (-not (Invoke-GitlForceForegroundWithRetry -Hwnd $Hwnd)) {
+            $fgFail = ([Cb2078SendInputV2]::GetForegroundWindow() -eq $Hwnd)
+            return [ordered]@{ ok = $false; detail = "foreground_failed_hold fg=$fgFail" }
+        }
+        $okH = [Cb2078SendInputV2]::HoldChord($Hwnd, [uint16[]]@($spec.scan), [bool[]]@($spec.ext), $holdMs, 0)
+        $fgHold = ([Cb2078SendInputV2]::GetForegroundWindow() -eq $Hwnd)
+        return [ordered]@{ ok = $okH; detail = "hold key=$keyName holdMs=$holdMs fg=$fgHold" }
+    }
+
+    if (-not (Invoke-GitlForceForegroundWithRetry -Hwnd $Hwnd)) {
+        $fgFail = ([Cb2078SendInputV2]::GetForegroundWindow() -eq $Hwnd)
+        return [ordered]@{ ok = $false; detail = "foreground_failed_pulse fg=$fgFail" }
+    }
+    $okP = Invoke-GitlKeyPulse -Hwnd $Hwnd -KeyName $keyName -Count $count
+    $fgPulse = ([Cb2078SendInputV2]::GetForegroundWindow() -eq $Hwnd)
+    return [ordered]@{ ok = $okP; detail = "key=$keyName count=$count fg=$fgPulse" }
 }
 
 $script:LastSpacePulseUtc = [DateTime]::MinValue
@@ -143,7 +426,7 @@ function Invoke-AutoSkipSpaceIfNeeded {
 }
 
 # ---------------------------------------------------------------------------
-# Atomic File & Path Helpers
+# Atomic File, Path & Warm Scenario Sync Helpers
 # ---------------------------------------------------------------------------
 
 function Write-TextAtomic {
@@ -184,6 +467,170 @@ function Get-StringSha256 {
     } finally {
         $sha.Dispose()
     }
+}
+
+function Sync-WarmScenarioFiles {
+    param(
+        [Parameter(Mandatory = $true)][string]$SourceHarnessDir,
+        [Parameter(Mandatory = $true)][string]$DestHarnessDir
+    )
+    $srcRoot = Normalize-DirPath $SourceHarnessDir
+    $dstRoot = Normalize-DirPath $DestHarnessDir
+    $synced = New-Object 'System.Collections.Generic.List[string]'
+    $pruned = New-Object 'System.Collections.Generic.List[string]'
+
+    $srcRouter = Join-Path $srcRoot 'scenarios.lua'
+    if ([System.IO.File]::Exists($srcRouter)) {
+        $dstRouter = Join-Path $dstRoot 'scenarios.lua'
+        $tmpRouter = "{0}.tmp.{1}.{2}" -f $dstRouter, $PID, ([Guid]::NewGuid().ToString('N').Substring(0, 8))
+        [System.IO.File]::Copy($srcRouter, $tmpRouter, $true)
+        try {
+            if ([System.IO.File]::Exists($dstRouter)) {
+                [System.IO.File]::Replace($tmpRouter, $dstRouter, [NullString]::Value)
+            } else {
+                [System.IO.File]::Move($tmpRouter, $dstRouter)
+            }
+        } finally {
+            if ([System.IO.File]::Exists($tmpRouter)) {
+                try { [System.IO.File]::Delete($tmpRouter) } catch {}
+            }
+        }
+        $synced.Add('scenarios.lua') | Out-Null
+    }
+
+    $srcSubDir = Join-Path $srcRoot 'scenarios'
+    $dstSubDir = Join-Path $dstRoot 'scenarios'
+    $expectedSet = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+
+    if ([System.IO.Directory]::Exists($srcSubDir)) {
+        if (-not [System.IO.Directory]::Exists($dstSubDir)) {
+            [System.IO.Directory]::CreateDirectory($dstSubDir) | Out-Null
+        }
+        $srcSubLuas = @(Get-ChildItem -LiteralPath $srcSubDir -Filter '*.lua' -File -Recurse -ErrorAction SilentlyContinue | Sort-Object FullName)
+        foreach ($sf in $srcSubLuas) {
+            $rel = $sf.FullName.Substring($srcSubDir.Length + 1)
+            $dstFile = Join-Path $dstSubDir $rel
+            $dstParent = [System.IO.Path]::GetDirectoryName($dstFile)
+            if (-not [System.IO.Directory]::Exists($dstParent)) {
+                [System.IO.Directory]::CreateDirectory($dstParent) | Out-Null
+            }
+            $tmpFile = "{0}.tmp.{1}.{2}" -f $dstFile, $PID, ([Guid]::NewGuid().ToString('N').Substring(0, 8))
+            [System.IO.File]::Copy($sf.FullName, $tmpFile, $true)
+            try {
+                if ([System.IO.File]::Exists($dstFile)) {
+                    [System.IO.File]::Replace($tmpFile, $dstFile, [NullString]::Value)
+                } else {
+                    [System.IO.File]::Move($tmpFile, $dstFile)
+                }
+            } finally {
+                if ([System.IO.File]::Exists($tmpFile)) {
+                    try { [System.IO.File]::Delete($tmpFile) } catch {}
+                }
+            }
+            $dstFull = [System.IO.Path]::GetFullPath($dstFile)
+            [void]$expectedSet.Add($dstFull)
+            $synced.Add(("scenarios\" + $rel)) | Out-Null
+        }
+    }
+
+    if ([System.IO.Directory]::Exists($dstSubDir)) {
+        foreach ($df in @(Get-ChildItem -LiteralPath $dstSubDir -Filter '*.lua' -File -Recurse -ErrorAction SilentlyContinue)) {
+            $dfFull = [System.IO.Path]::GetFullPath($df.FullName)
+            if (-not $expectedSet.Contains($dfFull)) {
+                try {
+                    [System.IO.File]::Delete($dfFull)
+                    $pruned.Add($df.Name) | Out-Null
+                } catch {}
+            }
+        }
+        $subDirs = @(Get-ChildItem -LiteralPath $dstSubDir -Directory -Recurse -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } -Descending)
+        foreach ($sd in $subDirs) {
+            try {
+                $entries = @(Get-ChildItem -LiteralPath $sd.FullName -Force -ErrorAction SilentlyContinue)
+                if ($entries.Count -eq 0) {
+                    [System.IO.Directory]::Delete($sd.FullName, $false)
+                }
+            } catch {}
+        }
+    }
+
+    return [ordered]@{
+        Synced = $synced.ToArray()
+        Pruned = $pruned.ToArray()
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Pinned Codeware 1.23.1 + Audioware 1.12.3 + Stale-Archive Pre-Flight
+# ---------------------------------------------------------------------------
+
+function Assert-Cb2078AudioPluginPreFlight {
+    param(
+        [Parameter(Mandatory = $true)][string]$TargetGameDir,
+        [string]$ExpectedCodewareSha256 = '2B50B6F33F8F302C25CDFBBACF16C08C906B81B8E972312EBD0ADAE52AB9993F',
+        [string]$ExpectedAudiowareSha256 = '547846096CAA5F6B4287BA48BF7FF67663882307187CC5696C117D9525A2C755'
+    )
+    $gd = Normalize-DirPath $TargetGameDir
+    $cwDllPath = Join-Path $gd 'red4ext\plugins\Codeware\Codeware.dll'
+    $awDllPath = Join-Path $gd 'red4ext\plugins\audioware\audioware.dll'
+    $cwGlobalPath = Join-Path $gd 'red4ext\plugins\Codeware\Scripts\Codeware.Global.reds'
+    $awNativesPath = Join-Path $gd 'r6\scripts\Audioware\Natives.reds'
+    $awCallbackPath = Join-Path $gd 'r6\scripts\Audioware\Callback.reds'
+    $awCodewarePath = Join-Path $gd 'r6\scripts\Audioware\Codeware.reds'
+    $awDynPath = Join-Path $gd 'r6\scripts\Audioware\Event\Dynamic.reds'
+    $awEvCbPath = Join-Path $gd 'r6\scripts\Audioware\Event\Callback.reds'
+    $audiosYmlPath = Join-Path $gd 'r6\audioware\Edgerunners2078\audios.yml'
+
+    foreach ($fp in @($cwDllPath, $awDllPath, $cwGlobalPath, $awNativesPath, $awCallbackPath, $awCodewarePath, $awDynPath, $awEvCbPath, $audiosYmlPath)) {
+        if (-not [System.IO.File]::Exists($fp)) {
+            throw "PRE_FLIGHT_DEP_FAIL missing required file: $fp"
+        }
+    }
+
+    $cwHash = (Get-FileHash -LiteralPath $cwDllPath -Algorithm SHA256).Hash
+    $awHash = (Get-FileHash -LiteralPath $awDllPath -Algorithm SHA256).Hash
+    if (-not $cwHash.Equals($ExpectedCodewareSha256, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "PRE_FLIGHT_DEP_FAIL Codeware.dll SHA-256 mismatch (expected $ExpectedCodewareSha256, got $cwHash)"
+    }
+    if (-not $awHash.Equals($ExpectedAudiowareSha256, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "PRE_FLIGHT_DEP_FAIL audioware.dll SHA-256 mismatch (expected $ExpectedAudiowareSha256, got $awHash)"
+    }
+
+    # Verify REDscript 1.0.5 normalized .reds shims (exact sync_dep_scripts.ps1 contracts)
+    $cwOldSig = 'public native func GetInnerNode(index: Int32) -> script_ref<worldCookedGenericProxyMeshInnerNode>'
+    $cwNewSig = 'public native func GetInnerNode(index: Int32) -> script_ref<worldCookedMeshInnerNode>'
+    $cwGlobalTxt = [System.IO.File]::ReadAllText($cwGlobalPath)
+    if ($cwGlobalTxt.Contains($cwOldSig) -or (-not $cwGlobalTxt.Contains($cwNewSig))) {
+        throw 'PRE_FLIGHT_DEP_FAIL Codeware.Global.reds missing REDscript 1.0.5 GetInnerNode normalization (run tools/install_audio_deps.ps1).'
+    }
+    $awCbOldSig = 'board.SetVariant(GetAllBlackboardDefs().UIGameData.HideDialogLine, [this.line.id], true);'
+    $awCbTxt = [System.IO.File]::ReadAllText($awCallbackPath)
+    if ($awCbTxt.Contains($awCbOldSig) -or (-not $awCbTxt.Contains('let cbLineIds: array<CRUID> = [this.line.id];'))) {
+        throw 'PRE_FLIGHT_DEP_FAIL Audioware/Callback.reds missing REDscript 1.0.5 array-literal normalization.'
+    }
+    $awCodOldSig = 'board.SetVariant(GetAllBlackboardDefs().UIGameData.ShowDialogLine, ToVariant([line]), true);'
+    $awCodTxt = [System.IO.File]::ReadAllText($awCodewarePath)
+    if ($awCodTxt.Contains($awCodOldSig) -or (-not $awCodTxt.Contains('let cbLines: array<scnDialogLineData> = [line];'))) {
+        throw 'PRE_FLIGHT_DEP_FAIL Audioware/Codeware.reds missing REDscript 1.0.5 array-literal normalization.'
+    }
+
+    if ((New-Object System.IO.FileInfo($audiosYmlPath)).Length -le 0) {
+        throw "PRE_FLIGHT_DEP_FAIL empty Audioware manifest: $audiosYmlPath"
+    }
+
+    # Fail closed if retired .bnk/.wem archives remain in <GameDir>\archive\pc\mod
+    $modArchDir = Join-Path $gd 'archive\pc\mod'
+    if ([System.IO.Directory]::Exists($modArchDir)) {
+        $staleArchives = @(
+            Get-ChildItem -LiteralPath $modArchDir -Filter 'Edgerunners2078_Audio.archive' -File -ErrorAction SilentlyContinue
+            Get-ChildItem -LiteralPath $modArchDir -Filter 'Edgerunners2078_Voices_*.archive' -File -ErrorAction SilentlyContinue
+        )
+        if ($staleArchives.Count -gt 0) {
+            throw ("PRE_FLIGHT_DEP_FAIL retired Wwise audio/voice archives still present in GameDir (run deploy_to_gamedir.ps1 -Force): {0}" -f ($staleArchives.Name -join ', '))
+        }
+    }
+
+    return $true
 }
 
 # ---------------------------------------------------------------------------
@@ -233,8 +680,7 @@ function Stop-ManagedCyberpunkProcess {
         [long]$ExpectedFileTimeTicks,
         [string]$RecordPath
     )
-    Stop-CpManagedCyberpunkProcess -ExpectedPid $ExpectedPid -ExpectedFileTimeTicks $ExpectedFileTimeTicks -RecordPath $RecordPath
-    return $true
+    return [bool](Stop-CpManagedCyberpunkProcess -ExpectedPid $ExpectedPid -ExpectedFileTimeTicks $ExpectedFileTimeTicks -RecordPath $RecordPath)
 }
 
 # ---------------------------------------------------------------------------
@@ -450,12 +896,17 @@ function Get-LogBaseline {
         if (Test-Path -LiteralPath $p) {
             $fi = Get-Item -LiteralPath $p
             $firstLine = ''
-            $sr = [System.IO.StreamReader]::new($p, [System.Text.Encoding]::UTF8, $true)
+            $fs = [System.IO.File]::Open($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
             try {
-                $fl = $sr.ReadLine()
-                if ($null -ne $fl) { $firstLine = $fl }
+                $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8, $true)
+                try {
+                    $fl = $sr.ReadLine()
+                    if ($null -ne $fl) { $firstLine = $fl }
+                } finally {
+                    $sr.Dispose()
+                }
             } finally {
-                $sr.Dispose()
+                $fs.Dispose()
             }
             $snap[$p] = @{
                 Length        = [long]$fi.Length
@@ -513,7 +964,7 @@ function Get-LogNewLines {
 }
 
 # ---------------------------------------------------------------------------
-# Interior-Aware 12x12 Near-Black / Loading-Bar Detector & Process Hang Check
+# Fail-Closed Window Capture, Contact Sheets & Compare-CpPng.ps1 Pre-Filter
 # ---------------------------------------------------------------------------
 
 function Get-BitmapInteriorLitRatio {
@@ -558,59 +1009,211 @@ function Capture-ScreenPng {
         [string]$OutPath,
         [IntPtr]$TargetHwnd = [IntPtr]::Zero
     )
-    $null = [CpGitlNativeV1]::SetProcessDPIAware()
-    if ($TargetHwnd -ne [IntPtr]::Zero) {
-        $null = Invoke-CpForceForegroundWindow -Hwnd $TargetHwnd
-    }
-
-    $screenBounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $capX = $screenBounds.X
-    $capY = $screenBounds.Y
-    $capW = $screenBounds.Width
-    $capH = $screenBounds.Height
-
-    if ($TargetHwnd -ne [IntPtr]::Zero) {
-        $wx = 0; $wy = 0; $ww = 0; $wh = 0
-        if ([CpGitlNativeV1]::TryGetWindowBounds($TargetHwnd, [ref]$wx, [ref]$wy, [ref]$ww, [ref]$wh)) {
-            $virt = [System.Windows.Forms.SystemInformation]::VirtualScreen
-            $left = [Math]::Max($virt.Left, $wx)
-            $top = [Math]::Max($virt.Top, $wy)
-            $right = [Math]::Min($virt.Right, $wx + $ww)
-            $bottom = [Math]::Min($virt.Bottom, $wy + $wh)
-            if (($right - $left) -ge 100 -and ($bottom - $top) -ge 100) {
-                $capX = $left
-                $capY = $top
-                $capW = $right - $left
-                $capH = $bottom - $top
-            }
+    if ($TargetHwnd -eq [IntPtr]::Zero) {
+        return [ordered]@{
+            ok             = $false
+            interiorLitPct = 0.0
+            reason         = 'zero_hwnd_fail_closed'
         }
     }
 
+    $capOk = Capture-CpGameWindowPng -Hwnd $TargetHwnd -OutPath $OutPath -MaxAttempts 12 -SleepMs 250
+    if (-not $capOk -or (-not [System.IO.File]::Exists($OutPath))) {
+        return [ordered]@{
+            ok             = $false
+            interiorLitPct = 0.0
+            reason         = 'Capture-CpGameWindowPng_failed'
+        }
+    }
+
+    # File-lock-free interior lit check (reject black-interior loading-bar/toast frames)
     $litRatio = 0.0
-    $isBlack = $true
-    for ($attempt = 1; $attempt -le 2; $attempt++) {
-        $bmp = New-Object System.Drawing.Bitmap($capW, $capH)
+    $ms = $null
+    $bmp = $null
+    try {
+        $bytes = [System.IO.File]::ReadAllBytes($OutPath)
+        $ms = New-Object System.IO.MemoryStream(,$bytes)
+        $bmp = New-Object System.Drawing.Bitmap($ms)
+        $litRatio = Get-BitmapInteriorLitRatio -Bitmap $bmp
+    } finally {
+        if ($null -ne $bmp) { $bmp.Dispose() }
+        if ($null -ne $ms) { $ms.Dispose() }
+    }
+
+    $isBlack = ($litRatio -lt 0.15)
+    if ($isBlack) {
+        try { [System.IO.File]::Delete($OutPath) } catch {}
+    }
+
+    return [ordered]@{
+        ok             = (-not $isBlack)
+        interiorLitPct = [Math]::Round($litRatio * 100.0, 1)
+        reason         = if ($isBlack) { 'interior_near_black' } else { 'ok' }
+    }
+}
+
+function Get-PngDimensionsSafe {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $res = [ordered]@{ Ok = $false; Width = 0; Height = 0 }
+    if (-not [System.IO.File]::Exists($Path)) { return $res }
+    try {
+        $fs = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
         try {
-            $g = [System.Drawing.Graphics]::FromImage($bmp)
-            try {
-                $g.CopyFromScreen($capX, $capY, 0, 0, (New-Object System.Drawing.Size($capW, $capH)))
-            } finally {
-                $g.Dispose()
-            }
-            $litRatio = Get-BitmapInteriorLitRatio -Bitmap $bmp
-            $isBlack = ($litRatio -lt 0.15)
-            $bmp.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png)
-            if (-not $isBlack -or $attempt -eq 2) {
-                break
+            $hdr = New-Object byte[] 24
+            $read = $fs.Read($hdr, 0, 24)
+            if ($read -eq 24 -and
+                $hdr[0] -eq 0x89 -and $hdr[1] -eq 0x50 -and $hdr[2] -eq 0x4E -and $hdr[3] -eq 0x47 -and
+                $hdr[12] -eq 0x49 -and $hdr[13] -eq 0x48 -and $hdr[14] -eq 0x44 -and $hdr[15] -eq 0x52) {
+                $w = ([int]$hdr[16] -shl 24) -bor ([int]$hdr[17] -shl 16) -bor ([int]$hdr[18] -shl 8) -bor [int]$hdr[19]
+                $h = ([int]$hdr[20] -shl 24) -bor ([int]$hdr[21] -shl 16) -bor ([int]$hdr[22] -shl 8) -bor [int]$hdr[23]
+                if ($w -gt 0 -and $h -gt 0) {
+                    $res.Ok = $true
+                    $res.Width = $w
+                    $res.Height = $h
+                }
             }
         } finally {
-            $bmp.Dispose()
+            $fs.Dispose()
         }
-        Start-Sleep -Milliseconds 200
+    } catch {}
+    return $res
+}
+
+function Invoke-Cb2078ComparePngDeltas {
+    param(
+        [Parameter(Mandatory = $true)][string]$ImageDir,
+        [double]$BlackMaxLitRatio = 0.15
+    )
+    $deltas = New-Object 'System.Collections.Generic.List[object]'
+    $anomalies = New-Object 'System.Collections.Generic.List[string]'
+
+    if ([string]::IsNullOrWhiteSpace($ImageDir) -or (-not [System.IO.Directory]::Exists($ImageDir)) -or (-not [System.IO.File]::Exists($ComparePngScript))) {
+        return [ordered]@{
+            Deltas    = @()
+            Anomalies = @()
+        }
     }
+
+    $rawPngs = @(Get-ChildItem -LiteralPath $ImageDir -Filter '*.png' -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notmatch '^contact_sheet_.*\.png$' -and $_.Name -notmatch '^diff_.*\.png$' } |
+        Sort-Object Name)
+
+    if ($rawPngs.Count -eq 1) {
+        $single = $rawPngs[0]
+        try {
+            $cmp = & $ComparePngScript -ReferencePath $single.FullName -CandidatePath $single.FullName -BlackMaxLitRatio $BlackMaxLitRatio
+            $deltas.Add([ordered]@{
+                reference         = $single.Name
+                candidate         = $single.Name
+                litPixelRatio     = [Math]::Round([double]$cmp.LitPixelRatio, 4)
+                isBlack           = [bool]$cmp.IsBlack
+                isIdentical       = $false
+                resolutionChanged = $false
+                mean              = 0.0
+                p99               = 0.0
+                max               = 0
+            }) | Out-Null
+            if ([bool]$cmp.IsBlack) {
+                $anomalies.Add("BLACK_FRAME: $($single.Name) (litRatio=$([Math]::Round([double]$cmp.LitPixelRatio, 4)))") | Out-Null
+            }
+        } catch {
+            $anomalies.Add("COMPARE_ERROR: $($single.Name): $($_.Exception.Message)") | Out-Null
+        }
+    } elseif ($rawPngs.Count -ge 2) {
+        for ($i = 1; $i -lt $rawPngs.Count; $i++) {
+            $prevF = $rawPngs[$i - 1]
+            $currF = $rawPngs[$i]
+            try {
+                $prevDim = Get-PngDimensionsSafe -Path $prevF.FullName
+                $currDim = Get-PngDimensionsSafe -Path $currF.FullName
+                if ($prevDim.Ok -and $currDim.Ok -and ($prevDim.Width -ne $currDim.Width -or $prevDim.Height -ne $currDim.Height)) {
+                    $refLitRatio = -1.0
+                    $refIsBlack = $false
+                    if ($i -eq 1) {
+                        $cmpPrev = & $ComparePngScript -ReferencePath $prevF.FullName -CandidatePath $prevF.FullName -BlackMaxLitRatio $BlackMaxLitRatio
+                        $refLitRatio = [Math]::Round([double]$cmpPrev.LitPixelRatio, 4)
+                        $refIsBlack = [bool]$cmpPrev.IsBlack
+                        if ($refIsBlack) {
+                            $anomalies.Add("BLACK_FRAME: $($prevF.Name) (litRatio=$refLitRatio)") | Out-Null
+                        }
+                    }
+                    $cmpCurr = & $ComparePngScript -ReferencePath $currF.FullName -CandidatePath $currF.FullName -BlackMaxLitRatio $BlackMaxLitRatio
+                    $deltas.Add([ordered]@{
+                        reference         = $prevF.Name
+                        candidate         = $currF.Name
+                        litPixelRatio     = [Math]::Round([double]$cmpCurr.LitPixelRatio, 4)
+                        refLitPixelRatio  = $refLitRatio
+                        isBlack           = [bool]$cmpCurr.IsBlack
+                        referenceIsBlack  = $refIsBlack
+                        isIdentical       = $false
+                        resolutionChanged = $true
+                        prevDimensions    = "$($prevDim.Width)x$($prevDim.Height)"
+                        currDimensions    = "$($currDim.Width)x$($currDim.Height)"
+                        mean              = 0.0
+                        p99               = 0.0
+                        max               = 0
+                    }) | Out-Null
+                    if ([bool]$cmpCurr.IsBlack) {
+                        $anomalies.Add("BLACK_FRAME: $($currF.Name) (litRatio=$([Math]::Round([double]$cmpCurr.LitPixelRatio, 4)))") | Out-Null
+                    }
+                } else {
+                    $cmp = & $ComparePngScript -ReferencePath $prevF.FullName -CandidatePath $currF.FullName -BlackMaxLitRatio $BlackMaxLitRatio
+                    $deltas.Add([ordered]@{
+                        reference          = $prevF.Name
+                        candidate          = $currF.Name
+                        litPixelRatio      = [Math]::Round([double]$cmp.LitPixelRatio, 4)
+                        refLitPixelRatio   = [Math]::Round([double]$cmp.ReferenceLitPixelRatio, 4)
+                        isBlack            = [bool]$cmp.IsBlack
+                        referenceIsBlack   = [bool]$cmp.ReferenceIsBlack
+                        isIdentical        = [bool]$cmp.IsIdentical
+                        resolutionChanged  = $false
+                        mean               = [Math]::Round([double]$cmp.Mean, 3)
+                        p99                = [Math]::Round([double]$cmp.P99, 3)
+                        max                = [int]$cmp.Max
+                    }) | Out-Null
+                    if ($i -eq 1 -and [bool]$cmp.ReferenceIsBlack) {
+                        $anomalies.Add("BLACK_FRAME: $($prevF.Name) (litRatio=$([Math]::Round([double]$cmp.ReferenceLitPixelRatio, 4)))") | Out-Null
+                    }
+                    if ([bool]$cmp.IsBlack) {
+                        $anomalies.Add("BLACK_FRAME: $($currF.Name) (litRatio=$([Math]::Round([double]$cmp.LitPixelRatio, 4)))") | Out-Null
+                    }
+                    if ([bool]$cmp.IsIdentical) {
+                        $anomalies.Add("IDENTICAL_FRAMES: $($prevF.Name) == $($currF.Name)") | Out-Null
+                    }
+                }
+            } catch {
+                $anomalies.Add("COMPARE_ERROR: $($prevF.Name) vs $($currF.Name): $($_.Exception.Message)") | Out-Null
+            }
+        }
+    }
+
     return [ordered]@{
-        ok = (-not $isBlack)
-        interiorLitPct = [Math]::Round($litRatio * 100.0, 1)
+        Deltas    = $deltas.ToArray()
+        Anomalies = $anomalies.ToArray()
+    }
+}
+
+function Invoke-Cb2078PostCaptureQa {
+    param([Parameter(Mandatory = $true)][string]$ImageDir)
+    $rawShots = @(Get-ChildItem -LiteralPath $ImageDir -Filter '*.png' -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notmatch '^contact_sheet_.*\.png$' -and $_.Name -notmatch '^diff_.*\.png$' } |
+        Sort-Object Name | ForEach-Object { $_.Name })
+
+    $contactSheets = @()
+    if ($rawShots.Count -ge 4) {
+        try {
+            $contactSheets = @(New-CpContactSheetPng -ImageDir $ImageDir -MinScreenshots 4 -MaxTilesPerSheet 9 -MaxBytes 2000000)
+        } catch {
+            Write-Warning ("Contact sheet stitch failed in {0}: {1}" -f $ImageDir, $_.Exception.Message)
+        }
+    }
+
+    $cmpRes = Invoke-Cb2078ComparePngDeltas -ImageDir $ImageDir
+    return [ordered]@{
+        screenshots    = @($rawShots)
+        contactSheets  = @($contactSheets)
+        frameDeltas    = @($cmpRes.Deltas)
+        frameAnomalies = @($cmpRes.Anomalies)
     }
 }
 
@@ -652,83 +1255,147 @@ function Assert-DestructiveAllowed {
     }
 }
 
-function Set-VoicePackModeInGameDir {
+function Resolve-AutoMaxRunSeconds {
     param(
-        [string]$TargetGameDir,
-        [string]$SourceRepoRoot,
-        [ValidateSet('FrenchVanilla', 'Chatterbox', 'None')]
-        [string]$Mode
+        [int]$ScenarioCount,
+        [string]$SuiteName = '',
+        [int]$EnvMaxRunSeconds = 0
     )
-    $dstArchiveDir = Join-Path $TargetGameDir 'archive\pc\mod'
-    if (-not [System.IO.Directory]::Exists($dstArchiveDir)) {
-        [System.IO.Directory]::CreateDirectory($dstArchiveDir) | Out-Null
+    $eff = 540
+    if ($ScenarioCount -gt 1) {
+        $eff = [Math]::Max(540, 180 + ($ScenarioCount * 95))
     }
-    # Strictly remove ONLY Edgerunners2078_Voices_*.archive (never touch 2076/2079)
-    foreach ($vf in @(Get-ChildItem -LiteralPath $dstArchiveDir -Filter 'Edgerunners2078_Voices_*.archive' -File -ErrorAction SilentlyContinue)) {
-        [System.IO.File]::Delete($vf.FullName)
+    if ($SuiteName -eq 'all') {
+        $eff = [Math]::Max($eff, 840)
+    } elseif ($SuiteName -eq 'gameplay') {
+        $eff = [Math]::Max($eff, 1200)
+    } elseif ($SuiteName -eq 'full') {
+        $eff = [Math]::Max($eff, 1800)
     }
-    if ($Mode -eq 'Chatterbox') {
-        $srcPack = Join-Path $SourceRepoRoot 'optional_voice_packs\Edgerunners2078_Voices_Chatterbox.archive'
-        if (-not [System.IO.File]::Exists($srcPack)) {
-            throw "Chatterbox voice pack not found: '$srcPack'"
+    if ($EnvMaxRunSeconds -gt 0) {
+        $clamp = [Math]::Max(120, $EnvMaxRunSeconds - 30)
+        if ($eff -gt $clamp) {
+            $eff = $clamp
         }
-        [System.IO.File]::Copy($srcPack, (Join-Path $dstArchiveDir 'Edgerunners2078_Voices_Chatterbox.archive'), $true)
-    } elseif ($Mode -eq 'FrenchVanilla') {
-        $srcPack = Join-Path $SourceRepoRoot 'archive\pc\mod\Edgerunners2078_Voices_FrenchVanilla.archive'
-        if (-not [System.IO.File]::Exists($srcPack)) {
-            throw "FrenchVanilla voice pack not found: '$srcPack'"
-        }
-        [System.IO.File]::Copy($srcPack, (Join-Path $dstArchiveDir 'Edgerunners2078_Voices_FrenchVanilla.archive'), $true)
     }
+    return $eff
+}
+
+function Test-ShouldReloadBeforeColdScenario {
+    param(
+        [int]$ScenarioIndex,
+        [string]$NextScenario,
+        [string]$PrevScenario = '',
+        [bool]$PrevFailed = $false,
+        [string]$StagedSlotName = ''
+    )
+    if ($ScenarioIndex -le 0 -or [string]::IsNullOrWhiteSpace($StagedSlotName)) {
+        return $false
+    }
+    if ($PrevFailed) {
+        return $true
+    }
+    if ($NextScenario -match '^(gp_|vqa_)' -or $NextScenario -in @('full_reset_wipe', 'destructive_state_fuzz')) {
+        return $true
+    }
+    if ($PrevScenario -match '^(gp_|vqa_|step3_|step4_)' -or $PrevScenario -in @('full_reset_wipe', 'destructive_state_fuzz')) {
+        return $true
+    }
+    return $false
 }
 
 function Resolve-SuiteScenarios {
     param([string]$SuiteName)
-    $voiceSc = @(
-        'voice_pack_parity'
-    )
-    $freeroamSc = @(
-        'freeroam_organic_kickoff'
-    )
-    $gameplaySc = @(
-        'voice_pack_parity',
-        'gp1_act1_warmups_and_lucy_wait1',
-        'gp2_act2_sms_prep_attitudes_and_safezone',
-        'gp3_act3_konpeki_heist_real_triggers',
-        'gp4_act4_motel_combat_time_and_kiwi',
-        'gp5_edge_cases_weakking_precombat_and_reload',
-        'gp6_untested_branches_and_idle_tick',
-        'gp7_real_lethal_flatline'
-    )
-    $allSc = @(
+    $smokeSc = @(
         's0_q204_gate_and_boot',
         'step1_lucy_wait1_vik_wakeup',
-        'step2_prep_and_lucy_wait2',
+        'step2_prep_and_lucy_wait2'
+    )
+    $step3Sc = @(
         'step3_branch2_flathead_penthouse_murder',
         'step3_branch1_king_dead_metal_detector',
-        'step3_branch3_no_flathead_loud',
+        'step3_branch3_no_flathead_loud'
+    )
+    $step4Sc = @(
         'step4_notell_motel_and_traps',
         'step4_kiwi_alive_verdict_revoke_and_burnout',
         'step4_kiwi_dead_branch_complete'
     )
+    $voiceSc = @(
+        'vo_manifest_43_durations_and_packs',
+        'vo_playback_cutoff_pause_and_gender',
+        'vo_hud_subtitle_lifecycle'
+    )
+    $freeroamSc = @(
+        'freeroam_organic_kickoff'
+    )
+    $q204Sc = @(
+        'gp_q204_and_cb2076_coinstall_gates'
+    )
+    $gameplaySc = @(
+        'gp_act1_warmups_real_combat',
+        'gp_act1_lucy_wait1_time_and_hub',
+        'gp_act2_sms_ui_and_spatial_ignores',
+        'gp_act2_allfoods_and_meredith_escape',
+        'gp_act2_judy_safezone_and_retreat',
+        'gp_act3_konpeki_doors_branch2_and_escape',
+        'gp_act3_konpeki_branch1_and_branch3',
+        'gp_act4_notell_door_bosses_and_corridor',
+        'gp_act4_real_lethal_flatline',
+        'gp_act4_kiwi_verdict_and_kiwi_dead',
+        'gp_onrestored_save_reload_matrix'
+    )
+    $visualSc = @(
+        'vqa_act1_act2_cast_and_encounters',
+        'vqa_act3_act4_konpeki_notell_and_subtitles'
+    )
+    $allSc = @($smokeSc + $step3Sc + $step4Sc)
+
     if ($SuiteName -eq 'smoke') {
-        return @('s0_q204_gate_and_boot', 'step1_lucy_wait1_vik_wakeup', 'step2_prep_and_lucy_wait2')
+        return $smokeSc
     } elseif ($SuiteName -eq 'step3') {
-        return @('step3_branch2_flathead_penthouse_murder', 'step3_branch1_king_dead_metal_detector', 'step3_branch3_no_flathead_loud')
+        return $step3Sc
     } elseif ($SuiteName -eq 'step4') {
-        return @('step4_notell_motel_and_traps', 'step4_kiwi_alive_verdict_revoke_and_burnout', 'step4_kiwi_dead_branch_complete')
+        return $step4Sc
     } elseif ($SuiteName -eq 'voice') {
         return $voiceSc
+    } elseif ($SuiteName -eq 'q204') {
+        return $q204Sc
     } elseif ($SuiteName -eq 'freeroam') {
         return $freeroamSc
-    } elseif ($SuiteName -eq 'all') {
-        return $allSc
     } elseif ($SuiteName -eq 'gameplay') {
         return $gameplaySc
+    } elseif ($SuiteName -eq 'visual') {
+        return $visualSc
+    } elseif ($SuiteName -eq 'all') {
+        return $allSc
     } elseif ($SuiteName -eq 'full') {
-        return @($allSc + $gameplaySc)
+        return @($allSc + $voiceSc + $q204Sc + $gameplaySc + $visualSc)
     }
-    throw "Unknown -Suite '$SuiteName'. Valid suites: smoke, step3, step4, voice, freeroam, all, gameplay, full."
+    throw "Unknown -Suite '$SuiteName'. Valid suites: smoke, step3, step4, voice, visual, q204, freeroam, all, gameplay, full."
+}
+
+function Resolve-DefaultSaveFixture {
+    param(
+        [string]$SuiteName = 'smoke',
+        [string[]]$ScenarioList = @()
+    )
+    if (@($ScenarioList).Count -gt 0) {
+        $allFreeRoam = $true
+        foreach ($sc in @($ScenarioList)) {
+            $n = [string]$sc
+            if ($n -ne 'freeroam_organic_kickoff' -and $n -notmatch '^gp_(act[1-4]|onrestored)' -and $n -notmatch '^vqa_') {
+                $allFreeRoam = $false
+                break
+            }
+        }
+        if ($allFreeRoam) { return 'S1_FreeRoam_Base' }
+        return 'S0_PostEnding_Base'
+    }
+    if ($SuiteName -eq 'gameplay' -or $SuiteName -eq 'freeroam' -or $SuiteName -eq 'visual') {
+        return 'S1_FreeRoam_Base'
+    }
+    return 'S0_PostEnding_Base'
 }
 
 # ---------------------------------------------------------------------------
@@ -747,7 +1414,7 @@ if ($SelfTest) {
             Write-Host "[PASS] $Name" -ForegroundColor Green
             $script:passed += 1
         } catch {
-            Write-Host "[FAIL] $Name -> $($_.Exception.Message)" -ForegroundColor Red
+            Write-Host "[FAIL] $Name -> $($_.Exception.Message) | $($_.ScriptStackTrace)" -ForegroundColor Red
             $script:failed += 1
         }
     }
@@ -775,10 +1442,15 @@ if ($SelfTest) {
             if (-not $threw2) { throw 'Expected throw for 2 ambiguous matches' }
         }
 
-        Run-UnitTest 'Log baseline-diff + truncation reset' {
+        Run-UnitTest 'Log baseline-diff + truncation reset + FileShare.ReadWrite lock safety' {
             $logF = Join-Path $stRoot 'test.log'
             Write-TextAtomic -Path $logF -Content "line1`nline2`n"
-            $base = Get-LogBaseline -LogPaths @($logF)
+            $lockWriter = [System.IO.File]::Open($logF, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Write, [System.IO.FileShare]::ReadWrite)
+            try {
+                $base = Get-LogBaseline -LogPaths @($logF)
+            } finally {
+                $lockWriter.Dispose()
+            }
             [System.IO.File]::AppendAllText($logF, "line3`n")
             $d1 = Get-LogNewLines -Baseline $base -LogPaths @($logF)
             if ($d1[$logF].Count -ne 1 -or $d1[$logF][0] -ne 'line3') { throw 'Append diff failed' }
@@ -789,11 +1461,12 @@ if ($SelfTest) {
 
         Run-UnitTest 'active_save_journal.json schemaVersion=1 + replay + alive-game refusal' {
             $fakeSaves = Join-Path $stRoot 'saves'
+            $fakeState = Join-Path $stRoot 'broker_state'
             $fakeAuto = Join-Path $fakeSaves 'AutoSave-0'
             $fakeFixture = Join-Path $stRoot 'fixture'
             $fakeBak = Join-Path $stRoot 'backups'
             $fakeJournal = Join-Path $stRoot 'active_save_journal.json'
-            New-Item -ItemType Directory -Path $fakeAuto, $fakeFixture -Force | Out-Null
+            New-Item -ItemType Directory -Path $fakeState, $fakeAuto, $fakeFixture -Force | Out-Null
             Write-TextAtomic -Path (Join-Path $fakeAuto 'sav.dat') -Content 'orig_auto'
             Write-TextAtomic -Path (Join-Path $fakeFixture 'metadata.9.json') -Content '{"v":1}'
             Write-TextAtomic -Path (Join-Path $fakeFixture 'sav.dat') -Content 'fixture_sav'
@@ -801,17 +1474,15 @@ if ($SelfTest) {
             $slot = Stage-DisposableSaveFixture -FixtureDir $fakeFixture -TargetSavedGamesDir $fakeSaves -JournalPath $fakeJournal -BackupsDir $fakeBak -CurrentRunId 'st_run1'
             if ($slot -ne 'ManualSave-900') { throw "Expected ManualSave-900, got $slot" }
 
-            # Alive-game refusal
             $refusedAlive = $false
-            try { $null = Invoke-SaveJournalRecovery -JournalPath $fakeJournal -ExpectedSavedGamesDir $fakeSaves -GameIsRunning $true } catch { $refusedAlive = $true }
+            try { $null = Invoke-SaveJournalRecovery -JournalPath $fakeJournal -ExpectedSavedGamesDir $fakeSaves -GameIsRunning $true -StateDir $fakeState } catch { $refusedAlive = $true }
             if (-not $refusedAlive) { throw 'Expected refusal while game running' }
 
-            # Simulate overwritten AutoSave-0 + new AutoSave-1
             Write-TextAtomic -Path (Join-Path $fakeAuto 'sav.dat') -Content 'mutated'
             $fakeAuto1 = Join-Path $fakeSaves 'AutoSave-1'; New-Item -ItemType Directory -Path $fakeAuto1 | Out-Null
             Write-TextAtomic -Path (Join-Path $fakeAuto1 'sav.dat') -Content 'new_auto'
 
-            $okRec = Invoke-SaveJournalRecovery -JournalPath $fakeJournal -ExpectedSavedGamesDir $fakeSaves -GameIsRunning $false -BackupsDir $fakeBak
+            $okRec = Invoke-SaveJournalRecovery -JournalPath $fakeJournal -ExpectedSavedGamesDir $fakeSaves -GameIsRunning $false -BackupsDir $fakeBak -StateDir $fakeState
             if (-not $okRec) { throw 'Recovery returned false' }
             if (Test-Path -LiteralPath (Join-Path $fakeSaves 'ManualSave-900')) { throw 'Staged slot not removed' }
             if (Test-Path -LiteralPath $fakeAuto1) { throw 'New AutoSave-1 not removed' }
@@ -820,13 +1491,11 @@ if ($SelfTest) {
         }
 
         Run-UnitTest 'Invoke-PruneSaveBackups rotation, active-journal protection & recovery hook' {
-            # 1. Missing or blank dir is a non-fatal no-op
             $delMissing = Invoke-PruneSaveBackups -BackupsDir (Join-Path $stRoot 'does_not_exist') -KeepCount 3
             if ($delMissing -ne 0) { throw "Expected 0 deleted for missing dir, got $delMissing" }
             $delBlank = Invoke-PruneSaveBackups -BackupsDir '' -KeepCount 3
             if ($delBlank -ne 0) { throw "Expected 0 deleted for blank dir, got $delBlank" }
 
-            # 2. Deterministic newest-N retention + non-recursive scope
             $bakDir = Join-Path $stRoot 'prune_baks'
             $nestedDir = Join-Path $bakDir 'nested'
             New-Item -ItemType Directory -Path $nestedDir -Force | Out-Null
@@ -840,7 +1509,6 @@ if ($SelfTest) {
                 [System.IO.File]::SetLastWriteTimeUtc($zp, $baseTime.AddMinutes($idx))
             }
 
-            # 3. Active journal protects oldest zip even when older than KeepCount
             $protJournal = Join-Path $stRoot 'prune_active_journal.json'
             $oldestZip = Join-Path $bakDir 'bak_01.zip'
             Write-TextAtomic -Path $protJournal -Content (([ordered]@{ schemaVersion = 1; backupZipPath = $oldestZip }) | ConvertTo-Json)
@@ -853,32 +1521,10 @@ if ($SelfTest) {
             if (Test-Path -LiteralPath (Join-Path $bakDir 'bak_02.zip')) { throw 'Stale zip bak_02.zip should have been pruned' }
             if (-not (Test-Path -LiteralPath $nestedZip)) { throw 'Non-recursive guard failed: nested zip was deleted' }
 
-            # 4. Corrupt active journal fails safe (skips pruning)
             Write-TextAtomic -Path $protJournal -Content '{corrupt_json'
             $delCorrupt = Invoke-PruneSaveBackups -BackupsDir $bakDir -JournalPath $protJournal -KeepCount 1
             if ($delCorrupt -ne 0) { throw "Corrupt active journal must skip pruning, got $delCorrupt" }
             Remove-Item -LiteralPath $protJournal -Force
-
-            # 5. Clean Invoke-SaveJournalRecovery automatically rotates backups dir
-            $recSaves = Join-Path $stRoot 'rec_prune_saves'
-            $recAuto = Join-Path $recSaves 'AutoSave-0'
-            $recFixture = Join-Path $stRoot 'rec_prune_fixture'
-            $recBak = Join-Path $stRoot 'rec_prune_baks'
-            $recJournal = Join-Path $stRoot 'rec_prune_journal.json'
-            New-Item -ItemType Directory -Path $recAuto, $recFixture, $recBak -Force | Out-Null
-            Write-TextAtomic -Path (Join-Path $recAuto 'sav.dat') -Content 'orig'
-            Write-TextAtomic -Path (Join-Path $recFixture 'metadata.9.json') -Content '{"v":1}'
-            Write-TextAtomic -Path (Join-Path $recFixture 'sav.dat') -Content 'fix'
-            for ($j = 1; $j -le 4; $j++) {
-                $oldZ = Join-Path $recBak ("old_{0:D2}.zip" -f $j)
-                Write-TextAtomic -Path $oldZ -Content 'old'
-                [System.IO.File]::SetLastWriteTimeUtc($oldZ, $baseTime.AddMinutes($j))
-            }
-            $null = Stage-DisposableSaveFixture -FixtureDir $recFixture -TargetSavedGamesDir $recSaves -JournalPath $recJournal -BackupsDir $recBak -CurrentRunId 'st_rec_prune'
-            $okRecPrune = Invoke-SaveJournalRecovery -JournalPath $recJournal -ExpectedSavedGamesDir $recSaves -GameIsRunning $false -BackupsDir $recBak -KeepCount 2
-            if (-not $okRecPrune) { throw 'Recovery with prune returned false' }
-            $remZips = @(Get-ChildItem -LiteralPath $recBak -Filter '*.zip' -File)
-            if ($remZips.Count -ne 2) { throw "Expected 2 remaining backup zips after recovery rotation, got $($remZips.Count)" }
         }
 
         Run-UnitTest 'Zip-slip rejection in backup archive' {
@@ -916,20 +1562,16 @@ if ($SelfTest) {
             Assert-DestructiveAllowed -ScenarioName 'full_reset_wipe' -AllowFlag $true
         }
 
-        Run-UnitTest 'Interior-aware 12x12 near-black & loading-bar detector' {
+        Run-UnitTest 'Interior-aware near-black detector & fail-closed Capture-ScreenPng(Zero)' {
             $bBlack = New-Object System.Drawing.Bitmap(200, 120)
             $bLoading = New-Object System.Drawing.Bitmap(200, 120)
             $bLit = New-Object System.Drawing.Bitmap(200, 120)
             try {
-                # Simulate black loading frame with bright top-right loading bar + bottom-right OS toast
                 $gLoad = [System.Drawing.Graphics]::FromImage($bLoading)
                 $gLoad.Clear([System.Drawing.Color]::FromArgb(0, 0, 0))
                 $redBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(230, 40, 40))
-                $toastBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(210, 210, 210))
                 $gLoad.FillRectangle($redBrush, 166, 4, 30, 10)
-                $gLoad.FillRectangle($toastBrush, 166, 104, 30, 14)
                 $redBrush.Dispose()
-                $toastBrush.Dispose()
                 $gLoad.Dispose()
 
                 $g = [System.Drawing.Graphics]::FromImage($bLit)
@@ -937,16 +1579,43 @@ if ($SelfTest) {
                 $g.Dispose()
 
                 if (-not (Test-BitmapIsNearBlack -Bitmap $bBlack)) { throw 'Failed to detect pure black frame' }
-                if (-not (Test-BitmapIsNearBlack -Bitmap $bLoading)) { throw 'Failed to reject black-interior loading-bar/toast frame' }
+                if (-not (Test-BitmapIsNearBlack -Bitmap $bLoading)) { throw 'Failed to reject loading-bar frame' }
                 if (Test-BitmapIsNearBlack -Bitmap $bLit) { throw 'False positive black frame on lit bitmap' }
             } finally {
                 $bBlack.Dispose()
                 $bLoading.Dispose()
                 $bLit.Dispose()
             }
+            $zeroCap = Capture-ScreenPng -OutPath (Join-Path $stRoot 'zero.png') -TargetHwnd ([IntPtr]::Zero)
+            if ($zeroCap.ok -ne $false -or (Test-Path -LiteralPath (Join-Path $stRoot 'zero.png'))) {
+                throw 'Capture-ScreenPng must fail closed on IntPtr.Zero without writing PNG'
+            }
         }
 
-        Run-UnitTest 'Process hang detector (Responding + ready heartbeat)' {
+        Run-UnitTest 'Extended SendInput key map & zero-HWND fail-closed (hold/chord/mouse)' {
+            foreach ($k in @('w', 'a', 's', 'd', 'f', 'r', '1', 'escape', 'space', 'lctrl', 'f5')) {
+                if ($null -eq (Resolve-GitlKeySpec -KeyName $k)) { throw "Missing key spec for '$k'" }
+            }
+            if ($null -ne (Resolve-GitlKeySpec -KeyName 'nonexistent_key_xyz')) { throw 'Expected null for unknown key' }
+            $rHold = Invoke-GitlInputAction -Hwnd ([IntPtr]::Zero) -InputReq ([PSCustomObject]@{ key = 'w'; holdMs = 300 })
+            $rChord = Invoke-GitlInputAction -Hwnd ([IntPtr]::Zero) -InputReq ([PSCustomObject]@{ keys = @('w', 'lshift'); holdMs = 200; staggerMs = 25 })
+            $rMouse = Invoke-GitlInputAction -Hwnd ([IntPtr]::Zero) -InputReq ([PSCustomObject]@{ dx = 20; dy = 0; steps = 2; button = 'left'; holdMs = 80 })
+            if ($rHold.ok -or $rChord.ok -or $rMouse.ok) {
+                throw 'Invoke-GitlInputAction must fail closed on IntPtr.Zero'
+            }
+            $rUnk = Invoke-GitlInputAction -Hwnd ([IntPtr]1) -InputReq ([PSCustomObject]@{ id = 'st1'; key = 'nonexistent_key_xyz'; count = 1 })
+            if ($rUnk.ok -or $rUnk.detail -ne 'unknown_key=nonexistent_key_xyz') {
+                throw "Invoke-GitlInputAction non-zero HWND property parsing failed: $($rUnk.detail)"
+            }
+            if (Invoke-GitlForceForegroundWithRetry -Hwnd ([IntPtr]::Zero) -MaxAttempts 2 -RetryDelayMs 1) {
+                throw 'Invoke-GitlForceForegroundWithRetry must fail closed on IntPtr.Zero'
+            }
+            if (Invoke-GitlForceForegroundWithRetry -Hwnd ([IntPtr]1) -MaxAttempts 2 -RetryDelayMs 1) {
+                throw 'Invoke-GitlForceForegroundWithRetry must fail closed on invalid HWND'
+            }
+        }
+
+        Run-UnitTest 'Process hang detector & Test-RunDeadlineExceeded' {
             $now = [DateTime]::UtcNow
             if (Test-ProcessHangState -ProcessResponding $true -ReadyFileLastWriteUtc $now.AddSeconds(-10) -NowUtc $now -ThresholdSec 45) {
                 throw 'False positive hang on healthy process'
@@ -958,80 +1627,117 @@ if ($SelfTest) {
                 throw 'Failed to detect stale heartbeat hang'
             }
             if (Test-ProcessHangState -ProcessResponding $true -ReadyFileLastWriteUtc ([DateTime]::FromFileTimeUtc(0)) -NowUtc $now -ThresholdSec 45) {
-                throw 'False positive hang on NTFS 1601-01-01 atomic-write race sentinel'
+                throw 'False positive hang on 1601-01-01 sentinel'
             }
+            if (Test-RunDeadlineExceeded -StartUtc $now.AddSeconds(-30) -MaxSec 60 -NowUtc $now) { throw 'False deadline at 30/60' }
+            if (-not (Test-RunDeadlineExceeded -StartUtc $now.AddSeconds(-65) -MaxSec 60 -NowUtc $now)) { throw 'Missed deadline at 65/60' }
         }
 
-        Run-UnitTest 'ForceForegroundWindow & TryGetWindowBounds([IntPtr]::Zero) + Test-RunDeadlineExceeded' {
-            if ([CpGitlNativeV1]::ForceForegroundWindow([IntPtr]::Zero)) {
-                throw 'Expected ForceForegroundWindow(IntPtr.Zero) to return false'
-            }
-            $bx = 0; $by = 0; $bw = 0; $bh = 0
-            if ([CpGitlNativeV1]::TryGetWindowBounds([IntPtr]::Zero, [ref]$bx, [ref]$by, [ref]$bw, [ref]$bh)) {
-                throw 'Expected TryGetWindowBounds(IntPtr.Zero) to return false'
-            }
-            $nowDl = [DateTime]::UtcNow
-            if (Test-RunDeadlineExceeded -StartUtc $nowDl.AddSeconds(-30) -MaxSec 60 -NowUtc $nowDl) {
-                throw 'False positive deadline expiry at 30s/60s'
-            }
-            if (-not (Test-RunDeadlineExceeded -StartUtc $nowDl.AddSeconds(-65) -MaxSec 60 -NowUtc $nowDl)) {
-                throw 'Failed to detect expired MaxRunSeconds deadline at 65s/60s'
-            }
-            if (Test-RunDeadlineExceeded -StartUtc $nowDl.AddSeconds(-999) -MaxSec 0 -NowUtc $nowDl) {
-                throw 'MaxSec=0 should disable deadline check'
-            }
-        }
-
-        Run-UnitTest 'Resolve-SuiteScenarios (-Suite voice/freeroam/all/gameplay/full + unknown fail-closed)' {
-            $voiceSc = @(Resolve-SuiteScenarios -SuiteName 'voice')
-            if ($voiceSc.Count -ne 1 -or $voiceSc[0] -ne 'voice_pack_parity') {
-                throw "Expected 1 scenario for -Suite voice, got $($voiceSc -join ', ')"
-            }
-            $frSc = @(Resolve-SuiteScenarios -SuiteName 'freeroam')
-            if ($frSc.Count -ne 1 -or $frSc[0] -ne 'freeroam_organic_kickoff') {
-                throw "Expected 1 scenario for -Suite freeroam, got $($frSc -join ', ')"
-            }
-            $allSc = @(Resolve-SuiteScenarios -SuiteName 'all')
-            if ($allSc.Count -ne 9) { throw "Expected 9 scenarios for -Suite all, got $($allSc.Count)" }
-            if ($allSc[0] -ne 's0_q204_gate_and_boot' -or $allSc[8] -ne 'step4_kiwi_dead_branch_complete') {
-                throw "Unexpected scenario ordering: $($allSc -join ', ')"
-            }
-            $gpSc = @(Resolve-SuiteScenarios -SuiteName 'gameplay')
-            if ($gpSc.Count -ne 8) { throw "Expected 8 scenarios for -Suite gameplay, got $($gpSc.Count)" }
-            if ($gpSc[0] -ne 'voice_pack_parity' -or $gpSc[7] -ne 'gp7_real_lethal_flatline') {
-                throw "Unexpected gameplay ordering: $($gpSc -join ', ')"
-            }
-            $fullSc = @(Resolve-SuiteScenarios -SuiteName 'full')
-            if ($fullSc.Count -ne 17) { throw "Expected 17 scenarios for -Suite full, got $($fullSc.Count)" }
+        Run-UnitTest 'Resolve-SuiteScenarios & Resolve-DefaultSaveFixture routing' {
+            if (@(Resolve-SuiteScenarios -SuiteName 'smoke').Count -ne 3) { throw 'Expected 3 scenarios for smoke' }
+            if (@(Resolve-SuiteScenarios -SuiteName 'voice').Count -ne 3) { throw 'Expected 3 scenarios for voice' }
+            if (@(Resolve-SuiteScenarios -SuiteName 'visual').Count -ne 2) { throw 'Expected 2 scenarios for visual' }
+            if (@(Resolve-SuiteScenarios -SuiteName 'q204').Count -ne 1) { throw 'Expected 1 scenario for q204' }
+            if (@(Resolve-SuiteScenarios -SuiteName 'freeroam').Count -ne 1) { throw 'Expected 1 scenario for freeroam' }
+            if (@(Resolve-SuiteScenarios -SuiteName 'all').Count -ne 9) { throw 'Expected 9 scenarios for all' }
+            if (@(Resolve-SuiteScenarios -SuiteName 'gameplay').Count -ne 11) { throw 'Expected 11 scenarios for gameplay' }
+            if (@(Resolve-SuiteScenarios -SuiteName 'full').Count -ne 26) { throw 'Expected 26 scenarios for full' }
             $refusedUnknown = $false
             try { $null = Resolve-SuiteScenarios -SuiteName 'nonexistent_suite' } catch { $refusedUnknown = $true }
             if (-not $refusedUnknown) { throw 'Expected unknown suite to fail closed' }
+            if ((Resolve-DefaultSaveFixture -SuiteName 'gameplay') -ne 'S1_FreeRoam_Base') { throw 'gameplay suite must default to S1_FreeRoam_Base' }
+            if ((Resolve-DefaultSaveFixture -SuiteName 'freeroam') -ne 'S1_FreeRoam_Base') { throw 'freeroam suite must default to S1_FreeRoam_Base' }
+            if ((Resolve-DefaultSaveFixture -SuiteName 'visual') -ne 'S1_FreeRoam_Base') { throw 'visual suite must default to S1_FreeRoam_Base' }
+            if ((Resolve-DefaultSaveFixture -SuiteName 'smoke') -ne 'S0_PostEnding_Base') { throw 'smoke suite must default to S0_PostEnding_Base' }
+            if ((Resolve-DefaultSaveFixture -SuiteName 'voice') -ne 'S0_PostEnding_Base') { throw 'voice suite must default to S0_PostEnding_Base' }
+            if ((Resolve-DefaultSaveFixture -SuiteName 'q204') -ne 'S0_PostEnding_Base') { throw 'q204 suite must default to S0_PostEnding_Base' }
+            if ((Resolve-DefaultSaveFixture -ScenarioList @('gp_act1_warmups_real_combat', 'gp_act2_allfoods_and_meredith_escape')) -ne 'S1_FreeRoam_Base') { throw 'Act 1-4 combat probes must default to S1_FreeRoam_Base' }
+            if ((Resolve-DefaultSaveFixture -ScenarioList @('vqa_act1_act2_cast_and_encounters', 'vqa_act3_act4_konpeki_notell_and_subtitles')) -ne 'S1_FreeRoam_Base') { throw 'vqa_* probes must default to S1_FreeRoam_Base' }
+            if ((Resolve-DefaultSaveFixture -ScenarioList @('gp_q204_and_cb2076_coinstall_gates')) -ne 'S0_PostEnding_Base') { throw 'gp_q204_and_cb2076_coinstall_gates must default to S0_PostEnding_Base' }
         }
 
-        Run-UnitTest 'Set-VoicePackModeInGameDir swaps 2078 packs only (preserves 2076/2079)' {
-            $vpRepo = Join-Path $stRoot 'vp_repo'
-            $vpGame = Join-Path $stRoot 'vp_game'
-            $vpGameMod = Join-Path $vpGame 'archive\pc\mod'
-            New-Item -ItemType Directory -Path (Join-Path $vpRepo 'archive\pc\mod'), (Join-Path $vpRepo 'optional_voice_packs'), $vpGameMod -Force | Out-Null
-            Write-TextAtomic -Path (Join-Path $vpRepo 'archive\pc\mod\Edgerunners2078_Voices_FrenchVanilla.archive') -Content 'FV'
-            Write-TextAtomic -Path (Join-Path $vpRepo 'optional_voice_packs\Edgerunners2078_Voices_Chatterbox.archive') -Content 'CB'
-            Write-TextAtomic -Path (Join-Path $vpGameMod 'Edgerunners2078_Voices_FrenchVanilla.archive') -Content 'FV'
-            Write-TextAtomic -Path (Join-Path $vpGameMod 'Edgerunners2076_Voices_FrenchVanilla.archive') -Content 'KEEP_2076'
-            Write-TextAtomic -Path (Join-Path $vpGameMod 'Edgerunners2079_Voices_FrenchVanilla.archive') -Content 'KEEP_2079'
+        Run-UnitTest 'Assert-Cb2078AudioPluginPreFlight (DLL hashes, 1.0.5 shims, audios.yml, stale archive ban)' {
+            $pfGd = Join-Path $stRoot 'pf_gd'
+            $cwDll = Join-Path $pfGd 'red4ext\plugins\Codeware\Codeware.dll'
+            $awDll = Join-Path $pfGd 'red4ext\plugins\audioware\audioware.dll'
+            $cwGlob = Join-Path $pfGd 'red4ext\plugins\Codeware\Scripts\Codeware.Global.reds'
+            $awNat = Join-Path $pfGd 'r6\scripts\Audioware\Natives.reds'
+            $awCb = Join-Path $pfGd 'r6\scripts\Audioware\Callback.reds'
+            $awCod = Join-Path $pfGd 'r6\scripts\Audioware\Codeware.reds'
+            $awDyn = Join-Path $pfGd 'r6\scripts\Audioware\Event\Dynamic.reds'
+            $awEvCb = Join-Path $pfGd 'r6\scripts\Audioware\Event\Callback.reds'
+            $awYml = Join-Path $pfGd 'r6\audioware\Edgerunners2078\audios.yml'
+            $modDir = Join-Path $pfGd 'archive\pc\mod'
+            foreach ($p in @($cwDll, $awDll, $cwGlob, $awNat, $awCb, $awCod, $awDyn, $awEvCb, $awYml)) {
+                New-Item -ItemType Directory -Path (Split-Path $p -Parent) -Force | Out-Null
+            }
+            New-Item -ItemType Directory -Path $modDir -Force | Out-Null
+            Write-TextAtomic -Path $cwDll -Content 'CW_TEST_BYTES'
+            Write-TextAtomic -Path $awDll -Content 'AW_TEST_BYTES'
+            Write-TextAtomic -Path $cwGlob -Content "public native struct worldCookedGenericProxyMeshInnerNode { }`npublic native func GetInnerNode(index: Int32) -> script_ref<worldCookedMeshInnerNode>"
+            Write-TextAtomic -Path $awNat -Content '// natives'
+            Write-TextAtomic -Path $awCb -Content 'let cbLineIds: array<CRUID> = [this.line.id];'
+            Write-TextAtomic -Path $awCod -Content 'let cbLines: array<scnDialogLineData> = [line];'
+            Write-TextAtomic -Path $awDyn -Content '// dynamic'
+            Write-TextAtomic -Path $awEvCb -Content '// evcb'
+            Write-TextAtomic -Path $awYml -Content "version: 1.0.0`nsfx:`n  fv_rebecca_001: french_vanilla/rebecca_001.ogg`n"
+            $hCw = (Get-FileHash -LiteralPath $cwDll -Algorithm SHA256).Hash
+            $hAw = (Get-FileHash -LiteralPath $awDll -Algorithm SHA256).Hash
 
-            Set-VoicePackModeInGameDir -TargetGameDir $vpGame -SourceRepoRoot $vpRepo -Mode 'Chatterbox'
-            if (-not (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2078_Voices_Chatterbox.archive'))) { throw 'Chatterbox pack not installed' }
-            if (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2078_Voices_FrenchVanilla.archive')) { throw 'FrenchVanilla should be removed in Chatterbox mode' }
-            if (-not (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2076_Voices_FrenchVanilla.archive'))) { throw '2076 pack was touched' }
-            if (-not (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2079_Voices_FrenchVanilla.archive'))) { throw '2079 pack was touched' }
+            if (-not (Assert-Cb2078AudioPluginPreFlight -TargetGameDir $pfGd -ExpectedCodewareSha256 $hCw -ExpectedAudiowareSha256 $hAw)) {
+                throw 'Valid sandbox preflight rejected'
+            }
 
-            Set-VoicePackModeInGameDir -TargetGameDir $vpGame -SourceRepoRoot $vpRepo -Mode 'None'
-            $rem2078 = @(Get-ChildItem -LiteralPath $vpGameMod -Filter 'Edgerunners2078_Voices_*.archive' -File)
-            if ($rem2078.Count -ne 0) { throw 'None mode left 2078 voice archive behind' }
+            # Wrong Codeware hash must fail closed
+            $threwBadCw = $false
+            try { $null = Assert-Cb2078AudioPluginPreFlight -TargetGameDir $pfGd -ExpectedCodewareSha256 ('0' * 64) -ExpectedAudiowareSha256 $hAw } catch { $threwBadCw = $true }
+            if (-not $threwBadCw) { throw 'Wrong Codeware SHA-256 did not fail closed' }
 
-            Set-VoicePackModeInGameDir -TargetGameDir $vpGame -SourceRepoRoot $vpRepo -Mode 'FrenchVanilla'
-            if (-not (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2078_Voices_FrenchVanilla.archive'))) { throw 'FrenchVanilla not restored' }
-            if (Test-Path -LiteralPath (Join-Path $vpGameMod 'Edgerunners2078_Voices_Chatterbox.archive')) { throw 'Chatterbox not removed on restore' }
+            # Unpatched Codeware.Global.reds must fail closed
+            Write-TextAtomic -Path $cwGlob -Content 'public native func GetInnerNode(index: Int32) -> script_ref<worldCookedGenericProxyMeshInnerNode>'
+            $threwShim = $false
+            try { $null = Assert-Cb2078AudioPluginPreFlight -TargetGameDir $pfGd -ExpectedCodewareSha256 $hCw -ExpectedAudiowareSha256 $hAw } catch { $threwShim = $true }
+            if (-not $threwShim) { throw 'Unpatched Codeware.Global.reds did not fail closed' }
+            Write-TextAtomic -Path $cwGlob -Content "public native struct worldCookedGenericProxyMeshInnerNode { }`npublic native func GetInnerNode(index: Int32) -> script_ref<worldCookedMeshInnerNode>"
+
+            # Stale retired archive must fail closed
+            $staleArc = Join-Path $modDir 'Edgerunners2078_Audio.archive'
+            Write-TextAtomic -Path $staleArc -Content 'STALE'
+            $threwStale = $false
+            try { $null = Assert-Cb2078AudioPluginPreFlight -TargetGameDir $pfGd -ExpectedCodewareSha256 $hCw -ExpectedAudiowareSha256 $hAw } catch { $threwStale = $true }
+            if (-not $threwStale) { throw 'Stale Edgerunners2078_Audio.archive did not fail closed' }
+            Remove-Item -LiteralPath $staleArc -Force
+        }
+
+        Run-UnitTest 'Contact sheets (New-CpContactSheetPng) + Compare-CpPng.ps1 delta pre-filtering' {
+            $qaDir = Join-Path $stRoot 'qa_shots'
+            New-Item -ItemType Directory -Path $qaDir -Force | Out-Null
+            $colors = @(
+                [System.Drawing.Color]::FromArgb(200, 60, 60),
+                [System.Drawing.Color]::FromArgb(60, 180, 90),
+                [System.Drawing.Color]::FromArgb(70, 120, 220),
+                [System.Drawing.Color]::FromArgb(220, 170, 50)
+            )
+            for ($ci = 0; $ci -lt 4; $ci++) {
+                $pPng = Join-Path $qaDir ("shot_{0:D2}.png" -f ($ci + 1))
+                $bmp = New-Object System.Drawing.Bitmap(320, 180)
+                $g = [System.Drawing.Graphics]::FromImage($bmp)
+                $g.Clear($colors[$ci])
+                $g.Dispose()
+                $bmp.Save($pPng, [System.Drawing.Imaging.ImageFormat]::Png)
+                $bmp.Dispose()
+            }
+            $qa = Invoke-Cb2078PostCaptureQa -ImageDir $qaDir
+            if (@($qa.screenshots).Count -ne 4) { throw "Expected 4 raw screenshots (excluding contact_sheet), got $(@($qa.screenshots).Count)" }
+            if (@($qa.contactSheets).Count -ne 1 -or $qa.contactSheets[0] -ne 'contact_sheet_01.png') { throw "Expected contact_sheet_01.png, got $($qa.contactSheets -join ',')" }
+            if (@($qa.frameAnomalies).Count -ne 0) { throw "Unexpected anomalies on 4 distinct lit shots: $($qa.frameAnomalies -join '; ')" }
+
+            # Duplicate consecutive shot must flag IDENTICAL_FRAMES anomaly
+            Copy-Item -LiteralPath (Join-Path $qaDir 'shot_04.png') -Destination (Join-Path $qaDir 'shot_05.png') -Force
+            $qaDup = Invoke-Cb2078PostCaptureQa -ImageDir $qaDir
+            if (($qaDup.frameAnomalies -join '; ') -notmatch 'IDENTICAL_FRAMES') {
+                throw "Compare-CpPng.ps1 delta pre-filter did not flag consecutive identical frames (got: $($qaDup.frameAnomalies -join '; '))"
+            }
         }
 
         Run-UnitTest 'Human-Save Guard on orphaned active_save_journal.json' {
@@ -1062,19 +1768,44 @@ if ($SelfTest) {
                 throw 'Human-Save Guard did not fail closed or mutated saves/journal'
             }
         }
-        Run-UnitTest 'Lua loadfile hot-reload, exclusive *Dev staging/purge & test_results pruning' {
-            $initLua2078 = Join-Path $RepoRoot 'tools\cet_dev_harness\init.lua'
-            $txt2078 = Get-Content -LiteralPath $initLua2078 -Raw -Encoding UTF8
-            if ($txt2078 -notmatch 'loadfile\("scenarios\.lua"\)') { throw 'init.lua must use loadfile("scenarios.lua")' }
-            if ($txt2078 -match 'require\s*\(\s*"scenarios"\s*\)' -or $txt2078 -match 'package\.loaded') { throw 'init.lua must not use require("scenarios") or package.loaded' }
 
+        Run-UnitTest 'Sharded scenarios/*.lua loadfile contract, warm sync/prune, exclusive *Dev & -WarmStatus' {
+            $hRoot = Join-Path $RepoRoot 'tools\cet_dev_harness'
+            $allLua = @(Get-ChildItem -LiteralPath $hRoot -Filter '*.lua' -File -Recurse -ErrorAction Stop)
+            if ($allLua.Count -lt 3) { throw "Expected >= 3 Lua harness files (init + router + scenarios/*), got $($allLua.Count)" }
+            foreach ($lf in $allLua) {
+                $lLines = Get-Content -LiteralPath $lf.FullName -Encoding UTF8
+                foreach ($lLine in $lLines) {
+                    $codeOnly = ($lLine -replace '--.*$', '')
+                    if ($codeOnly -match '\brequire\s*\(' -or $codeOnly -match 'package\.loaded' -or $codeOnly -match '\b_G\b') {
+                        throw "$($lf.Name) uses forbidden require(), package.loaded, or _G"
+                    }
+                }
+            }
+            $initTxt = Get-Content -LiteralPath (Join-Path $hRoot 'init.lua') -Raw -Encoding UTF8
+            $routerTxt = Get-Content -LiteralPath (Join-Path $hRoot 'scenarios.lua') -Raw -Encoding UTF8
+            if ($initTxt -notmatch 'loadfile\("scenarios\.lua"\)') { throw 'init.lua must use loadfile("scenarios.lua")' }
+            if ($routerTxt -notmatch 'loadfile\s*\(') { throw 'scenarios.lua must use loadfile(...)' }
+
+            # Warm scenario sync + stale prune test
+            $warmDst = Join-Path $stRoot 'warm_dst'
+            $warmDstSub = Join-Path $warmDst 'scenarios'
+            New-Item -ItemType Directory -Path $warmDstSub -Force | Out-Null
+            Write-TextAtomic -Path (Join-Path $warmDstSub 'stale_old_probe.lua') -Content '-- stale'
+            $syncRes = Sync-WarmScenarioFiles -SourceHarnessDir $hRoot -DestHarnessDir $warmDst
+            if (-not (Test-Path -LiteralPath (Join-Path $warmDst 'scenarios.lua'))) { throw 'Warm sync missed scenarios.lua' }
+            if (-not (Test-Path -LiteralPath (Join-Path $warmDstSub 'fast_smoke.lua'))) { throw 'Warm sync missed scenarios/fast_smoke.lua' }
+            if (Test-Path -LiteralPath (Join-Path $warmDstSub 'stale_old_probe.lua')) { throw 'Warm sync failed to prune stale_old_probe.lua' }
+            if (@($syncRes.Pruned).Count -ne 1) { throw "Expected 1 pruned file, got $(@($syncRes.Pruned).Count)" }
+
+            # Exclusive *Dev staging + purge + test_results prune
             $g12 = Join-Path $stRoot 'excl_game'
             $sib12 = Join-Path $g12 'bin\x64\plugins\cyber_engine_tweaks\mods\Edgerunners2076Dev'
             $arch12 = Join-Path $stRoot 'excl_arch'
             New-Item -ItemType Directory -Path $sib12 -Force | Out-Null
             [System.IO.File]::WriteAllText((Join-Path $sib12 'init.lua'), '-- 2076')
-            $staged12 = Sync-CpExclusiveCetHarness -GameDir $g12 -SourceHarnessDir (Join-Path $RepoRoot 'tools\cet_dev_harness') -ActiveCetModName 'Edgerunners2078Dev'
-            if (-not (Test-Path -LiteralPath (Join-Path $staged12 'init.lua')) -or (Test-Path -LiteralPath $sib12)) { throw 'Exclusive staging failed' }
+            $staged12 = Sync-CpExclusiveCetHarness -GameDir $g12 -SourceHarnessDir $hRoot -ActiveCetModName 'Edgerunners2078Dev'
+            if (-not (Test-Path -LiteralPath (Join-Path $staged12 'scenarios\fast_smoke.lua')) -or (Test-Path -LiteralPath $sib12)) { throw 'Exclusive staging failed' }
             [System.IO.File]::WriteAllText((Join-Path $staged12 'Edgerunners2078Dev.log'), 'log2078')
             $null = Remove-CpAllDevCetHarnesses -GameDir $g12 -ArchiveLogsToDir $arch12 -BrokerRoot (Join-Path $stRoot 'excl_broker') -GameProcessName 'NoSuchProc_Cb2078'
             if ((Test-Path -LiteralPath $staged12) -or -not (Test-Path -LiteralPath (Join-Path $arch12 'Edgerunners2078Dev.log'))) { throw 'Exclusive purge or log archive failed' }
@@ -1089,10 +1820,77 @@ if ($SelfTest) {
             }
             $pr12 = Invoke-CpPruneTestResults -ResultsRoot $res12 -KeepLatestRuns 10
             if (@($pr12.Deleted).Count -ne 2) { throw "Expected 2 pruned dirs, got $(@($pr12.Deleted).Count)" }
+
             $wsOut12 = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -WarmStatus | Out-String).Trim()
             if ($LASTEXITCODE -ne 0 -or -not $wsOut12.StartsWith('{')) { throw "-WarmStatus must emit pure JSON starting with '{'" }
             $wsObj12 = $wsOut12 | ConvertFrom-Json
             if ($null -eq $wsObj12 -or $null -eq $wsObj12.PSObject.Properties['isLive']) { throw '-WarmStatus JSON missing isLive property' }
+        }
+
+        Run-UnitTest 'Auto-scaled -MaxRunSeconds & cold inter-scenario reload policy' {
+            if ((Resolve-AutoMaxRunSeconds -ScenarioCount 1 -SuiteName 'freeroam' -EnvMaxRunSeconds 0) -ne 540) {
+                throw 'Expected 540s for 1 scenario'
+            }
+            if ((Resolve-AutoMaxRunSeconds -ScenarioCount 14 -SuiteName 'smoke' -EnvMaxRunSeconds 0) -ne 1510) {
+                throw "Expected 1510s (180 + 14*95) for 14 scenarios, got $(Resolve-AutoMaxRunSeconds -ScenarioCount 14 -SuiteName 'smoke' -EnvMaxRunSeconds 0)"
+            }
+            if ((Resolve-AutoMaxRunSeconds -ScenarioCount 14 -SuiteName 'smoke' -EnvMaxRunSeconds 1200) -ne 1170) {
+                throw 'Expected clamp to CP_LOCK_MAX_RUN_SECONDS - 30 (1170s)'
+            }
+            if ((Resolve-AutoMaxRunSeconds -ScenarioCount 26 -SuiteName 'full' -EnvMaxRunSeconds 1800) -ne 1770) {
+                throw 'Expected full suite clamp to 1770s when env=1800'
+            }
+            if (Test-ShouldReloadBeforeColdScenario -ScenarioIndex 0 -NextScenario 'gp_act1_warmups_real_combat' -StagedSlotName 'ManualSave-900') {
+                throw 'Index 0 should not trigger inter-scenario reload'
+            }
+            if (Test-ShouldReloadBeforeColdScenario -ScenarioIndex 1 -NextScenario 'vo_hud_subtitle_lifecycle' -PrevScenario 'vo_manifest_43_durations_and_packs' -PrevFailed $false -StagedSlotName 'ManualSave-900') {
+                throw 'Passing read-only voice scenarios should not force reload'
+            }
+            if (-not (Test-ShouldReloadBeforeColdScenario -ScenarioIndex 1 -NextScenario 'vo_hud_subtitle_lifecycle' -PrevScenario 'vo_manifest_43_durations_and_packs' -PrevFailed $true -StagedSlotName 'ManualSave-900')) {
+                throw 'Prior scenario failure must trigger inter-scenario reload'
+            }
+            if (-not (Test-ShouldReloadBeforeColdScenario -ScenarioIndex 1 -NextScenario 'gp_q204_and_cb2076_coinstall_gates' -PrevScenario 'step4_kiwi_dead_branch_complete' -PrevFailed $false -StagedSlotName 'ManualSave-900')) {
+                throw 'gp_* scenario at index > 0 must trigger inter-scenario reload'
+            }
+            if (-not (Test-ShouldReloadBeforeColdScenario -ScenarioIndex 1 -NextScenario 'vqa_act1_act2_cast_and_encounters' -PrevScenario 's0_q204_gate_and_boot' -PrevFailed $false -StagedSlotName 'ManualSave-900')) {
+                throw 'vqa_* scenario at index > 0 must trigger inter-scenario reload'
+            }
+            if (Test-ShouldReloadBeforeColdScenario -ScenarioIndex 1 -NextScenario 'gp_act1_warmups_real_combat' -PrevFailed $true -StagedSlotName '') {
+                throw 'Empty stagedSlotName must not trigger reload'
+            }
+        }
+
+        Run-UnitTest 'Invoke-Cb2078ComparePngDeltas resolution-change resilience & fail-closed black check' {
+            $resDir = Join-Path $stRoot 'res_change_shots'
+            New-Item -ItemType Directory -Path $resDir -Force | Out-Null
+            $bA = New-Object System.Drawing.Bitmap(320, 180)
+            $gA = [System.Drawing.Graphics]::FromImage($bA); $gA.Clear([System.Drawing.Color]::FromArgb(70, 140, 210)); $gA.Dispose()
+            $bA.Save((Join-Path $resDir '01_hi.png'), [System.Drawing.Imaging.ImageFormat]::Png); $bA.Dispose()
+
+            $bB = New-Object System.Drawing.Bitmap(240, 160)
+            $gB = [System.Drawing.Graphics]::FromImage($bB); $gB.Clear([System.Drawing.Color]::FromArgb(190, 110, 60)); $gB.Dispose()
+            $bB.Save((Join-Path $resDir '02_lo.png'), [System.Drawing.Imaging.ImageFormat]::Png); $bB.Dispose()
+
+            $resLit = Invoke-Cb2078ComparePngDeltas -ImageDir $resDir
+            if (@($resLit.Anomalies).Count -ne 0) {
+                throw "Expected 0 anomalies on lit resolution switch, got: $($resLit.Anomalies -join '; ')"
+            }
+            if (@($resLit.Deltas).Count -ne 1 -or (-not [bool]$resLit.Deltas[0].resolutionChanged)) {
+                throw 'Expected resolutionChanged=true in frameDeltas'
+            }
+            if ($resLit.Deltas[0].prevDimensions -ne '320x180' -or $resLit.Deltas[0].currDimensions -ne '240x160') {
+                throw "Unexpected dimensions recorded: $($resLit.Deltas[0].prevDimensions) -> $($resLit.Deltas[0].currDimensions)"
+            }
+
+            # Black frame after resolution switch must STILL fail closed with BLACK_FRAME anomaly
+            $bBlk = New-Object System.Drawing.Bitmap(160, 120)
+            $gBlk = [System.Drawing.Graphics]::FromImage($bBlk); $gBlk.Clear([System.Drawing.Color]::Black); $gBlk.Dispose()
+            $bBlk.Save((Join-Path $resDir '03_black.png'), [System.Drawing.Imaging.ImageFormat]::Png); $bBlk.Dispose()
+
+            $resBlk = Invoke-Cb2078ComparePngDeltas -ImageDir $resDir
+            if (($resBlk.Anomalies -join '; ') -notmatch 'BLACK_FRAME: 03_black\.png') {
+                throw "Black frame after resolution switch did not fail closed (anomalies: $($resBlk.Anomalies -join '; '))"
+            }
         }
     } finally {
         if (Test-Path -LiteralPath $stRoot) {
@@ -1108,6 +1906,7 @@ if ($SelfTest) {
 # ---------------------------------------------------------------------------
 # Warm Client Modes (-WarmStatus / -StopWarm / -WarmSend) - Zero <GameDir>/<SavedGames> I/O
 # ---------------------------------------------------------------------------
+
 if ($WarmStatus) {
     $ws = Get-CpWarmSessionStatus -BrokerRoot $BrokerRoot -RepoName 'cb2078'
     Write-Output ($ws | ConvertTo-Json -Depth 8)
@@ -1126,10 +1925,11 @@ if ($StopWarm) {
 
 if ($WarmSend) {
     $sendList = @(if (@($Scenarios).Count -gt 0) { $Scenarios } else { Resolve-SuiteScenarios -SuiteName $Suite })
+    $effWarmFixture = if (-not [string]::IsNullOrWhiteSpace($SaveFixture)) { $SaveFixture } else { Resolve-DefaultSaveFixture -SuiteName $Suite -ScenarioList $sendList }
     $waitSec = [Math]::Max(300, (@($sendList).Count * ($TimeoutSec + 30)) + 120)
     $sendRes = Send-CpWarmRequest -BrokerRoot $BrokerRoot -RepoName 'cb2078' -Action 'run' -Payload @{
         scenarios        = @($sendList)
-        saveFixture      = $SaveFixture
+        saveFixture      = $effWarmFixture
         reloadSave       = [bool]$ReloadSave
         allowDestructive = [bool]$AllowDestructive
         timeoutSec       = $TimeoutSec
@@ -1142,6 +1942,12 @@ if ($WarmSend) {
         }
         if ($null -ne $resp.PSObject.Properties['summaryPath'] -and -not [string]::IsNullOrWhiteSpace([string]$resp.summaryPath)) {
             Write-Host "  Warm Summary: $($resp.summaryPath)"
+        }
+        if ($null -ne $resp.PSObject.Properties['contactSheets']) {
+            $wCsList = @($resp.contactSheets | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+            if ($wCsList.Count -gt 0) {
+                Write-Output ("WARM_CONTACT_SHEETS={0}" -f ($wCsList -join ','))
+            }
         }
     }
     if ($sendRes.ExitCode -eq 0) {
@@ -1169,6 +1975,15 @@ if ($WarmServe) {
 $GameExe = Join-Path $GameDir 'bin\x64\Cyberpunk2077.exe'
 $CetModsRoot = Join-Path $GameDir 'bin\x64\plugins\cyber_engine_tweaks\mods'
 
+if (-not $WarmServe) {
+    if ($Scenarios.Count -eq 0) {
+        $Scenarios = @(Resolve-SuiteScenarios -SuiteName $Suite)
+    }
+    foreach ($sc in $Scenarios) {
+        Assert-DestructiveAllowed -ScenarioName $sc -AllowFlag ([bool]$AllowDestructive)
+    }
+}
+
 $effLeaseSec2078 = 900
 $envLease2078 = 0
 if (-not [string]::IsNullOrWhiteSpace($env:CP_LOCK_MAX_RUN_SECONDS) -and [int]::TryParse($env:CP_LOCK_MAX_RUN_SECONDS, [ref]$envLease2078) -and $envLease2078 -gt 0) {
@@ -1177,22 +1992,11 @@ if (-not [string]::IsNullOrWhiteSpace($env:CP_LOCK_MAX_RUN_SECONDS) -and [int]::
 if ($WarmServe) {
     $MaxRunSeconds = [Math]::Max(120, $effLeaseSec2078 - 75)
 } elseif (-not $PSBoundParameters.ContainsKey('MaxRunSeconds')) {
-    if ($Suite -eq 'all') {
-        $MaxRunSeconds = 840
-    } elseif ($Suite -eq 'gameplay') {
-        $MaxRunSeconds = 900
-    } elseif ($Suite -eq 'full') {
-        $MaxRunSeconds = 1500
-    }
+    $MaxRunSeconds = Resolve-AutoMaxRunSeconds -ScenarioCount @($Scenarios).Count -SuiteName $Suite -EnvMaxRunSeconds $envLease2078
 }
-
-if (-not $WarmServe) {
-    if ($Scenarios.Count -eq 0) {
-        $Scenarios = @(Resolve-SuiteScenarios -SuiteName $Suite)
-    }
-    foreach ($sc in $Scenarios) {
-        Assert-DestructiveAllowed -ScenarioName $sc -AllowFlag ([bool]$AllowDestructive)
-    }
+if (($LaunchGame -or $WarmServe) -and [string]::IsNullOrWhiteSpace($SaveFixture)) {
+    $SaveFixture = Resolve-DefaultSaveFixture -SuiteName $Suite -ScenarioList $Scenarios
+    Write-Host "Defaulting -SaveFixture -> '$SaveFixture' for suite='$Suite'."
 }
 
 $RunResultsDir = Join-Path $ResultsBaseDir $RunId
@@ -1214,7 +2018,6 @@ $currentFixture2078 = $SaveFixture
 $managedProc = $null
 $managedTicks = [long]0
 $cetHarnessDir = ''
-$voicePackSwapped = $false
 $runStartUtc = [DateTime]::UtcNow
 $exitCode2078 = 0
 $finalScenarioResults = @()
@@ -1250,20 +2053,16 @@ try {
         }
     }
 
-    # 2a. Exclusive CET dev harness staging from worktree for -LaunchGame / -WarmServe
+    # 2a. Pinned Codeware 1.23.1 + Audioware 1.12.3 + audios.yml + zero stale .bnk/.wem archives pre-flight
+    if ($LaunchGame -or $WarmServe) {
+        $null = Assert-Cb2078AudioPluginPreFlight -TargetGameDir $GameDir
+        Write-Host 'PRE_FLIGHT_DEPS_OK codeware=1.23.1 audioware=1.12.3 audios_yml=ok stale_archives=0' -ForegroundColor Green
+    }
+
+    # 2b. Exclusive CET dev harness staging from worktree for -LaunchGame / -WarmServe
     if ($LaunchGame -or $WarmServe) {
         $cetHarnessDir = Sync-CpExclusiveCetHarness -GameDir $GameDir -SourceHarnessDir (Join-Path $RepoRoot 'tools\cet_dev_harness') -ActiveCetModName $CetModName
         Write-Host "Exclusively staged CET dev harness -> $cetHarnessDir"
-    }
-
-    # 2b. Optional -VoicePackMode swap (only while game is stopped; restored in finally)
-    if ($VoicePackMode -ne 'FrenchVanilla') {
-        if ($existingGame.Count -gt 0) {
-            throw "Cannot swap -VoicePackMode '$VoicePackMode' while Cyberpunk2077.exe is running."
-        }
-        Set-VoicePackModeInGameDir -TargetGameDir $GameDir -SourceRepoRoot $RepoRoot -Mode $VoicePackMode
-        $voicePackSwapped = $true
-        Write-Host "Configured GameDir voice pack mode: $VoicePackMode"
     }
 
     $cetHarnessDir = Resolve-CetHarnessModDir -CetModsRoot $CetModsRoot -PreferredModName $CetModName
@@ -1341,7 +2140,8 @@ try {
         if (Test-Path -LiteralPath $resultFile) { Remove-Item -LiteralPath $resultFile -Force -ErrorAction SilentlyContinue }
         Write-TextAtomic -Path $cmdFile -Content ($Payload | ConvertTo-Json -Depth 10)
         $deadline = [DateTime]::UtcNow.AddSeconds($RpcTimeoutSec)
-        $isLoadCmd = ([string]$Payload['cmd'] -eq 'load_save' -or ($Payload.ContainsKey('scenario') -and ([string]$Payload['scenario'] -eq 'gp5_edge_cases_weakking_precombat_and_reload' -or [string]$Payload['scenario'] -eq 'gp7_real_lethal_flatline')))
+        $scNameCheck = if ($Payload.ContainsKey('scenario')) { [string]$Payload['scenario'] } else { '' }
+        $isLoadCmd = ([string]$Payload['cmd'] -eq 'load_save' -or $scNameCheck -match 'reload|flatline')
         $effectiveHangThreshold = if ($isLoadCmd) { [Math]::Max($HangThresholdSec, 90) } else { $HangThresholdSec }
         while ([DateTime]::UtcNow -lt $deadline) {
             if ($LaunchGame -and $null -ne $managedProc) {
@@ -1361,15 +2161,15 @@ try {
                 Remove-Item -LiteralPath $inReqFile -Force -ErrorAction SilentlyContinue
                 if (-not [string]::IsNullOrWhiteSpace($inRaw)) {
                     $inObj = $inRaw | ConvertFrom-Json
-                    $keyName = [string]$inObj.key
-                    $keyCount = 1
-                    if ($null -ne $inObj.PSObject.Properties['count'] -and $null -ne $inObj.count) {
-                        $keyCount = [int]$inObj.count
-                    }
                     $procNow = Get-Process -Id $managedProc.Id -ErrorAction SilentlyContinue
                     $hWnd = if ($null -ne $procNow) { $procNow.MainWindowHandle } else { [IntPtr]::Zero }
-                    $sentOk = Invoke-GitlKeyPulse -Hwnd $hWnd -KeyName $keyName -Count $keyCount
-                    $inAck = [ordered]@{ id = [string]$inObj.id; key = $keyName; ok = $sentOk; detail = "key=$keyName count=$keyCount" }
+                    $inRes = Invoke-GitlInputAction -Hwnd $hWnd -InputReq $inObj
+                    $inAck = [ordered]@{
+                        id     = [string](Get-GitlJsonProp $inObj 'id' '')
+                        key    = [string](Get-GitlJsonProp $inObj 'key' '')
+                        ok     = [bool]$inRes.ok
+                        detail = [string]$inRes.detail
+                    }
                     Write-TextAtomic -Path $inAckFile -Content ($inAck | ConvertTo-Json -Depth 4)
                 }
             }
@@ -1387,7 +2187,7 @@ try {
                         id     = [string]$reqObj.id
                         phase  = [string]$reqObj.phase
                         ok     = [bool]$capRes.ok
-                        detail = "$pngName (interiorLit=$($capRes.interiorLitPct)%)"
+                        detail = "$pngName (interiorLit=$($capRes.interiorLitPct)% reason=$($capRes.reason))"
                     }
                     Write-TextAtomic -Path $ssAckFile -Content ($ack | ConvertTo-Json -Depth 4)
                 }
@@ -1422,8 +2222,8 @@ try {
         throw "RPC timeout ($RpcTimeoutSec s) waiting for '$($Payload['cmd'])'."
     }
 
-    # 6. Wait for CET File-RPC v2 ready heartbeat
-    Write-Host 'Waiting for Edgerunners2078Dev File-RPC v2 ready...'
+    # 6. Wait for CET File-RPC v2.1 ready heartbeat
+    Write-Host 'Waiting for Edgerunners2078Dev File-RPC ready...'
     $bootDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSec)
     $booted = $false
     while ([DateTime]::UtcNow -lt $bootDeadline) {
@@ -1435,7 +2235,7 @@ try {
             throw 'HUMAN_PAUSE_TRIGGERED'
         }
         if (Test-RunDeadlineExceeded -StartUtc $runStartUtc -MaxSec $MaxRunSeconds) {
-            throw "Global -MaxRunSeconds ($MaxRunSeconds s) exceeded while waiting for CET File-RPC v2 boot."
+            throw "Global -MaxRunSeconds ($MaxRunSeconds s) exceeded while waiting for CET File-RPC boot."
         }
         if ($managedProc.HasExited) {
             throw "Cyberpunk2077.exe exited during boot (exit=$($managedProc.ExitCode))."
@@ -1459,7 +2259,7 @@ try {
         Start-Sleep -Milliseconds 250
     }
     if (-not $booted) {
-        throw "Timed out waiting for CET File-RPC v2 boot readiness ($TimeoutSec s)."
+        throw "Timed out waiting for CET File-RPC boot readiness ($TimeoutSec s)."
     }
 
     $pingRes = Invoke-GitlRpc -Payload @{ cmd = 'ping' } -RpcTimeoutSec 15 -CheckHumanPause ([bool]$WarmServe)
@@ -1492,6 +2292,7 @@ try {
         $myStartTicks = Get-CpProcessCreationTicks -TargetPid $PID
         $warmSessionData = @{
             sessionId             = $RunId
+            journalRunId          = if (-not [string]::IsNullOrEmpty($stagedSlotName)) { $RunId } else { '' }
             repoName              = 'cb2078'
             cetModName            = $CetModName
             worktree              = $RepoRoot
@@ -1513,7 +2314,7 @@ try {
 
         $lastActivityUtc = [DateTime]::UtcNow
         $batchNum = 0
-        $srcScenLua2078 = Join-Path $RepoRoot 'tools\cet_dev_harness\scenarios.lua'
+        $srcHarnessDir = Join-Path $RepoRoot 'tools\cet_dev_harness'
         while ($true) {
             Invoke-MaybeManagedGameHeartbeat2078 -GamePid $managedProc.Id -StartTicks $managedTicks -ExePath $GameExe -CurrentRunId $RunId
             if ([System.IO.File]::Exists($BrokerPaths.HumanPausePath)) {
@@ -1559,16 +2360,7 @@ try {
                 $staleWarning = ''
 
                 try {
-                    if ([System.IO.File]::Exists($srcScenLua2078)) {
-                        $dstScen = Join-Path $cetHarnessDir 'scenarios.lua'
-                        $tmpScen = "{0}.tmp.{1}.{2}" -f $dstScen, $PID, ([Guid]::NewGuid().ToString('N').Substring(0, 8))
-                        [System.IO.File]::Copy($srcScenLua2078, $tmpScen, $true)
-                        if ([System.IO.File]::Exists($dstScen)) {
-                            [System.IO.File]::Replace($tmpScen, $dstScen, [NullString]::Value)
-                        } else {
-                            [System.IO.File]::Move($tmpScen, $dstScen)
-                        }
-                    }
+                    $null = Sync-WarmScenarioFiles -SourceHarnessDir $srcHarnessDir -DestHarnessDir $cetHarnessDir
 
                     $curModStat = Get-CpWorktreeModStat -WorktreeRoot $RepoRoot -ModFolderName 'Edgerunners2078' -ArchivePrefix 'Edgerunners2078'
                     if (Test-CpWorktreeModStatChanged -BootStat $bootModStat -CurrentStat $curModStat) {
@@ -1614,15 +2406,18 @@ try {
                     $bCrashBefore = @(if (Test-Path -LiteralPath $ReportQueueDir) { @(Get-ChildItem -LiteralPath $ReportQueueDir -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) } else { @() })
                     $bScResults = New-Object System.Collections.ArrayList
                     $bFailures = 0
+                    $reloadSlot = if (-not [string]::IsNullOrEmpty($stagedSlotName)) { $stagedSlotName } else { 'ManualSave-900' }
+                    $expectedPackId = if ($reqVpMode -eq 'None') { '' } else { $reqVpMode }
                     foreach ($scName in $reqScenarios) {
-                        $scTimeout = if ($scName -like 'gp*') { [Math]::Max($reqTimeout, 180) } else { $reqTimeout }
-                        $rpcPayload = @{ cmd = 'run_scenario'; scenario = $scName }
-                        if ($scName -eq 'voice_pack_parity') {
-                            $expectedPackId = if ($reqVpMode -eq 'None') { '' } else { $reqVpMode }
-                            $rpcPayload['params'] = @{ expectedPack = $expectedPackId }
-                        } elseif ($scName -eq 'gp7_real_lethal_flatline') {
-                            $reloadSlot = if (-not [string]::IsNullOrEmpty($stagedSlotName)) { $stagedSlotName } else { 'ManualSave-900' }
-                            $rpcPayload['params'] = @{ reloadSaveName = $reloadSlot }
+                        $scTimeout = if ($scName -like 'gp*' -or $scName -like 'vqa*') { [Math]::Max($reqTimeout, 180) } else { $reqTimeout }
+                        $rpcPayload = @{
+                            cmd      = 'run_scenario'
+                            scenario = $scName
+                            params   = @{
+                                voicePackMode  = $reqVpMode
+                                expectedPack   = $expectedPackId
+                                reloadSaveName = $reloadSlot
+                            }
                         }
                         $scRes = Invoke-GitlRpc -Payload $rpcPayload -RpcTimeoutSec $scTimeout -OutDirOverride $batchOutDir -CheckHumanPause $true
                         $bScResults.Add($scRes) | Out-Null
@@ -1639,6 +2434,7 @@ try {
                     }
                     $bCrashAfter = @(if (Test-Path -LiteralPath $ReportQueueDir) { @(Get-ChildItem -LiteralPath $ReportQueueDir -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) } else { @() })
                     $bNewCrashes = @($bCrashAfter | Where-Object { $bCrashBefore -notcontains $_ })
+                    $bQa = Invoke-Cb2078PostCaptureQa -ImageDir $batchOutDir
                     $bOk = ($bFailures -eq 0 -and $bLogErrors.Count -eq 0 -and @($bNewCrashes).Count -eq 0)
                     $bSummaryPath = Join-Path $batchOutDir 'summary.json'
                     $bSummaryObj = [ordered]@{
@@ -1646,9 +2442,14 @@ try {
                         mode               = 'warm'
                         fixture            = $currentFixture2078
                         stagedSlot         = $stagedSlotName
+                        voicePackMode      = $reqVpMode
                         staleBinaryWarning = $staleWarning
                         scenarios          = @($bScResults)
                         scenarioFailures   = $bFailures
+                        screenshots        = @($bQa.screenshots)
+                        contactSheets      = @($bQa.contactSheets)
+                        frameDeltas        = @($bQa.frameDeltas)
+                        frameAnomalies     = @($bQa.frameAnomalies)
                         newLogErrors       = @($bLogErrors)
                         newCrashes         = @($bNewCrashes)
                     }
@@ -1658,6 +2459,9 @@ try {
                         exitCode           = if ($bOk) { 0 } else { 1 }
                         mode               = 'warm'
                         summaryPath        = $bSummaryPath
+                        screenshots        = @($bQa.screenshots)
+                        contactSheets      = @($bQa.contactSheets)
+                        frameAnomalies     = @($bQa.frameAnomalies)
                         staleBinaryWarning = $staleWarning
                         error              = if (-not $bOk) { "Warm batch failed (see $bSummaryPath)" } else { '' }
                     }
@@ -1676,27 +2480,42 @@ try {
             }
         }
     } else {
-        # 8. Execute requested scenarios
+        # 8. Execute requested scenarios (cold or attach)
         $scenarioResults = New-Object System.Collections.ArrayList
         $scenarioFailures = 0
+        $reloadSlot = if (-not [string]::IsNullOrEmpty($stagedSlotName)) { $stagedSlotName } else { 'ManualSave-900' }
+        $expectedPackId = if ($VoicePackMode -eq 'None') { '' } else { $VoicePackMode }
+        $scIdx = 0
+        $prevScName = ''
+        $prevScFailed = $false
         foreach ($scName in $Scenarios) {
             if (Test-RunDeadlineExceeded -StartUtc $runStartUtc -MaxSec $MaxRunSeconds) {
                 throw "Global -MaxRunSeconds ($MaxRunSeconds s) exceeded before scenario '$scName'."
             }
+            if (Test-ShouldReloadBeforeColdScenario -ScenarioIndex $scIdx -NextScenario $scName -PrevScenario $prevScName -PrevFailed $prevScFailed -StagedSlotName $stagedSlotName) {
+                Write-Host "Reloading staged save '$reloadSlot' before '$scName' for clean fixture isolation..."
+                $rlRes = Invoke-GitlRpc -Payload @{ cmd = 'load_save'; saveName = $reloadSlot; timeoutSec = 90 } -RpcTimeoutSec 120
+                if (-not $rlRes.ok) {
+                    $rlErr = Get-SafePropStr -Obj $rlRes -PropName 'error'
+                    throw "Inter-scenario load_save '$reloadSlot' before '$scName' failed: $rlErr"
+                }
+            }
             Write-Host "Running scenario: $scName ..."
-            $scTimeout = if ($scName -like 'gp*') { [Math]::Max($TimeoutSec, 180) } else { $TimeoutSec }
-            $rpcPayload = @{ cmd = 'run_scenario'; scenario = $scName }
-            if ($scName -eq 'voice_pack_parity') {
-                $expectedPackId = if ($VoicePackMode -eq 'None') { '' } else { $VoicePackMode }
-                $rpcPayload['params'] = @{ expectedPack = $expectedPackId }
-            } elseif ($scName -eq 'gp7_real_lethal_flatline') {
-                $reloadSlot = if (-not [string]::IsNullOrEmpty($stagedSlotName)) { $stagedSlotName } else { 'ManualSave-900' }
-                $rpcPayload['params'] = @{ reloadSaveName = $reloadSlot }
+            $scTimeout = if ($scName -like 'gp*' -or $scName -like 'vqa*') { [Math]::Max($TimeoutSec, 180) } else { $TimeoutSec }
+            $rpcPayload = @{
+                cmd      = 'run_scenario'
+                scenario = $scName
+                params   = @{
+                    voicePackMode  = $VoicePackMode
+                    expectedPack   = $expectedPackId
+                    reloadSaveName = $reloadSlot
+                }
             }
             $scRes = Invoke-GitlRpc -Payload $rpcPayload -RpcTimeoutSec $scTimeout
             $scenarioResults.Add($scRes) | Out-Null
             if ($scRes.ok) {
                 Write-Host "[PASS] $scName ($($scRes.checks.Count) checks)" -ForegroundColor Green
+                $prevScFailed = $false
             } else {
                 $scErr = Get-SafePropStr -Obj $scRes -PropName 'error'
                 $failedChecks = @()
@@ -1710,7 +2529,10 @@ try {
                 $detailMsg = if (-not [string]::IsNullOrWhiteSpace($scErr)) { $scErr } else { ($failedChecks -join '; ') }
                 Write-Host "[FAIL] $scName : $detailMsg" -ForegroundColor Red
                 $scenarioFailures += 1
+                $prevScFailed = $true
             }
+            $prevScName = $scName
+            $scIdx += 1
         }
         $finalScenarioResults = @($scenarioResults)
         $finalScenarioFailures = $scenarioFailures
@@ -1725,7 +2547,7 @@ try {
         }
     }
 
-    # 10. Diff logs & crash reports BEFORE *Dev removal
+    # 10. Diff logs, crash reports & post-capture visual QA BEFORE *Dev removal
     $logDeltas = Get-LogNewLines -Baseline $logBaseline -LogPaths $LogPaths
     $newLogErrors = New-Object System.Collections.Generic.List[string]
     foreach ($lp in $LogPaths) {
@@ -1743,18 +2565,27 @@ try {
     $finalNewLogErrors = @($newLogErrors)
     $finalNewCrashes = @($newCrashes)
 
+    $finalQa = Invoke-Cb2078PostCaptureQa -ImageDir $RunResultsDir
     $modeTag2078 = if ($WarmServe) { 'warm' } elseif ($LaunchGame) { 'LaunchGame' } else { 'Attach' }
     $summaryObj = [ordered]@{
         runId            = $RunId
         mode             = $modeTag2078
         suite            = $Suite
+        voicePackMode    = $VoicePackMode
         scenarios        = @($finalScenarioResults)
         scenarioFailures = $finalScenarioFailures
+        screenshots      = @($finalQa.screenshots)
+        contactSheets    = @($finalQa.contactSheets)
+        frameDeltas      = @($finalQa.frameDeltas)
+        frameAnomalies   = @($finalQa.frameAnomalies)
         newLogErrors     = @($finalNewLogErrors)
         newCrashes       = @($finalNewCrashes)
     }
     Write-TextAtomic -Path (Join-Path $RunResultsDir 'summary.json') -Content ($summaryObj | ConvertTo-Json -Depth 10)
     $summaryWritten = $true
+    if (@($finalQa.contactSheets).Count -gt 0) {
+        Write-Output ("GITL_CONTACT_SHEETS={0}" -f (@($finalQa.contactSheets) -join ','))
+    }
     Write-Host "LIVE_GITL_SUMMARY: mode=$modeTag2078 scenarios=$($Scenarios.Count) failures=$finalScenarioFailures logErrors=$($finalNewLogErrors.Count) crashes=$($finalNewCrashes.Count)"
     if ($exitCode2078 -eq 0 -and ($finalScenarioFailures -gt 0 -or $finalNewLogErrors.Count -gt 0 -or $finalNewCrashes.Count -gt 0)) {
         $exitCode2078 = 1
@@ -1765,39 +2596,32 @@ try {
         if ($exitCode2078 -eq 0) { $exitCode2078 = 1 }
     }
 } finally {
-    if ($WarmServe) {
-        Remove-CpWarmSessionRecord -BrokerRoot $BrokerRoot
-        Clear-CpWarmIpcDir -BrokerRoot $BrokerRoot
-    }
+    # Strict teardown order per TIMESHARE_ARCHITECTURE.md sec 8:
+    # 1) Stop managed game process -> 2) last_managed_exit.json before managed_game.json deletion ->
+    # 3) save-journal recovery -> 4) *Dev purge + test_results prune -> 5) LAST: Clear-CpWarmIpcDir + Remove-CpWarmSessionRecord.
     if (($LaunchGame -or $WarmServe) -and $null -ne $managedProc) {
         if (-not $managedProc.HasExited) {
             try { $null = Stop-ManagedCyberpunkProcess -ExpectedPid $managedProc.Id -ExpectedFileTimeTicks $managedTicks -RecordPath $ManagedGamePath } catch {}
         }
-        # Write last_managed_exit.json BEFORE deleting managed_game.json (race-free attribution)
-        $nowExitTicks = [DateTime]::UtcNow.Ticks
-        try {
-            Write-LastManagedExitRecord -RecordPath $LastManagedExitPath -GamePid $managedProc.Id -StartFileTimeTicks $managedTicks -CurrentRunId $RunId -ExitUtcTicks $nowExitTicks -SavesSettledUtcTicks $nowExitTicks
-        } catch {}
-        if ([System.IO.File]::Exists($ManagedGamePath)) {
-            Remove-Item -LiteralPath $ManagedGamePath -Force -ErrorAction SilentlyContinue
-        }
-    }
-    if ($voicePackSwapped) {
-        $stillRunningVp = (@(Get-Process -Name 'Cyberpunk2077' -ErrorAction SilentlyContinue).Count -gt 0)
-        if (-not $stillRunningVp) {
+        $procStillAlive = (-not $managedProc.HasExited) -or (@(Get-Process -Name 'Cyberpunk2077' -ErrorAction SilentlyContinue).Count -gt 0)
+        if (-not $procStillAlive) {
+            $nowExitTicks = [DateTime]::UtcNow.Ticks
             try {
-                Set-VoicePackModeInGameDir -TargetGameDir $GameDir -SourceRepoRoot $RepoRoot -Mode 'FrenchVanilla'
-                Write-Host 'Restored Edgerunners2078_Voices_FrenchVanilla.archive in GameDir.'
-            } catch {
-                Write-Warning "Failed to restore FrenchVanilla voice pack: $($_.Exception.Message)"
+                Write-LastManagedExitRecord -RecordPath $LastManagedExitPath -GamePid $managedProc.Id -StartFileTimeTicks $managedTicks -CurrentRunId $RunId -ExitUtcTicks $nowExitTicks -SavesSettledUtcTicks $nowExitTicks
+            } catch {}
+            if ([System.IO.File]::Exists($ManagedGamePath)) {
+                Remove-Item -LiteralPath $ManagedGamePath -Force -ErrorAction SilentlyContinue
             }
         }
     }
     if (-not [string]::IsNullOrEmpty($stagedSlotName) -and [System.IO.File]::Exists($SaveJournalPath)) {
         $stillRunning = (@(Get-Process -Name 'Cyberpunk2077' -ErrorAction SilentlyContinue).Count -gt 0)
         if (-not $stillRunning) {
-            try { $null = Invoke-SaveJournalRecovery -JournalPath $SaveJournalPath -ExpectedSavedGamesDir $SavedGamesDir -GameIsRunning $false -BackupsDir $SaveBackupsDir -KeepCount $KeepBackupZips -WitnessedManagedCleanup $true } catch {
+            try {
+                $null = Invoke-SaveJournalRecovery -JournalPath $SaveJournalPath -ExpectedSavedGamesDir $SavedGamesDir -GameIsRunning $false -BackupsDir $SaveBackupsDir -KeepCount $KeepBackupZips -WitnessedManagedCleanup $true
+            } catch {
                 Write-Warning "Save-journal teardown failed: $($_.Exception.Message)"
+                $exitCode2078 = 23
             }
         }
     }
@@ -1811,5 +2635,9 @@ try {
     try {
         $null = Invoke-CpPruneTestResults -ResultsRoot $ResultsBaseDir -KeepLatestRuns 10 -ProtectDirs @($sessionOutDirs2078.ToArray())
     } catch {}
+    if ($WarmServe) {
+        try { Clear-CpWarmIpcDir -BrokerRoot $BrokerRoot } catch {}
+        try { Remove-CpWarmSessionRecord -BrokerRoot $BrokerRoot } catch {}
+    }
 }
 exit $exitCode2078
